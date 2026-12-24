@@ -8,7 +8,8 @@ import re
 from collections import Counter
 from pathlib import Path
 from time import perf_counter, sleep
-from app.agents.context import Text, analyze, fallback, request, health
+
+from app.agents.context import Text, fallback, health, infer, request
 from app.agents.extraction_agent import ExtractionAgent
 
 FIXTURES = Path(__file__).parent / "tests" / "multilingual.json"
@@ -47,7 +48,7 @@ def metrics(
 
 
 def run(live: bool) -> None:
-    stats = {k: Counter() for k in ("rules", "hybrid", "accepted_model")}
+    stats = {k: Counter() for k in ("rules", "hybrid", "accepted_model", "raw_model")}
     if live:
         if (
             os.getenv("TN_OLLAMA_ENABLED") != "1"
@@ -81,7 +82,18 @@ def run(live: bool) -> None:
             if before < 900:
                 raise SystemExit("Low free RAM, stopping")
             cold = not loaded(provider.model)
-            result = analyze(Text(text=row["text"]))
+
+            def observe(s):
+                measure("raw_model", s, set(s.indicators))
+                record["unsupported"] = sum(
+                    i not in row["text"] for i in set(s.indicators)
+                )
+                record["summary_unsupported"] = sum(
+                    i["value"] not in row["text"]
+                    for i in ExtractionAgent().extract(s.summary)
+                )
+
+            result = infer(Text(text=row["text"]), observe=observe)
             for _ in range(20):
                 if not loaded(provider.model):
                     break
@@ -104,7 +116,7 @@ def run(live: bool) -> None:
             ids = set(s.indicators)
             if result.mode == "ollama":
                 measure("accepted_model", s, ids)
-            measure("hybrid", s, found | ids)
+            measure("hybrid", s, found | (ids if result.mode == "ollama" else set()))
         print(json.dumps(record), flush=True)
         if live and not unloaded:
             raise SystemExit("Model still loaded, stopping")

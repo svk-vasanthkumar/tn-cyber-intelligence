@@ -19,6 +19,8 @@ from migrate import migrate
 
 
 class System(unittest.TestCase):
+    live = False
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -45,10 +47,11 @@ class System(unittest.TestCase):
             ("main.UPLOAD_DIR", path.parent),
         ]:
             self.enterContext(patch(target, value))
-        self.enterContext(patch.dict("os.environ", {"TN_OLLAMA_ENABLED": "0"}))
-        self.enterContext(
-            patch("socket.getaddrinfo", side_effect=AssertionError("no DNS"))
-        )
+        if not self.live:
+            self.enterContext(patch.dict("os.environ", {"TN_OLLAMA_ENABLED": "0"}))
+            self.enterContext(
+                patch("socket.getaddrinfo", side_effect=AssertionError("no DNS"))
+            )
         attempts.clear()
         self.c = self.enterContext(
             TestClient(app, base_url="http://testserver/api/v1/")
@@ -134,7 +137,19 @@ class System(unittest.TestCase):
             ).status_code,
             409,
         )
-        self.assertEqual(len(c.get(url + "/agents").json()), 10)
+        steps = c.get(url + "/agents").json()
+        self.assertEqual(len(steps), 10)
+        self.assertTrue(all(s["status"] == "completed" for s in steps))
+        self.assertTrue(result["risk"]["contributions"])
+        for evidence in c.get(url + "/evidence").json():
+            self.assertTrue(
+                c.get("evidence/" + evidence["id"] + "/verify").json()["intact"]
+            )
+        self.assertEqual(
+            result["context"], c.get(url + "/report").json()["automated_suggestions"]
+        )
+        self.outcome = result
+        self.steps = steps
         self.assertEqual(c.get(url + "/report").json()["classification"], "preliminary")
         self.assertEqual(
             c.get("complaints/1/risk-history").json()[0]["priority"]["score"],
@@ -170,6 +185,53 @@ class System(unittest.TestCase):
             db.get(Artifact, eid).content = b"altered"
             db.commit()
         self.assertEqual(c.get(f"evidence/{eid}/download").status_code, 409)
+
+    def test_hybrid(self):
+        import json
+
+        from app.agents.context import Health
+
+        with (
+            patch.dict("os.environ", {"TN_OLLAMA_ENABLED": "1"}),
+            patch(
+                "app.agents.context.health",
+                return_value=Health(model="fixture", available=True, mode="ollama"),
+            ),
+            patch(
+                "app.agents.context.request",
+                return_value={
+                    "message": {
+                        "content": json.dumps(
+                            dict(
+                                summary="OTP requested",
+                                flags=["advance_fee"],
+                                category="phishing",
+                                indicators=["demo@ybl"],
+                            )
+                        )
+                    }
+                },
+            ) as chat,
+        ):
+            self.test_pipeline()
+            paths = [call.args[0] for call in chat.call_args_list]
+            self.assertEqual(paths.count("chat"), 1)
+            self.assertLessEqual(set(paths), {"chat", "tags", "show"})
+            self.assertEqual(self.outcome["context"]["mode"], "ollama")
+            self.assertFalse(
+                any(
+                    f["reason"] == "advance fee"
+                    for f in self.outcome["risk"]["contributions"]
+                )
+            )
+
+    def test_degraded(self):
+        with (
+            patch.dict("os.environ", {"TN_OLLAMA_ENABLED": "1"}),
+            patch("app.agents.context.request", side_effect=TimeoutError),
+        ):
+            self.test_pipeline()
+            self.assertEqual(self.outcome["context"]["fallback_reason"], "timeout")
 
     def test_uploads(self):
         c = self.c
