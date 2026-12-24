@@ -58,6 +58,8 @@ def execute(db:Session,uid:str)->None:
     actions={"complaint":complaint,"indicators":indicators,"correlation":links,"website":websites,"domain":domains,"payment":payment,"context":lambda:analyze(Text(text=text())).model_dump(mode="json")}
     from app.agents.risk import assess
     actions["risk"]=lambda:assess(db,uid,state)
+    from app.services.evidence import collect
+    actions["evidence"]=lambda:collect(db,uid,state)
     queue=list(actions)
     def advance()->str:
         while queue:

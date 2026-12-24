@@ -11,7 +11,7 @@ Baseline aac3355 on main, clean and nine ahead of origin. Inspected all backend 
 - [x] 11 Restrict Ollama to loopback, validate responses and test fallback.
 - [x] 12 Persist a conditional workflow with isolated failures, logs and review gate. Test routing.
 - [x] 13 Score independent observations with versioned weights, coverage and evidence pointers. Test thresholds.
-- [ ] 14 Store bounded private artifacts and audit verification. Test corruption and path safety.
+- [x] 14 Store bounded private artifacts and audit verification. Test corruption and path safety.
 - [ ] 15 Assemble review-aware JSON and PDF. Check rendering.
 - [ ] 16 Protect old and new routes, bootstrap officers, audit decisions and test role boundaries.
 - [ ] 17 Aggregate persisted data, filter and paginate review and activity lists.

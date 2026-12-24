@@ -37,3 +37,23 @@ class Assessment(Base):
     details:Mapped[dict]=mapped_column(JSON)
     created_at:Mapped[datetime]=mapped_column(default=now)
 
+
+class Artifact(Base):
+    __tablename__="artifacts"
+    id:Mapped[str]=mapped_column(primary_key=True,default=lambda:uuid4().hex)
+    case_id:Mapped[str]=mapped_column(ForeignKey("cases.id"),index=True)
+    kind:Mapped[str]
+    source:Mapped[str]
+    size:Mapped[int]
+    digest:Mapped[str]
+    content:Mapped[bytes]=mapped_column(deferred=True)
+    created_at:Mapped[datetime]=mapped_column(default=now)
+
+class Audit(Base):
+    __tablename__="audit_events"
+    id:Mapped[int]=mapped_column(primary_key=True)
+    actor:Mapped[str]
+    action:Mapped[str]
+    target:Mapped[str]
+    created_at:Mapped[datetime]=mapped_column(default=now,index=True)
+
