@@ -17,6 +17,15 @@ Baseline aac3355 on main, clean and nine ahead of origin. Inspected all backend 
 - [x] 17 Aggregate persisted data, filter and paginate review and activity lists.
 - [x] 18 Back up before additive SQLite migration. Test reruns, legacy preservation and duplicate protection.
 - [x] 19 Run isolated API scenarios including uploads, failures, approval and exports.
-- [ ] 20 Publish operator guide, diagrams and frontend contract. Review staged files and local commits.
+- [x] 20 Publish operator guide, diagrams and frontend contract. Review staged files and local commits.
 
 Each module runs focused checks before commit. Full regression uses temporary databases only. No frontend edits, live collection, model downloads or remote Git writes.
+
+## Verification record
+
+- Python 3.13.9, existing Windows venv. Binary wheel compatibility checked before installation. pip check passed. Ruff import and undefined-name checks passed on changed Python files.
+- Baseline 18 tests. Final run 51 tests in 7.595 seconds, OK. Three logged agent failures were injected by tests to exercise failure, timeout and retry paths.
+- The full in-process API scenario covered ten stages, supplied HTML and DNS, CSV and XLSX, duplicates, revocable bearer sessions, reviewed reports, role restrictions and artifact integrity. A separate Uvicorn lifecycle check started and shut down on an ephemeral loopback port. Swagger and the 37-operation schema were checked.
+- Verified the development backup before migration. Preserved 8 complaints and 15 indicators. SQLite integrity check returned ok and version 1. No account was bootstrapped on the development database.
+- No real network intelligence or live Ollama inference was tested. QR decoding and PDF rendering were checked with synthetic data. PDF uses escaped non-ASCII text. Deployment and security limits are in BACKEND.md.
+- No frontend changes. No remote Git operation was initiated by the assistant. Review tracking state before pushing.
