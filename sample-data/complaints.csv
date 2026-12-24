@@ -1,0 +1,8 @@
+﻿complaint_ref,description,source,category
+TN-DEMO-002,Received a suspicious link https://fake-bank.example asking for account verification.,synthetic,Phishing
+TN-DEMO-003,A fake investment platform https://investment-demo.example promised guaranteed returns.,synthetic,Investment Fraud
+TN-DEMO-004,Received a fraudulent job offer from recruiter@example.com requesting an advance payment.,synthetic,Job Fraud
+TN-DEMO-005,A suspicious website https://fake-bank.example requested banking information.,synthetic,Phishing
+TN-DEMO-006,A fake shopping website https://shop-demo.example collected payment but did not deliver goods.,synthetic,Shopping Fraud
+TN-DEMO-007,A suspicious investment message directed me to https://investment-demo.example for registration.,synthetic,Investment Fraud
+TN-DEMO-008,Received a suspicious email from recruiter@example.com requesting registration fees.,synthetic,Job Fraud
