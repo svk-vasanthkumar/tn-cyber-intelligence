@@ -1,6 +1,6 @@
 
 from contextlib import asynccontextmanager
-
+from app.api.complaints import router as complaint_router
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -56,6 +56,8 @@ app.add_middleware(
 
 # Register API routes
 app.include_router(health_router, prefix=API_PREFIX)
+app.include_router(health_router, prefix=API_PREFIX)
+app.include_router(complaint_router, prefix=API_PREFIX)
 
 
 # Root endpoint
