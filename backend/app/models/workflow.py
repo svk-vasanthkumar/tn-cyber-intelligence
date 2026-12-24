@@ -67,7 +67,7 @@ class Report(Base):
 class Review(Base):
     __tablename__="officer_reviews"
     case_id:Mapped[str]=mapped_column(ForeignKey("cases.id"),primary_key=True)
-    actor:Mapped[str]
+    actor:Mapped[str]=mapped_column(ForeignKey("officers.username"))
     decision:Mapped[str]
     comment:Mapped[str]
     findings:Mapped[str|None]
