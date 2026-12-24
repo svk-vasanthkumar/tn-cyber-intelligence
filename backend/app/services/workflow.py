@@ -60,6 +60,8 @@ def execute(db:Session,uid:str)->None:
     actions["risk"]=lambda:assess(db,uid,state)
     from app.services.evidence import collect
     actions["evidence"]=lambda:collect(db,uid,state)
+    from app.services.reports import summarize
+    actions["report"]=lambda:summarize(db,uid,state)
     queue=list(actions)
     def advance()->str:
         while queue:

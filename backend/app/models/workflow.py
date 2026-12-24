@@ -57,3 +57,19 @@ class Audit(Base):
     target:Mapped[str]
     created_at:Mapped[datetime]=mapped_column(default=now,index=True)
 
+
+class Report(Base):
+    __tablename__="case_reports"
+    case_id:Mapped[str]=mapped_column(ForeignKey("cases.id"),primary_key=True)
+    summary:Mapped[str]
+    created_at:Mapped[datetime]=mapped_column(default=now)
+
+class Review(Base):
+    __tablename__="officer_reviews"
+    case_id:Mapped[str]=mapped_column(ForeignKey("cases.id"),primary_key=True)
+    actor:Mapped[str]
+    decision:Mapped[str]
+    comment:Mapped[str]
+    findings:Mapped[str|None]
+    created_at:Mapped[datetime]=mapped_column(default=now)
+

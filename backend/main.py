@@ -84,3 +84,5 @@ from app.agents.risk import router as risk_router
 app.include_router(risk_router, prefix=API_PREFIX)
 from app.api.artifacts import router as artifacts_router
 app.include_router(artifacts_router, prefix=API_PREFIX)
+from app.api.reports import router as reports_router
+app.include_router(reports_router, prefix=API_PREFIX)
