@@ -19,11 +19,12 @@ from app.core.config import (
 from app.api.health import router as health_router
 from app.api.complaints import router as complaint_router
 from app.api.uploads import router as upload_router
+from app.api.indicators import router as indicator_router
 
 
-# Application startup and shutdown
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -34,7 +35,6 @@ async def lifespan(app: FastAPI):
     engine.dispose()
 
 
-# Initialise FastAPI application
 app = FastAPI(
     title=PROJECT_NAME,
     description="AI-Powered Cyber Patrolling & Digital Intelligence",
@@ -43,7 +43,6 @@ app = FastAPI(
 )
 
 
-# Configure CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -53,15 +52,16 @@ app.add_middleware(
 )
 
 
-# Register API routes
+# API routers
 app.include_router(health_router, prefix=API_PREFIX)
 app.include_router(complaint_router, prefix=API_PREFIX)
 app.include_router(upload_router, prefix=API_PREFIX)
+app.include_router(indicator_router, prefix=API_PREFIX)
 
 
-# Root endpoint
 @app.get("/", tags=["System"])
 def home():
+
     return {
         "status": "running",
         "project": PROJECT_NAME,
