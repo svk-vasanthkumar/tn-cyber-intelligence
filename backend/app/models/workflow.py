@@ -28,3 +28,12 @@ class Step(Base):
     attempts:Mapped[int]=mapped_column(default=1)
     started_at:Mapped[datetime]=mapped_column(default=now)
     elapsed_ms:Mapped[int|None]
+
+class Assessment(Base):
+    __tablename__="priority_history"
+    id:Mapped[int]=mapped_column(primary_key=True)
+    case_id:Mapped[str]=mapped_column(ForeignKey("cases.id"),index=True)
+    level:Mapped[str]=mapped_column(index=True)
+    details:Mapped[dict]=mapped_column(JSON)
+    created_at:Mapped[datetime]=mapped_column(default=now)
+

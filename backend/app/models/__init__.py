@@ -5,3 +5,4 @@ from app.models.investigation import Investigation
 from app.models.risk_assessment import RiskAssessment
 from app.models.evidence import Evidence
 from app.models.workflow import Case, Step
+from app.models.workflow import Assessment
