@@ -20,6 +20,7 @@ from app.api.health import router as health_router
 from app.api.complaints import router as complaint_router
 from app.api.uploads import router as upload_router
 from app.api.indicators import router as indicator_router
+from app.api.correlation import router as correlation_router
 
 
 @asynccontextmanager
@@ -52,11 +53,12 @@ app.add_middleware(
 )
 
 
-# API routers
+# Register API routers
 app.include_router(health_router, prefix=API_PREFIX)
 app.include_router(complaint_router, prefix=API_PREFIX)
 app.include_router(upload_router, prefix=API_PREFIX)
 app.include_router(indicator_router, prefix=API_PREFIX)
+app.include_router(correlation_router, prefix=API_PREFIX)
 
 
 @app.get("/", tags=["System"])
