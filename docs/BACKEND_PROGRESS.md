@@ -14,7 +14,7 @@ Baseline aac3355 on main, clean and nine ahead of origin. Inspected all backend 
 - [x] 14 Store bounded private artifacts and audit verification. Test corruption and path safety.
 - [x] 15 Assemble review-aware JSON and PDF. Check rendering.
 - [x] 16 Protect old and new routes, bootstrap officers, audit decisions and test role boundaries.
-- [ ] 17 Aggregate persisted data, filter and paginate review and activity lists.
+- [x] 17 Aggregate persisted data, filter and paginate review and activity lists.
 - [ ] 18 Back up before additive SQLite migration. Test reruns, legacy preservation and duplicate protection.
 - [ ] 19 Run isolated API scenarios including uploads, failures, approval and exports.
 - [ ] 20 Publish operator guide, diagrams and frontend contract. Review staged files and local commits.

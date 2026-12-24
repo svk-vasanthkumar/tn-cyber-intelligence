@@ -97,3 +97,5 @@ from app.api.reports import router as reports_router
 app.include_router(reports_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
 from app.api.review import router as review_router
 app.include_router(review_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
+from app.api.dashboard import router as dashboard_router
+app.include_router(dashboard_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
