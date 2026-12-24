@@ -8,11 +8,20 @@ from app.core.database import get_db
 from app.models import Complaint
 from app.models.workflow import Case,Step
 from app.services.workflow import run
+from app.agents.website import Website,inspect_site
+from app.agents.domain import Domain,analyze_domain
+from app.agents.extraction_agent import ExtractionAgent
+from app.services.evidence import store
+from app.models.workflow import Audit
+from fastapi import Request
+from hashlib import sha256
 
 router=APIRouter(prefix="/investigations",tags=["Investigations"])
 class Start(BaseModel):
     model_config=ConfigDict(extra="forbid")
     complaint_id:int=Field(gt=0)
+    websites:list[Website]=Field(default_factory=list,max_length=10)
+    domains:list[Domain]=Field(default_factory=list,max_length=10)
     request_key:str|None=Field(None,min_length=8,max_length=100)
 
 class Status(BaseModel):
@@ -39,17 +48,39 @@ def find(db:Session,uid:str)->Case:
     return row
 
 @router.post("",status_code=202)
-def start(data:Start,tasks:BackgroundTasks,db:Session=Depends(get_db))->Status:
-    if not db.get(Complaint,data.complaint_id):
+def start(data:Start,request:Request,tasks:BackgroundTasks,db:Session=Depends(get_db))->Status:
+    complaint=db.get(Complaint,data.complaint_id)
+    if not complaint:
         raise HTTPException(404,"Complaint not found")
-    row=Case(**data.model_dump())
+    fingerprint=sha256(data.model_dump_json().encode()).hexdigest()
+    if data.websites or data.domains:
+        extracted=ExtractionAgent().extract(complaint.description)
+        urls=[i["value"] for i in extracted if i["indicator_type"]=="url"][:50]
+        hosts=[i["value"] for i in extracted if i["indicator_type"] in ("domain","ip_address")][:50]
+        for site in data.websites:
+            inspect_site(site)
+            if site.url not in urls or not site.html:
+                raise HTTPException(422,"Snapshot must match an extracted URL")
+        for record in data.domains:
+            analyze_domain(record)
+            if record.host not in hosts or len(record.model_dump_json().encode())>250000:
+                raise HTTPException(422,"Domain fixture must be bounded and match an extracted host")
+        if len({s.url for s in data.websites})!=len(data.websites) or len({r.host for r in data.domains})!=len(data.domains):
+            raise HTTPException(422,"Duplicate fixture")
+    row=Case(complaint_id=data.complaint_id,request_key=data.request_key,result={"request_digest":fingerprint})
     db.add(row)
     try:
+        db.flush()
+        for site in data.websites:
+            store(db,row.id,"synthetic_html",site.url,site.html.encode())
+        for record in data.domains:
+            store(db,row.id,"domain_input",record.host,record.model_dump_json().encode())
+        db.add(Audit(actor=request.state.actor,action="started",target=row.id))
         db.commit()
     except IntegrityError:
         db.rollback()
         row=db.scalar(select(Case).filter_by(request_key=data.request_key))
-        if not row or row.complaint_id!=data.complaint_id:
+        if not row or row.result.get('request_digest')!=fingerprint:
             raise HTTPException(409,"Request key conflict")
     else:
         tasks.add_task(run,row.id)

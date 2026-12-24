@@ -30,7 +30,14 @@ def execute(db:Session,uid:str)->None:
     db.commit()
     case=db.get(Case,uid)
     cid=case.complaint_id
-    state={}
+    from app.services.evidence import manifest,intact
+    state=dict(case.result)
+    fixtures=manifest(db,uid)
+    if any(not intact(f) for f in fixtures):
+        raise ValueError("Invalid input artifact")
+    snapshots={f.source:f.content.decode() for f in fixtures if f.kind=="synthetic_html"}
+    records={f.source:Domain.model_validate_json(f.content) for f in fixtures if f.kind=="domain_input"}
+    state["input_evidence"]=[f.id for f in fixtures]
     failed=[]
     def complaint()->dict:
         row=ComplaintResponse.model_validate(db.get(Complaint,cid))
@@ -45,9 +52,9 @@ def execute(db:Session,uid:str)->None:
     def text()->str:
         return state["complaint"]["description"]
     def websites()->list:
-        return [inspect_site(Website(url=u)).model_dump(mode="json") for u in values("url")[:50]]
+        return [inspect_site(Website(url=u,html=snapshots.get(u))).model_dump(mode="json") for u in values("url")[:50]]
     def domains()->list:
-        return [analyze_domain(Domain(host=h)).model_dump(mode="json") for h in values("domain","ip_address")[:50]]
+        return [analyze_domain(records.get(h) or Domain(host=h)).model_dump(mode="json") for h in values("domain","ip_address")[:50]]
     def payment()->dict:
         result=analyze_payment(Payment(text=text())).model_dump(mode="json")
         shared=[x["normalized_value"] for x in state.get("correlation",[]) if x["indicator_type"] in ("upi","bitcoin_candidate","ethereum_candidate")]
@@ -72,6 +79,10 @@ def execute(db:Session,uid:str)->None:
                 continue
             if name=="payment" and not (values("upi","bitcoin_candidate","ethereum_candidate") or KEYWORDS.search(text())):
                 continue
+            if name in ("website","domain"):
+                kinds=("url",) if name=="website" else ("domain","ip_address")
+                if len(values(*kinds))>50:
+                    failed.append(name+"_limit")
             return name
         return END
 

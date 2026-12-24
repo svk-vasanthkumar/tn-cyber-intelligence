@@ -30,8 +30,8 @@ def review(uid:str,data:Decision,request:Request,db:Session=Depends(get_db))->Ve
         raise HTTPException(409,"Investigation is not awaiting review")
     if data.decision=="approved":
         files=manifest(db,uid)
-        expected=set(case.result.get("evidence",[]))
-        if not expected or not expected.issubset({f.id for f in files}) or not all(intact(f) for f in files):
+        expected=set(case.result.get("evidence",[])) | set(case.result.get("input_evidence",[]))
+        if not case.result.get('evidence') or not expected.issubset({f.id for f in files}) or not all(intact(f) for f in files):
             db.rollback()
             db.add(Audit(actor=request.state.actor,action="approval_integrity_failure",target=uid))
             db.commit()
