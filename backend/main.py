@@ -72,3 +72,5 @@ def home():
     }
 from app.agents.website import router as website_router
 app.include_router(website_router, prefix=API_PREFIX)
+from app.agents.domain import router as domain_router
+app.include_router(domain_router, prefix=API_PREFIX)
