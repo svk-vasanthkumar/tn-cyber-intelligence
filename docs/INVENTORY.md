@@ -221,3 +221,9 @@ f503d82 feat: aggregate complaint trends, review queue and investigation metrics
 eaef494 fix: enforce explicit officer privileges and preserve agent retry records
 f8b09e5 test: exercise isolated backend lifecycle, permissions, migration and concurrency
 ```
+
+## Phase 3 additions and revisions
+
+The preceding inventory records the first delivery. This phase adds the root Modelfile, backend/evaluate_ai.py, backend/live_workflow.py, backend/tests/multilingual.json and backend/tests/test_ai.py. The local adapter, workflow deadline, report renderer, environment example, requirements and tests for API, context and reports changed. The only new runtime package is uharfbuzz 0.57.0. The Windows Nirmala font stays on the host.
+
+The README and API, backend, progress, inventory and OpenAPI documents were refreshed. See [setup](AI_SETUP.md), [evaluation](AI_EVALUATION.md) and [verification](BACKEND_VERIFICATION.md). Use git log --oneline 3905789..HEAD to inspect Phase 3 commits.

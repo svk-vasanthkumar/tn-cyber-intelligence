@@ -2,6 +2,10 @@
 
 A local investigation backend for the Tamil Nadu Police Hackathon 2026. Officers can import complaints, find shared identifiers, inspect supplied fixtures, run a LangGraph workflow and review preliminary findings. The API never visits complaint URLs or performs enforcement. Use synthetic material for demonstrations.
 
+## Phase 3 local AI
+
+The optional local provider supports tn-cyber-ai. It stays off until explicitly enabled. Follow [AI setup](docs/AI_SETUP.md) for single-worker startup, [multilingual evaluation](docs/AI_EVALUATION.md) for actual results and [backend verification](docs/BACKEND_VERIFICATION.md) for the live workflow. Deterministic evidence remains authoritative for scoring. This Windows installation supports shaped Tamil PDF output.
+
 ## Windows quick start
 
 Run from the repository root with Python 3.13.9. The existing environment already contains the dependencies. For a new checkout, create the environment and install the pinned direct dependencies.

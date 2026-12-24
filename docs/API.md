@@ -51,6 +51,23 @@ Read classification and officer_review.decision separately. A completed workflow
 
 GET /dashboard accepts an inclusive UTC since date in YYYY-MM-DD. It groups each series by its own record timestamp. Complaint categories come from submitted records. GET /dashboard/investigations accepts skip, limit (1–100), order (asc or desc), status, complaint_id and review_queue. Results include total and items. For recent cases use descending order. For the queue set review_queue=true. Use the correlation routes for shared identifiers, clusters and graph nodes and edges. Group filters use min_complaints. Graph limit bounds groups. Complaint and indicator lists support skip and limit. Use authenticated /llm/health for model availability.
 
+## Local context and frontend state
+
+GET /llm/health returns model, available, mode and nullable reason. It does not generate text. POST /llm/analyze accepts a JSON text field. Do not call it again to display an existing case. Use /investigations/{uid}/results under context or /report under automated_suggestions.
+
+| Field | Display rule |
+|---|---|
+| mode | ollama means a validated live response. fallback means deterministic output. |
+| model | Configured or resolved tag. Display as a generating model only when mode is ollama. |
+| inference_ms | Client chat duration, including attempted failures when available. Null when no call was timed. |
+| fallback_reason | Null on success. Reasons include disabled, invalid_config, model_missing, nonlocal_model, unavailable, busy, timeout, invalid_json, invalid_schema, ungrounded_indicator and truncated_response. |
+| input_truncated | The model saw an excerpt. The deterministic extractor uses the original text. |
+| json_valid | Nullable model JSON parse status. Schema or grounding failures can still have valid JSON. |
+| suggestion | Lowercase summary, category, indicators and flags. Category is phishing, investment, payment, other or unknown. Indicators are nonempty strings up to 300 characters. |
+| language_hint | A script hint only. Tanglish cannot be distinguished reliably from English. |
+
+Older records may omit new metadata. Display missing context as unavailable. Never infer successful model use from case completion or health. Fallback by itself does not mark the investigation partial. Treat summaries as untrusted suggestions, keep original observations visible and show officer findings separately.
+
 ## Endpoint inventory
 
 The table lists full paths. Public operations are marked explicitly. All others require bearer authentication and the role rules above.

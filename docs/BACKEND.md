@@ -65,7 +65,7 @@ flowchart TD
   S --> O[Officer review]
 ```
 
-LangGraph coordinates a per-run state dictionary and conditional queue. Tracing is disabled. SQLAlchemy persists the current result after each step. Input validation or extraction failure ends the run. Optional failures produce partial output with failed_agents. Specialist tasks have an 18-second wait per attempt, one retry for connection errors and no retries on malformed input. Timeouts discard late results without forcibly stopping the thread. SQLite and in-process persistence steps have no hard execution deadline. Cancellation takes effect between stages. At most 50 URLs and 50 hosts are inspected, with limit events in failed_agents. On a crash a queued or running job can remain stale. Cancel it and start another run. There is no durable background worker or automatic resume.
+LangGraph coordinates a per-run state dictionary and conditional queue. Tracing is disabled. SQLAlchemy persists the current result after each step. Input validation or extraction failure ends the run. Optional failures produce partial output with failed_agents. Context has the configured socket timeout plus eight seconds. Other specialist tasks have an 18-second wait per attempt, one retry for connection errors and no retries on malformed input. Timeouts discard late results without forcibly stopping the thread. SQLite and in-process persistence steps have no hard execution deadline. Cancellation takes effect between stages. At most 50 URLs and 50 hosts are inspected, with limit events in failed_agents. On a crash a queued or running job can remain stale. Cancel it and start another run. There is no durable background worker or automatic resume.
 
 ```mermaid
 stateDiagram-v2
@@ -107,7 +107,7 @@ $env:TN_OLLAMA_ENABLED = "1"
 .\venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-Check authenticated GET /api/v1/llm/health. Set TN_OLLAMA_ENABLED to 0 to force fallback. The provider uses a fixed loopback address and no proxy or redirects. It checks local tags and model metadata, rejects cloud markers, sends at most 12,000 characters and requests strict JSON without tools. Chat has a six-second socket timeout and two attempts. No model is downloaded. The local service is a trust boundary. Block outbound traffic at the OS level before processing restricted data. A live model was unavailable during delivery. Fallback returns the first 400 characters, regex indicators, category and language hints. All summaries and flags remain untrusted.
+Check authenticated GET /api/v1/llm/health. The default model is tn-cyber-ai. The adapter uses a 1,152-byte excerpt, a single generation, a 45-second default chat timeout and immediate unloading by default. See [local AI setup](AI_SETUP.md) and [measurements](AI_EVALUATION.md). All generated text remains untrusted.
 
 ## Interpreting findings
 
@@ -119,13 +119,13 @@ Scores sum configured points once per distinct flag across dimensions with a cap
 
 ## Evidence and security
 
-The artifacts table stores private bytes, case and source, generated UUID, size, UTC collection time and SHA-256. No client paths are resolved. Downloads verify the digest and return a binary attachment. Manifests, downloads, integrity failures, decisions and report exports create audit events. Individual files are limited to 4 MiB. Screenshot format checks inspect signatures only. Treat every download as untrusted. Review locks further additions. JSON retains Tamil text. PDF uses escaped Unicode for characters outside ASCII.
+The artifacts table stores private bytes, case and source, generated UUID, size, UTC collection time and SHA-256. No client paths are resolved. Downloads verify the digest and return a binary attachment. Manifests, downloads, integrity failures, decisions and report exports create audit events. Individual files are limited to 4 MiB. Screenshot format checks inspect signatures only. Treat every download as untrusted. Review locks further additions. JSON retains Tamil text. PDF supports shaped Tamil with Nirmala and HarfBuzz. Other unsupported text uses escapes.
 
 Hashes can detect changed bytes against a trusted digest. A database writer could change both. This does not establish authenticity, lawful acquisition or legal chain of custody. Production needs independent immutable audit storage, signed timestamps, documented acquisition authority, retention controls, legal review and custody transfers.
 
 Passwords use Argon2id. Random 256-bit bearer sessions store only SHA-256 digests and support expiry and logout. Authentication has a per-process 15-attempt per minute IP limit. CORS allows localhost and 127.0.0.1 on port 5173. Request bodies are limited to 6 MiB and complaint uploads to 5 MiB, 5,000 rows and 50 MiB expanded XLSX. Uploads commit valid rows independently. Restrict logs and avoid query strings containing private data. Never render submitted HTML, follow links or execute model output.
 
-Before production add TLS, MFA, officer lifecycle and assignment-based permissions, independent reviewer separation, encrypted managed backups, centralized throttling, tamper-resistant logs, malware-safe file handling and worker isolation. All authenticated roles can read all case records in this MVP. Administrators can also review. Large correlation and graph requests read the local dataset in memory. Future work includes durable workers, stronger provenance, localization, full suffix data, multilingual PDF shaping and validated scoring.
+Before production add TLS, MFA, officer lifecycle and assignment-based permissions, independent reviewer separation, encrypted managed backups, centralized throttling, tamper-resistant logs, malware-safe file handling and worker isolation. All authenticated roles can read all case records in this MVP. Administrators can also review. Large correlation and graph requests read the local dataset in memory. Future work includes durable workers, stronger provenance, localization, full suffix data, portable multilingual fonts and validated scoring.
 
 ## Synthetic walkthrough
 

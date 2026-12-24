@@ -2133,13 +2133,69 @@
           "language_hint": {
             "type": "string",
             "title": "Language Hint"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "inference_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inference Ms"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "disabled",
+                  "invalid_config",
+                  "model_missing",
+                  "nonlocal_model",
+                  "unavailable",
+                  "busy",
+                  "timeout",
+                  "invalid_json",
+                  "invalid_schema",
+                  "ungrounded_indicator",
+                  "truncated_response"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "input_truncated": {
+            "type": "boolean",
+            "title": "Input Truncated",
+            "default": false
+          },
+          "json_valid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Json Valid"
           }
         },
         "type": "object",
         "required": [
           "mode",
           "suggestion",
-          "language_hint"
+          "language_hint",
+          "model"
         ],
         "title": "Context"
       },
@@ -2837,6 +2893,30 @@
           "mode": {
             "type": "string",
             "title": "Mode"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "disabled",
+                  "invalid_config",
+                  "model_missing",
+                  "nonlocal_model",
+                  "unavailable",
+                  "busy",
+                  "timeout",
+                  "invalid_json",
+                  "invalid_schema",
+                  "ungrounded_indicator",
+                  "truncated_response"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           }
         },
         "type": "object",
@@ -3629,7 +3709,8 @@
           "indicators": {
             "items": {
               "type": "string",
-              "maxLength": 300
+              "maxLength": 300,
+              "minLength": 1
             },
             "type": "array",
             "maxItems": 50,
