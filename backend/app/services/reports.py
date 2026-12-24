@@ -1,8 +1,14 @@
 import json
+import os
+import re
 from io import BytesIO
+from pathlib import Path
 from textwrap import wrap
+from threading import Lock
 
 from reportlab.lib.pagesizes import A4
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFError, TTFont, shapeStr
 from reportlab.pdfgen.canvas import Canvas
 from sqlalchemy.orm import Session
 
@@ -17,6 +23,61 @@ def summarize(db: Session, uid: str, state: dict) -> str:
     db.add(Report(case_id=uid, summary=summary))
     db.flush()
     return summary
+
+
+TAMIL = re.compile(r"([\u0b80-\u0bff]+)")
+FONT = Path(os.getenv("WINDIR", "C:/Windows")) / "Fonts" / "Nirmala.ttc"
+font_lock = Lock()
+
+
+def text_lines(line: str):
+    """Shape Tamil runs separately so a Latin prefix cannot select Latin shaping."""
+    font = None
+    if TAMIL.search(line) and FONT.is_file():
+        try:
+            with font_lock:
+                if "TNTamil" not in pdfmetrics.getRegisteredFontNames():
+                    pdfmetrics.registerFont(TTFont("TNTamil", str(FONT)))
+                font = pdfmetrics.getFont("TNTamil")
+        except (TTFError, OSError, ImportError):
+            font = None
+    if not font or not font.shapable:
+        for piece in wrap(
+            json.dumps(line, ensure_ascii=True)[1:-1], 94, break_on_hyphens=False
+        ):
+            yield [(0, "Courier", piece)]
+        return
+    runs = []
+    x = 0
+    for part in TAMIL.split(line):
+        if not part:
+            continue
+        if (
+            TAMIL.fullmatch(part)
+            and len(part) <= 90
+            and all(font.face.charToGlyph.get(ord(ch)) for ch in part)
+        ):
+            shaped = shapeStr(part, "TNTamil", 9, force=True)
+            width = sum(g.x_advance for g in shaped.__shapeData__) * 0.009
+            if width <= 500:
+                if x + width > 500:
+                    yield runs
+                    runs = []
+                    x = 0
+                runs.append((x, "TNTamil", shaped))
+                x += width
+                continue
+        plain = json.dumps(part, ensure_ascii=True)[1:-1]
+        for piece in re.findall(r"\S{1,90}|\s{1,90}", plain):
+            width = len(piece) * 5.4
+            if x + width > 500:
+                yield runs
+                runs = []
+                x = 0
+            runs.append((x, "Courier", piece))
+            x += width
+    if runs:
+        yield runs
 
 
 def pdf(report: dict) -> bytes:
@@ -64,15 +125,15 @@ def pdf(report: dict) -> bytes:
                 )
             else:
                 line = str(row) if row is not None else "None recorded"
-            line = json.dumps(line, ensure_ascii=True)[1:-1]
-            for piece in wrap(line, 94, break_on_hyphens=False):
+            for runs in text_lines(line):
                 if y < 54:
                     canvas.showPage()
                     y = page()
                 canvas.setFillColorRGB(0.09, 0.15, 0.23)
-                canvas.setFont("Courier", 9)
-                canvas.drawString(40, y, piece)
-                y -= 12
+                for offset, font, piece in runs:
+                    canvas.setFont(font, 9)
+                    canvas.drawString(40 + offset, y, piece)
+                y -= 15
             y -= 4
         y -= 9
     canvas.save()
