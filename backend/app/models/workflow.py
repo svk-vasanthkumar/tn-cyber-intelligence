@@ -1,0 +1,30 @@
+from datetime import UTC,datetime
+from uuid import uuid4
+from sqlalchemy import ForeignKey,JSON,UniqueConstraint
+from sqlalchemy.orm import Mapped,mapped_column
+from app.core.database import Base
+
+def now()->datetime:
+    return datetime.now(UTC)
+
+class Case(Base):
+    __tablename__="cases"
+    id:Mapped[str]=mapped_column(primary_key=True,default=lambda:uuid4().hex)
+    complaint_id:Mapped[int]=mapped_column(ForeignKey("complaints.id"),index=True)
+    request_key:Mapped[str|None]=mapped_column(unique=True)
+    status:Mapped[str]=mapped_column(default="queued",index=True)
+    review_status:Mapped[str]=mapped_column(default="pending",index=True)
+    result:Mapped[dict]=mapped_column(JSON,default=dict)
+    created_at:Mapped[datetime]=mapped_column(default=now,index=True)
+    updated_at:Mapped[datetime]=mapped_column(default=now,onupdate=now)
+
+class Step(Base):
+    __tablename__="agent_runs"
+    __table_args__=(UniqueConstraint("case_id","name"),)
+    id:Mapped[int]=mapped_column(primary_key=True)
+    case_id:Mapped[str]=mapped_column(ForeignKey("cases.id"),index=True)
+    name:Mapped[str]
+    status:Mapped[str]
+    attempts:Mapped[int]=mapped_column(default=1)
+    started_at:Mapped[datetime]=mapped_column(default=now)
+    elapsed_ms:Mapped[int|None]
