@@ -1,6 +1,6 @@
 
 from contextlib import asynccontextmanager
-from app.api.complaints import router as complaint_router
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -17,21 +17,20 @@ from app.core.config import (
 )
 
 from app.api.health import router as health_router
+from app.api.complaints import router as complaint_router
+from app.api.uploads import router as upload_router
 
 
 # Application startup and shutdown
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Create required storage directories
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Initialise database tables
     Base.metadata.create_all(bind=engine)
 
     yield
 
-    # Release database connections on shutdown
     engine.dispose()
 
 
@@ -56,8 +55,8 @@ app.add_middleware(
 
 # Register API routes
 app.include_router(health_router, prefix=API_PREFIX)
-app.include_router(health_router, prefix=API_PREFIX)
 app.include_router(complaint_router, prefix=API_PREFIX)
+app.include_router(upload_router, prefix=API_PREFIX)
 
 
 # Root endpoint
