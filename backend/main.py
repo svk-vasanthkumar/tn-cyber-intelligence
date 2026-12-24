@@ -70,3 +70,5 @@ def home():
         "version": PROJECT_VERSION,
         "documentation": "/docs"
     }
+from app.agents.website import router as website_router
+app.include_router(website_router, prefix=API_PREFIX)
