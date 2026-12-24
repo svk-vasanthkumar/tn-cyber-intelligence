@@ -8,7 +8,7 @@ from langsmith import tracing_context
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.agents.context import Text, analyze
+from app.agents.context import Text, analyze, timeout_seconds
 from app.agents.domain import Domain, analyze_domain
 from app.agents.payment import KEYWORDS, Payment, analyze_payment
 from app.agents.website import Website, inspect_site
@@ -156,7 +156,8 @@ def execute(db: Session, uid: str) -> None:
                 if name in {"context", "website", "domain", "payment"}:
                     for attempt in (1, 2):
                         try:
-                            value = pool.submit(action).result(timeout=18)
+                            limit = timeout_seconds() + 8 if name == "context" else 18
+                            value = pool.submit(action).result(timeout=limit)
                             break
                         except ConnectionError:
                             if attempt == 2:
