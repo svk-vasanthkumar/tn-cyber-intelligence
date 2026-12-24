@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -9,8 +8,9 @@ PROJECT_VERSION = "1.0.0"
 API_PREFIX = "/api/v1"
 
 import os
-DB_PATH=Path(os.environ.get("TN_DB_PATH") or BASE_DIR/"tn_cyber.db").resolve()
-DATABASE_URL=f"sqlite:///{DB_PATH.as_posix()}"
+
+DB_PATH = Path(os.environ.get("TN_DB_PATH") or BASE_DIR / "tn_cyber.db").resolve()
+DATABASE_URL = f"sqlite:///{DB_PATH.as_posix()}"
 
 UPLOAD_DIR = BASE_DIR / "uploads"
 EVIDENCE_DIR = BASE_DIR / "evidence"
@@ -24,7 +24,4 @@ MAX_UPLOAD_ROWS = 5000
 
 ALLOWED_UPLOAD_EXTENSIONS = {".csv", ".xlsx"}
 
-REQUIRED_COMPLAINT_COLUMNS = {
-    "complaint_ref",
-    "description"
-}
+REQUIRED_COMPLAINT_COLUMNS = {"complaint_ref", "description"}

@@ -1,29 +1,18 @@
-
-from urllib.parse import urlsplit
 import ipaddress
-
-from app.utils.patterns import (
-    PATTERNS,
-    SOCIAL_DOMAINS,
-    MESSAGING_DOMAINS
-)
+from urllib.parse import urlsplit
 
 from app.utils.normalizer import normalize_indicator
+from app.utils.patterns import MESSAGING_DOMAINS, PATTERNS, SOCIAL_DOMAINS
 
 
 class ExtractionAgent:
-
     def __init__(self):
         self.name = "Indicator Extraction Agent"
         self.version = "1.0.0"
 
     @staticmethod
     def matches_domain(host, domains):
-        return any(
-            host == domain
-            or host.endswith("." + domain)
-            for domain in domains
-        )
+        return any(host == domain or host.endswith("." + domain) for domain in domains)
 
     def extract(self, text: str) -> list[dict]:
 
@@ -33,10 +22,7 @@ class ExtractionAgent:
 
         def add_indicator(indicator_type, value):
 
-            normalized = normalize_indicator(
-                indicator_type,
-                value
-            )
+            normalized = normalize_indicator(indicator_type, value)
 
             if normalized is None:
                 return
@@ -48,24 +34,23 @@ class ExtractionAgent:
 
             seen.add(key)
 
-            results.append({
-                "indicator_type": indicator_type,
-                "value": value,
-                "normalized_value": normalized,
-                "extraction_method": "regex"
-            })
+            results.append(
+                {
+                    "indicator_type": indicator_type,
+                    "value": value,
+                    "normalized_value": normalized,
+                    "extraction_method": "regex",
+                }
+            )
 
         def overlaps(start, end):
             return any(
-                start < existing_end
-                and end > existing_start
-                for existing_start, existing_end
-                in occupied
+                start < existing_end and end > existing_start
+                for existing_start, existing_end in occupied
             )
 
         # Extract URLs and associated hosts
         for match in PATTERNS["url"].finditer(text):
-
             url = match.group().rstrip(".,;!?)]}")
 
             normalized = normalize_indicator("url", url)
@@ -101,24 +86,19 @@ class ExtractionAgent:
             "ethereum_candidate",
             "bitcoin_candidate",
             "phone",
-            "domain"
+            "domain",
         ]
 
         for indicator_type in extraction_order:
-
             pattern = PATTERNS[indicator_type]
 
             for match in pattern.finditer(text):
-
                 if overlaps(*match.span()):
                     continue
 
                 value = match.group()
 
-                normalized = normalize_indicator(
-                    indicator_type,
-                    value
-                )
+                normalized = normalize_indicator(indicator_type, value)
 
                 if normalized is None:
                     continue
@@ -128,6 +108,7 @@ class ExtractionAgent:
                 occupied.append(match.span())
 
         from app.agents.payment import Payment, analyze_payment
+
         for vpa in analyze_payment(Payment(text=text[:50000])).identifiers:
             add_indicator("upi", vpa)
         return results
