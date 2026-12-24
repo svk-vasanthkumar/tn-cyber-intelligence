@@ -1,7 +1,10 @@
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI,Depends,Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from app.core.security import router as auth_router,BodyLimit,authorize
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.database import Base, engine
@@ -49,16 +52,22 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["*"]
+    allow_headers=["Authorization","Content-Type"]
 )
 
 
 # Register API routers
+app.add_middleware(BodyLimit)
+@app.exception_handler(RequestValidationError)
+async def invalid(request:Request,exc:RequestValidationError):
+    return JSONResponse({"detail":"Invalid request","fields":[list(e["loc"][:2]) for e in exc.errors()[:10]]},422)
+
+app.include_router(auth_router,prefix=API_PREFIX)
 app.include_router(health_router, prefix=API_PREFIX)
-app.include_router(complaint_router, prefix=API_PREFIX)
-app.include_router(upload_router, prefix=API_PREFIX)
-app.include_router(indicator_router, prefix=API_PREFIX)
-app.include_router(correlation_router, prefix=API_PREFIX)
+app.include_router(complaint_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
+app.include_router(upload_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
+app.include_router(indicator_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
+app.include_router(correlation_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
 
 
 @app.get("/", tags=["System"])
@@ -71,18 +80,18 @@ def home():
         "documentation": "/docs"
     }
 from app.agents.website import router as website_router
-app.include_router(website_router, prefix=API_PREFIX)
+app.include_router(website_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
 from app.agents.domain import router as domain_router
-app.include_router(domain_router, prefix=API_PREFIX)
+app.include_router(domain_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
 from app.agents.payment import router as payment_router
-app.include_router(payment_router, prefix=API_PREFIX)
+app.include_router(payment_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
 from app.agents.context import router as context_router
-app.include_router(context_router, prefix=API_PREFIX)
+app.include_router(context_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
 from app.api.investigations import router as investigations_router
-app.include_router(investigations_router, prefix=API_PREFIX)
+app.include_router(investigations_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
 from app.agents.risk import router as risk_router
-app.include_router(risk_router, prefix=API_PREFIX)
+app.include_router(risk_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
 from app.api.artifacts import router as artifacts_router
-app.include_router(artifacts_router, prefix=API_PREFIX)
+app.include_router(artifacts_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
 from app.api.reports import router as reports_router
-app.include_router(reports_router, prefix=API_PREFIX)
+app.include_router(reports_router, prefix=API_PREFIX, dependencies=[Depends(authorize)])

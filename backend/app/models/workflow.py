@@ -73,3 +73,17 @@ class Review(Base):
     findings:Mapped[str|None]
     created_at:Mapped[datetime]=mapped_column(default=now)
 
+
+class Officer(Base):
+    __tablename__="officers"
+    username:Mapped[str]=mapped_column(primary_key=True)
+    role:Mapped[str]
+    password_hash:Mapped[str]
+    active:Mapped[bool]=mapped_column(default=True)
+
+class Token(Base):
+    __tablename__="officer_sessions"
+    digest:Mapped[str]=mapped_column(primary_key=True)
+    username:Mapped[str]=mapped_column(ForeignKey("officers.username"),index=True)
+    expires_at:Mapped[datetime]=mapped_column(index=True)
+
