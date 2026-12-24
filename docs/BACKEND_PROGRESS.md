@@ -8,7 +8,7 @@ Baseline aac3355 on main, clean and nine ahead of origin. Inspected all backend 
 - [x] 08 Parse URLs and inert HTML. Test normalization, flags and zero network.
 - [x] 09 Validate IDNs and addresses, parse imported DNS/RDAP and hosting fixtures. Check unknown dates.
 - [x] 10 Parse passive payments, validate checksums and correlate repeated identifiers.
-- [ ] 11 Restrict Ollama to loopback, validate responses and test fallback.
+- [x] 11 Restrict Ollama to loopback, validate responses and test fallback.
 - [ ] 12 Persist a conditional workflow with isolated failures, logs and review gate. Test routing.
 - [ ] 13 Score independent observations with versioned weights, coverage and evidence pointers. Test thresholds.
 - [ ] 14 Store bounded private artifacts and audit verification. Test corruption and path safety.

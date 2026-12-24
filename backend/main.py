@@ -76,3 +76,5 @@ from app.agents.domain import router as domain_router
 app.include_router(domain_router, prefix=API_PREFIX)
 from app.agents.payment import router as payment_router
 app.include_router(payment_router, prefix=API_PREFIX)
+from app.agents.context import router as context_router
+app.include_router(context_router, prefix=API_PREFIX)
