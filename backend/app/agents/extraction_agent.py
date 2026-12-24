@@ -127,4 +127,7 @@ class ExtractionAgent:
 
                 occupied.append(match.span())
 
+        from app.agents.payment import Payment, analyze_payment
+        for vpa in analyze_payment(Payment(text=text[:50000])).identifiers:
+            add_indicator("upi", vpa)
         return results
