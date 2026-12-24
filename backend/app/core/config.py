@@ -17,3 +17,12 @@ ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
+MAX_UPLOAD_SIZE = 5 * 1024 * 1024
+MAX_UPLOAD_ROWS = 5000
+
+ALLOWED_UPLOAD_EXTENSIONS = {".csv", ".xlsx"}
+
+REQUIRED_COMPLAINT_COLUMNS = {
+    "complaint_ref",
+    "description"
+}
