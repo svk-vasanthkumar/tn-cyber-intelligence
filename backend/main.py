@@ -32,7 +32,9 @@ async def lifespan(app: FastAPI):
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
 
-    Base.metadata.create_all(bind=engine)
+    with engine.connect() as conn:
+        if conn.exec_driver_sql("PRAGMA user_version").scalar()!=1:
+            raise RuntimeError("Run python migrate.py before startup")
 
     yield
 

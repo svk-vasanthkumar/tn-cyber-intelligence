@@ -54,12 +54,11 @@ def extract_complaint_indicators(
                 duplicates += 1
                 continue
 
-            indicator = Indicator(
-                complaint_id=complaint_id,
-                **item
-            )
-
-            db.add(indicator)
+            from sqlalchemy.dialects.sqlite import insert
+            statement=insert(Indicator).values(complaint_id=complaint_id,**item).on_conflict_do_nothing(index_elements=["complaint_id","indicator_type","normalized_value"])
+            if not db.execute(statement).rowcount:
+                duplicates+=1
+                continue
 
             existing_keys.add(key)
             newly_saved += 1

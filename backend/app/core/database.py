@@ -7,7 +7,7 @@ from app.core.config import DATABASE_URL
 
 
 engine = create_engine(
-    DATABASE_URL,
+    DATABASE_URL,hide_parameters=True,
     connect_args={"check_same_thread": False}
 )
 
@@ -24,8 +24,16 @@ SessionLocal = sessionmaker(
 )
 
 
+from datetime import datetime,UTC
+from sqlalchemy import DateTime,TypeDecorator
+class UTCDate(TypeDecorator):
+    impl=DateTime
+    cache_ok=True
+    def process_result_value(self,value,dialect):
+        return value.replace(tzinfo=UTC) if value is not None else None
+
 class Base(DeclarativeBase):
-    pass
+    type_annotation_map={datetime:UTCDate()}
 
 
 def get_db():

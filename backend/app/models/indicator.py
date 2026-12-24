@@ -4,10 +4,12 @@ from datetime import datetime, timezone
 from sqlalchemy import String, Text, ForeignKey, DateTime
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.database import Base
+from app.core.database import Base,UTCDate
 
 
+from sqlalchemy import Index
 class Indicator(Base):
+    __table_args__=(Index("uq_indicator_per_complaint","complaint_id","indicator_type","normalized_value",unique=True),)
     __tablename__ = "indicators"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -31,6 +33,6 @@ class Indicator(Base):
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDate(),
         default=lambda: datetime.now(timezone.utc)
     )

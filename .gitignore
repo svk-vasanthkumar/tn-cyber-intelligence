@@ -9,3 +9,11 @@ node_modules/
 *.sqlite3
 uploads/
 evidence/
+*.db-*
+*.sqlite
+*.sqlite*
+*.bak
+*.log
+backups/
+.ruff_cache/
+.pytest_cache/

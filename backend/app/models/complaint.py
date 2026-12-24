@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from sqlalchemy import String, Text, DateTime
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.database import Base
+from app.core.database import Base,UTCDate
 
 
 class Complaint(Base):
@@ -31,6 +31,6 @@ class Complaint(Base):
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDate(),
         default=lambda: datetime.now(timezone.utc)
     )
