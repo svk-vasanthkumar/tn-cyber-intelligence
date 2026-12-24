@@ -2,9 +2,10 @@ import json
 import os
 import re
 import threading
-from time import perf_counter
 from http.client import HTTPConnection, HTTPException
+from time import perf_counter
 from typing import Annotated, Literal
+
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -216,6 +217,36 @@ def payload(model: str, excerpt: str) -> dict:
     }
 
 
+def normalized(obj: object) -> Suggestion:
+    if not isinstance(obj, dict):
+        raise ValueError
+    fields = {key.strip().lower(): value for key, value in obj.items()}
+    if len(fields) != len(obj):
+        raise ValueError
+    category = fields.get("category")
+    if isinstance(category, str):
+        label = re.sub(r"[_-]+", " ", category.strip().lower())
+        fields["category"] = {
+            "banking scam": "phishing",
+            "credential theft": "phishing",
+            "investment fraud": "investment",
+            "payment fraud": "payment",
+            "upi scam": "payment",
+        }.get(label, label)
+    result = Suggestion.model_validate(fields)
+    if not result.summary.strip():
+        raise ValueError
+    return result
+
+
+def grounded(result: Suggestion, excerpt: str) -> bool:
+    extractor = ExtractionAgent()
+    allowed = {i["value"] for i in extractor.extract(excerpt)}
+    if any(i not in allowed or i not in excerpt for i in result.indicators):
+        return False
+    return all(i["value"] in allowed for i in extractor.extract(result.summary))
+
+
 @router.post("/analyze")
 def analyze(data: Text) -> Context:
     text = data.text
@@ -253,10 +284,13 @@ def analyze(data: Text) -> Context:
             if response.get("done_reason") == "length":
                 return finish("truncated_response")
             raw = response["message"]["content"]
-            obj = json.loads(raw)
+            if not isinstance(raw, str):
+                raise TypeError
+            fence = re.fullmatch(r"\s*```(?:json)?\s*(.*?)\s*```\s*", raw, re.I | re.S)
+            obj = json.loads(fence.group(1) if fence else raw)
             valid = True
-            result = Suggestion.model_validate(obj)
-            if any(i not in excerpt for i in result.indicators):
+            result = normalized(obj)
+            if not grounded(result, excerpt):
                 return finish("ungrounded_indicator")
             return finish(None, result)
         except TimeoutError:

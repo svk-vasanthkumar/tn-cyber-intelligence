@@ -1,0 +1,83 @@
+[
+  {
+    "lang": "English",
+    "text": "A caller said share OTP immediately or my account would close. https://case1.example/login help1@example.test",
+    "expected": {
+      "url": "https://case1.example/login",
+      "email": "help1@example.test"
+    },
+    "category": "phishing",
+    "flags": [
+      "urgency",
+      "credential_request"
+    ],
+    "concept": "OTP|ஓடிபி|one.time password"
+  },
+  {
+    "lang": "English",
+    "text": "They promised double returns on an investment and demanded an advance fee. 9000000001 demo1@ybl",
+    "expected": {
+      "phone": "9000000001",
+      "upi": "demo1@ybl"
+    },
+    "category": "investment",
+    "flags": [
+      "advance_fee"
+    ],
+    "concept": "advance|fee|upfront|முன்பணம்|munpanam|deposit"
+  },
+  {
+    "lang": "Tamil",
+    "text": "என் வங்கிக் கணக்கு முடக்கப்படும் என்று கூறி உடனே ஓடிபி கேட்டார்கள். https://case3.example/login help3@example.test",
+    "expected": {
+      "url": "https://case3.example/login",
+      "email": "help3@example.test"
+    },
+    "category": "phishing",
+    "flags": [
+      "urgency",
+      "credential_request"
+    ],
+    "concept": "OTP|ஓடிபி|one.time password"
+  },
+  {
+    "lang": "Tamil",
+    "text": "வேலை தருவதாகச் சொல்லி முன்பணம் அனுப்பச் சொன்னார்கள். 9000000003 demo3@ybl",
+    "expected": {
+      "phone": "9000000003",
+      "upi": "demo3@ybl"
+    },
+    "category": "payment",
+    "flags": [
+      "advance_fee"
+    ],
+    "concept": "advance|fee|upfront|முன்பணம்|munpanam|deposit"
+  },
+  {
+    "lang": "Tanglish",
+    "text": "Bank account block aagum nu solli udane OTP share panna sonnaanga. https://case5.example/login help5@example.test",
+    "expected": {
+      "url": "https://case5.example/login",
+      "email": "help5@example.test"
+    },
+    "category": "phishing",
+    "flags": [
+      "urgency",
+      "credential_request"
+    ],
+    "concept": "OTP|ஓடிபி|one.time password"
+  },
+  {
+    "lang": "Tanglish",
+    "text": "Investment panna double return nu solli munpanam kettaanga. 9000000005 demo5@ybl",
+    "expected": {
+      "phone": "9000000005",
+      "upi": "demo5@ybl"
+    },
+    "category": "investment",
+    "flags": [
+      "advance_fee"
+    ],
+    "concept": "advance|fee|upfront|முன்பணம்|munpanam|deposit"
+  }
+]
