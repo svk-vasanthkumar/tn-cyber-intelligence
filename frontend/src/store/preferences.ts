@@ -13,6 +13,7 @@ function read(): Preferences {
     size: p.size === 90 || p.size === 115 ? p.size : 100,
     theme: p.theme === 'dark' || p.theme === 'system' ? p.theme : 'light',
     reduced: p.reduced === true,
+    sidebarCollapsed: p.sidebarCollapsed === true,
   }
 }
 export const usePreferences = create<
