@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { X, CheckCircle2 } from 'lucide-react'
 import { Button, IconButton } from './Controls'
@@ -115,25 +116,63 @@ export function Toast({
 export function Tooltip({
   text,
   children,
+  side,
 }: {
+  side?: 'right'
   text: string
   children: ReactElement<{ 'aria-describedby'?: string }>
 }) {
   const id = useId()
   const [visible, set] = useState(false)
+  const [position, setPosition] = useState({ top: 0, left: 0 })
+  const anchor = useRef<HTMLSpanElement>(null)
+  function show() {
+    if (side && anchor.current) {
+      const rect = anchor.current.getBoundingClientRect()
+      setPosition({
+        top: Math.min(rect.top, window.innerHeight - 75),
+        left: rect.right + 8,
+      })
+    }
+    set(true)
+  }
+  useEffect(() => {
+    if (!visible || !side) return
+    const dismiss = () => set(false)
+    window.addEventListener('scroll', dismiss, true)
+    window.addEventListener('resize', dismiss)
+    return () => {
+      window.removeEventListener('scroll', dismiss, true)
+      window.removeEventListener('resize', dismiss)
+    }
+  }, [visible, side])
   return (
     <span
+      ref={anchor}
       className="tooltip"
-      onFocus={() => set(true)}
+      onFocus={show}
       onBlur={() => set(false)}
-      onMouseEnter={() => set(true)}
+      onMouseEnter={show}
       onMouseLeave={() => set(false)}
       onKeyDown={(e) => {
         if (e.key === 'Escape') set(false)
       }}
     >
       {cloneElement(children, { 'aria-describedby': visible ? id : undefined })}
-      {visible && (
+      {visible &&
+        side &&
+        createPortal(
+          <span
+            className="tooltip-portal"
+            role="tooltip"
+            id={id}
+            style={position}
+          >
+            {text}
+          </span>,
+          document.body,
+        )}
+      {visible && !side && (
         <span role="tooltip" id={id}>
           {text}
         </span>
