@@ -17,7 +17,6 @@ export function App() {
     root.style.fontSize = size + '%'
     root.dataset.reduced = String(reduced)
     void i18n.changeLanguage(language)
-    document.title = i18n.t('title') + ' | TN Cyber Intelligence'
     return () => media.removeEventListener('change', apply)
   }, [language, size, reduced, theme])
   return <Routes />
