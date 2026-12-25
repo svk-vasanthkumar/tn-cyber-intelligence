@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowUp, ChevronDown, Eye, Trash2, Play, Info } from 'lucide-react'
 import { GovernmentIdentity } from '../components/layout/GovernmentIdentity'
@@ -36,6 +36,10 @@ import {
 
 export function Showcase() {
   const { t } = useTranslation()
+  const title = t('title')
+  useEffect(() => {
+    document.title = title + ' | TN Cyber Intelligence'
+  }, [title])
   const [message, notify] = useState('')
   const dismiss = useCallback(() => notify(''), [])
   const [overlay, setOverlay] = useState<'modal' | 'confirm' | 'drawer' | null>(
