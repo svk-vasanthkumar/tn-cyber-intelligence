@@ -43,7 +43,7 @@ try {
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: 'dist/' + name + '.png' })
   }
-  await page.goto('http://127.0.0.1:5173/', {
+  await page.goto('http://127.0.0.1:5173/design-system', {
     waitUntil: 'networkidle',
     timeout: 30000,
   })
@@ -171,13 +171,11 @@ try {
   await by('Advance').click()
   assert.equal(await page.locator('progress').getAttribute('value'), '60')
   await by('Try again').click()
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'synthetic.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('demo'),
-    })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'synthetic.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('demo'),
+  })
   await page.getByText('synthetic.txt', { exact: false }).waitFor()
   await page.locator('#files button').last().click()
   await by('More actions').click()
