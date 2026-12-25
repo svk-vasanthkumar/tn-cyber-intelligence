@@ -1,16 +1,12 @@
-# React + Vite
+# TN Cyber Intelligence frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Phase 4.2 is a bilingual design-system demonstration with synthetic data. It runs independently of FastAPI and Ollama.
 
-Currently, two official plugins are available:
+From this directory, use Node 22.18 or a compatible version and npm.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```powershell
+npm.cmd ci
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Open [the showcase](http://127.0.0.1:5173/design-system). The root redirects here. See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for component usage, accessibility, layout and verification.
