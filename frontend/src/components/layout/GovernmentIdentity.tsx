@@ -7,24 +7,34 @@ import {
   TextSize,
 } from '../common/Preferences'
 import { Skyline } from '../../assets/branding/Skyline'
-export function GovernmentIdentity({ emblem }: { emblem?: ReactNode }) {
+export function GovernmentIdentity({
+  emblem,
+  compact = false,
+  utility,
+}: {
+  emblem?: ReactNode
+  compact?: boolean
+  utility?: ReactNode
+}) {
   const { t } = useTranslation()
   return (
-    <header id="top">
-      <div className="utility">
-        <div className="frame">
-          <div className="demo">
-            <FlaskConical />
-            {t('demo')}
-          </div>
-          <div className="tools">
-            <a href="#main">{t('skip')}</a>
-            <TextSize />
-            <ThemeSwitcher />
-            <LanguageSwitcher />
+    <header id="top" className={compact ? 'compact-identity' : undefined}>
+      {utility ?? (
+        <div className="utility">
+          <div className="frame">
+            <div className="demo">
+              <FlaskConical />
+              {t('demo')}
+            </div>
+            <div className="tools">
+              <a href="#main">{t('skip')}</a>
+              <TextSize />
+              <ThemeSwitcher />
+              <LanguageSwitcher />
+            </div>
           </div>
         </div>
-      </div>
+      )}
       <div className="mast">
         <div className="frame">
           <div className="identity">
@@ -34,7 +44,7 @@ export function GovernmentIdentity({ emblem }: { emblem?: ReactNode }) {
               <p>{t('subtitle')}</p>
             </div>
           </div>
-          <Skyline />
+          {!compact && <Skyline />}
           <div className="department">
             {t('proposed')}
             <strong>{t('police')}</strong>
