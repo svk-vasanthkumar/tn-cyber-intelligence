@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { IconButton } from './Controls'
 export function Breadcrumb({
@@ -12,12 +13,18 @@ export function Breadcrumb({
     <nav aria-label={t('breadcrumb')}>
       <ol className="crumbs">
         {items.map((item, i) => (
-          <li key={item.label}>
+          <li key={i}>
             {i > 0 && <ChevronRight />}
             {item.href ? (
-              <a href={item.href}>{item.label}</a>
+              item.href.startsWith('/') ? (
+                <Link to={item.href}>{item.label}</Link>
+              ) : (
+                <a href={item.href}>{item.label}</a>
+              )
             ) : (
-              <span aria-current="page">{item.label}</span>
+              <span aria-current={i === items.length - 1 ? 'page' : undefined}>
+                {item.label}
+              </span>
             )}
           </li>
         ))}
