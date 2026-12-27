@@ -559,12 +559,19 @@ export function InvestigationListPage() {
                       </td>
                       <td>{formatIstDateTime(inv.createdAt, i18n.language)}</td>
                       <td>
-                        <Link
-                          to={detailUrl}
-                          state={{ listQuery: searchParams.toString() }}
-                        >
-                          {t('complaints.viewDetails')}
-                        </Link>
+                        <div className="row">
+                          <Link
+                            to={detailUrl}
+                            state={{ listQuery: searchParams.toString() }}
+                          >
+                            {t('complaints.viewDetails')}
+                          </Link>
+                          <Link
+                            to={`/investigations/agents?investigationId=${encodeURIComponent(inv.id)}`}
+                          >
+                            {t('agents.openMonitor')}
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   )
