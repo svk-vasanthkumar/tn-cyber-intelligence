@@ -23,4 +23,4 @@ Phase 4.13 implements frontend-only synthetic evidence artifact generation, real
 - Prototype browser-stored artifacts are **not** legally certified evidence or an immutable chain of custody.
 - `TamperDemonstration` mutates only an isolated in-memory copy and never touches persisted evidence or original SHA-256 digests.
 - LocalStorage quota is bounded (`maxArtifactBytes: 256 KiB`, `maxPreviewChars: 8,000`, `maxBatchVerify: 20`).
-- Officer review decisions and final investigation report exports remain deferred to Phase 4.14.
+- Officer review decisions and investigation report generation are implemented in Phase 4.14 — see [OFFICER_REVIEW.md](OFFICER_REVIEW.md) and [REPORT_GENERATION.md](REPORT_GENERATION.md).
