@@ -330,17 +330,15 @@ export function validateDb(value: unknown): asserts value is Db {
       throw new ServiceError('validation')
     })
   }
-  unique(d.reviews.map((row) => row.investigationId))
   for (const row of d.reviews)
     requireValid(
       terminal(row.investigationId) &&
         officers.has(row.reviewerId) &&
         date(row.createdAt) &&
-        oneOf(row.decision, ['approved', 'returned']) &&
+        oneOf(row.decision, ['approved', 'returned', 'rejected']) &&
         d.investigations.find((item) => item.id === row.investigationId)
           ?.investigatorId !== row.reviewerId,
     )
-  unique(d.reports.map((row) => row.investigationId))
   for (const row of d.reports)
     requireValid(
       terminal(row.investigationId) &&
@@ -371,6 +369,10 @@ export function validateDb(value: unknown): asserts value is Db {
           'executionPartial',
           'executionFailed',
           'executionCancelled',
+          'reviewSubmitted',
+          'reviewApproved',
+          'reviewReturned',
+          'reviewRejected',
         ]) &&
         (row.resource?.kind === 'complaint'
           ? complaints.has(row.resource.id)
