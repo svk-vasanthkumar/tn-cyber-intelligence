@@ -241,7 +241,13 @@ export function ReviewerDashboard({
                   <tbody>
                     {summary.priorityReviewQueue.map((item) => (
                       <tr key={item.investigationId}>
-                        <td className="dash-mono">{item.investigationId}</td>
+                        <td className="dash-mono">
+                          <Link
+                            to={`/investigations/${encodeURIComponent(item.investigationId)}`}
+                          >
+                            {item.investigationId}
+                          </Link>
+                        </td>
                         <td className="dash-mono">{formatScope(item.scope)}</td>
                         <td>
                           <span
@@ -414,7 +420,13 @@ export function ReviewerDashboard({
                   <tbody>
                     {summary.recentReviews.map((review) => (
                       <tr key={review.id}>
-                        <td className="dash-mono">{review.investigationId}</td>
+                        <td className="dash-mono">
+                          <Link
+                            to={`/investigations/${encodeURIComponent(review.investigationId)}`}
+                          >
+                            {review.investigationId}
+                          </Link>
+                        </td>
                         <td>
                           <span
                             className="dash-badge"
