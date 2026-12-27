@@ -485,3 +485,72 @@ export interface ExtractionResult {
   preliminary: true
   indicators: ExtractionItem[]
 }
+export interface IndicatorOverviewItem {
+  indicator: DigitalIndicator
+  complaintCount: number
+  occurrenceCount: number
+  firstSeenAt: IsoDate | null
+  lastSeenAt: IsoDate | null
+  districts: string[]
+  complaintReferences: string[]
+  clusterIds: Id[]
+  isShared: boolean
+  isHighFrequency: boolean
+}
+export interface IndicatorComplaintOccurrence {
+  occurrence: IndicatorOccurrence
+  complaint: Complaint
+}
+export interface IndicatorDetail {
+  overview: IndicatorOverviewItem
+  occurrences: IndicatorComplaintOccurrence[]
+  clusters: CorrelationCluster[]
+  investigations: Investigation[]
+  activity: AuditEvent[]
+}
+export interface ClusterOverviewItem {
+  cluster: CorrelationCluster
+  complaintCount: number
+  sharedIndicatorCount: number
+  indicatorTypeCounts: Record<string, number>
+  districts: string[]
+  firstSeenAt: IsoDate | null
+  lastSeenAt: IsoDate | null
+  linkedInvestigationCount: number
+  investigationStatuses: InvestigationStatus[]
+  hasHighFrequencyIndicator: boolean
+  isPreservedInvestigated: boolean
+}
+export interface ComplaintPairRelationship {
+  kind: 'direct' | 'indirect'
+  sourceComplaintId: Id
+  sourceReference: string
+  targetComplaintId: Id
+  targetReference: string
+  supportingIndicatorIds: Id[]
+  viaComplaintIds: Id[]
+}
+export interface ClusterDetail {
+  overview: ClusterOverviewItem
+  complaints: Complaint[]
+  indicators: IndicatorOverviewItem[]
+  directRelationships: ComplaintPairRelationship[]
+  indirectRelationships: ComplaintPairRelationship[]
+  investigations: Investigation[]
+  activity: AuditEvent[]
+}
+export interface CorrelationRunSummary {
+  eligibleComplaints: number
+  canonicalIndicators: number
+  sharedIndicators: number
+  existingClusters: number
+  createdCount: number
+  updatedCount: number
+  unchangedCount: number
+  preservedInvestigatedCount: number
+  totalClusters: number
+  completedAt: IsoDate
+  preliminary: true
+}
+export type CorrelationExportKind =
+  'indicators_csv' | 'relationships_csv' | 'graph_json'
