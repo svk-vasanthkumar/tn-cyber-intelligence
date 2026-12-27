@@ -1,0 +1,498 @@
+import type {
+  AgentExecution,
+  AgentName,
+  Db,
+  ExecutionScenario,
+  InvestigationStatus,
+  NotificationLabel,
+  Officer,
+} from '../../types/domain/models'
+import { ServiceError, type Actor } from '../contracts/service'
+import { read, transact } from './database'
+import {
+  buildSimulationContext,
+  runSimulatedAgent,
+  shouldSkipAgent,
+} from './executionHandlers'
+import { INVESTIGATION_LIMITS } from './investigationValidation'
+import { allows } from './permissions'
+import {
+  isFastExecutionMode,
+  resolveExecutionScenario,
+  stepDelayMs,
+  TERMINAL_FAILURE_AGENTS,
+  WORKFLOW_AGENTS,
+  WORKFLOW_VERSION,
+} from './workflowDefinition'
+
+const now = () => new Date().toISOString()
+const makeId = () => crypto.randomUUID()
+
+interface ActiveRun {
+  runId: string
+  timer: ReturnType<typeof setTimeout>
+}
+
+const activeRuns = new Map<string, ActiveRun>()
+let recoveryStarted = false
+
+function appendAudit(
+  db: Db,
+  officer: Officer | undefined,
+  action: string,
+  resourceId: string,
+  outcome: 'success' | 'failed' | 'denied',
+  description: string,
+) {
+  db.audit.push({
+    id: 'AUD-' + makeId().slice(0, 8).toUpperCase(),
+    actorId: officer?.id ?? null,
+    actorRole: officer?.role ?? null,
+    action,
+    resourceType: 'investigation',
+    resourceId,
+    outcome,
+    description,
+    createdAt: now(),
+  })
+}
+
+function appendTerminalNotification(
+  db: Db,
+  investigationId: string,
+  runId: string,
+  recipientId: string,
+  outcome: InvestigationStatus,
+) {
+  const notifId = `NOTICE-EXEC-${runId}`
+  if (db.notifications.some((n) => n.id === notifId)) return
+  const label: NotificationLabel =
+    outcome === 'completed'
+      ? 'executionCompleted'
+      : outcome === 'partial'
+        ? 'executionPartial'
+        : outcome === 'failed'
+          ? 'executionFailed'
+          : 'executionCancelled'
+  db.notifications.push({
+    id: notifId,
+    label,
+    resource: { kind: 'investigation', id: investigationId },
+    read: false,
+    recipientId,
+    createdAt: now(),
+  })
+}
+
+function clearActiveTimer(investigationId: string) {
+  const current = activeRuns.get(investigationId)
+  if (current) {
+    clearTimeout(current.timer)
+    activeRuns.delete(investigationId)
+  }
+}
+
+function scheduleNextStep(
+  investigationId: string,
+  runId: string,
+  expectedAgent: AgentName,
+  delayMs: number,
+) {
+  clearActiveTimer(investigationId)
+  const timer = setTimeout(() => {
+    activeRuns.delete(investigationId)
+    void advanceExecutionStep(investigationId, runId, expectedAgent)
+  }, Math.max(10, delayMs))
+  activeRuns.set(investigationId, { runId, timer })
+}
+
+async function advanceExecutionStep(
+  investigationId: string,
+  runId: string,
+  expectedAgent: AgentName,
+): Promise<void> {
+  try {
+    const nextSchedule = await transact<{ agent: AgentName; delayMs: number } | null>(
+      (db) => {
+        const inv = db.investigations.find((item) => item.id === investigationId)
+        if (
+          !inv ||
+          inv.status !== 'running' ||
+          !inv.executionRun ||
+          inv.executionRun.runId !== runId ||
+          inv.executionRun.currentAgent !== expectedAgent
+        ) {
+          return null
+        }
+
+        const run = inv.executionRun
+        const invExecs = db.executions.filter(
+          (row) => row.investigationId === investigationId,
+        )
+        const currentExec = invExecs.find(
+          (row) => row.status === 'running' && row.agent === expectedAgent,
+        )
+        if (!currentExec) return null
+
+        const ctx = buildSimulationContext(db, inv, run.scenario)
+        const outcome = runSimulatedAgent(currentExec.agent, ctx)
+        const finishedAt = now()
+        const elapsedMs = Math.max(
+          0,
+          Date.parse(finishedAt) - Date.parse(currentExec.startedAt),
+        )
+
+        currentExec.status = outcome.status
+        currentExec.attempts = outcome.attempts
+        currentExec.elapsedMs = elapsedMs
+        currentExec.completedAt = finishedAt
+        currentExec.executionMode = outcome.executionMode
+        currentExec.fallbackReason = outcome.fallbackReason
+        currentExec.skipReason = outcome.skipReason
+        currentExec.errorMessage = outcome.errorMessage
+        currentExec.summary = outcome.summary
+        currentExec.inputCount = outcome.inputCount
+        currentExec.outputCategory = outcome.outputCategory
+        currentExec.warnings = outcome.warnings
+        if (outcome.deferredNotice) {
+          currentExec.deferredNotice = outcome.deferredNotice
+        }
+
+        run.lastTransitionAt = finishedAt
+        inv.updatedAt = finishedAt
+
+        const initiator = db.officers.find((o) => o.id === run.initiatedBy)
+
+        // Terminal failure mirrors backend workflow.py: complaint/indicators -> END
+        if (
+          (outcome.status === 'failed' || outcome.status === 'timeout') &&
+          TERMINAL_FAILURE_AGENTS.has(currentExec.agent)
+        ) {
+          for (const row of invExecs) {
+            if (row.status === 'waiting') {
+              row.status = 'skipped'
+              row.skipReason = 'prerequisite_failed'
+              row.attempts = 0
+              row.elapsedMs = 0
+              row.completedAt = finishedAt
+              row.summary = `Skipped because required prerequisite ${currentExec.agent} failed.`
+            }
+          }
+          inv.status = 'failed'
+          run.currentAgent = null
+          run.completedAt = finishedAt
+          run.terminalOutcome = 'failed'
+          appendAudit(
+            db,
+            initiator,
+            'execution-failed',
+            investigationId,
+            'failed',
+            `Simulated run ${runId} failed at required agent ${currentExec.agent}.`,
+          )
+          appendTerminalNotification(
+            db,
+            investigationId,
+            runId,
+            run.initiatedBy,
+            'failed',
+          )
+          return null
+        }
+
+        // Advance sequentially; skip conditional agents cleanly in the same transition
+        const orderedWaiting = WORKFLOW_AGENTS.map((def) =>
+          invExecs.find(
+            (row) => row.agent === def.id && row.status === 'waiting',
+          ),
+        ).filter((item): item is AgentExecution => item !== undefined)
+
+        for (const candidate of orderedWaiting) {
+          const skipReason = shouldSkipAgent(candidate.agent, ctx)
+          if (skipReason) {
+            candidate.status = 'skipped'
+            candidate.skipReason = skipReason
+            candidate.attempts = 0
+            candidate.elapsedMs = 0
+            candidate.completedAt = finishedAt
+            candidate.executionMode = 'deterministic'
+            candidate.summary = `Skipped (${skipReason.replaceAll('_', ' ')}) based on read-only scope snapshot.`
+            continue
+          }
+          candidate.status = 'running'
+          candidate.attempts = 1
+          candidate.startedAt = finishedAt
+          run.currentAgent = candidate.agent
+          return {
+            agent: candidate.agent,
+            delayMs: stepDelayMs(candidate.agent, run.fastMode),
+          }
+        }
+
+        // No more waiting agents -> finalize investigation outcome
+        const anyRecoverableFailure = invExecs.some(
+          (row) => row.status === 'failed' || row.status === 'timeout',
+        )
+        const finalStatus: InvestigationStatus = anyRecoverableFailure
+          ? 'partial'
+          : 'completed'
+        const fallbackUsed = invExecs.some(
+          (row) => row.executionMode === 'fallback',
+        )
+        inv.status = finalStatus
+        run.currentAgent = null
+        run.completedAt = finishedAt
+        run.terminalOutcome = finalStatus
+        appendAudit(
+          db,
+          initiator,
+          finalStatus === 'partial' ? 'execution-partial' : 'execution-complete',
+          investigationId,
+          'success',
+          `Simulated run ${runId} finished with status ${finalStatus}${fallbackUsed ? ' (deterministic fallback used)' : ''}.`,
+        )
+        appendTerminalNotification(
+          db,
+          investigationId,
+          runId,
+          run.initiatedBy,
+          finalStatus,
+        )
+        return null
+      },
+    )
+
+    if (nextSchedule) {
+      scheduleNextStep(
+        investigationId,
+        runId,
+        nextSchedule.agent,
+        nextSchedule.delayMs,
+      )
+    }
+  } catch {
+    // Storage error or recovery state stops scheduling safely without infinite loops.
+    clearActiveTimer(investigationId)
+  }
+}
+
+export async function startExecution(
+  investigationId: string,
+  actor: Actor,
+  resolveOfficer: (db: Db, actor: Actor) => Officer,
+  scenarioOverride?: ExecutionScenario,
+): Promise<{ runId: string; investigationId: string; scenario: ExecutionScenario }> {
+  const result = await transact((db, config) => {
+    const officer = resolveOfficer(db, actor)
+    if (!allows(officer.role, 'investigate')) {
+      throw new ServiceError('forbidden')
+    }
+    const inv = db.investigations.find((item) => item.id === investigationId)
+    if (!inv) {
+      throw new ServiceError('not_found', undefined, investigationId)
+    }
+    if (
+      inv.investigatorId !== officer.id &&
+      !allows(officer.role, 'administer')
+    ) {
+      throw new ServiceError('forbidden')
+    }
+    if (inv.status !== 'queued') {
+      throw new ServiceError('conflict', { status: inv.status }, investigationId)
+    }
+    const hasExistingExecs = db.executions.some(
+      (row) => row.investigationId === investigationId,
+    )
+    if (hasExistingExecs || inv.executionRun) {
+      throw new ServiceError('conflict', { execution: 'already_exists' }, investigationId)
+    }
+
+    // Only administrators may pass an explicit scenario override; others use global config.
+    const scenario: ExecutionScenario =
+      scenarioOverride && allows(officer.role, 'administer')
+        ? scenarioOverride
+        : resolveExecutionScenario(config.scenario)
+    const fastMode = isFastExecutionMode()
+    const runId = 'RUN-' + makeId().slice(0, 8).toUpperCase()
+    const startedAt = now()
+
+    inv.status = 'running'
+    inv.updatedAt = startedAt
+    inv.executionRun = {
+      runId,
+      workflowVersion: WORKFLOW_VERSION,
+      initiatedBy: officer.id,
+      scenario,
+      startedAt,
+      lastTransitionAt: startedAt,
+      completedAt: null,
+      currentAgent: WORKFLOW_AGENTS[0].id,
+      fastMode,
+    }
+
+    for (const def of WORKFLOW_AGENTS) {
+      const isFirst = def.order === 1
+      db.executions.push({
+        id: `${investigationId}-${def.id}`,
+        investigationId,
+        agent: def.id,
+        status: isFirst ? 'running' : 'waiting',
+        attempts: isFirst ? 1 : 0,
+        startedAt,
+        elapsedMs: null,
+        completedAt: null,
+        executionMode: 'deterministic',
+        outputCategory: def.outputCategory,
+        runId,
+        ...(def.deferredPhase
+          ? {
+              deferredNotice: `Detailed output deferred to Phase ${def.deferredPhase}.`,
+            }
+          : {}),
+      })
+    }
+
+    appendAudit(
+      db,
+      officer,
+      'execution-start',
+      investigationId,
+      'success',
+      `Started simulated 10-agent run ${runId} (scenario: ${scenario}, workflow: ${WORKFLOW_VERSION}).`,
+    )
+
+    return {
+      runId,
+      investigationId,
+      scenario,
+      delayMs: stepDelayMs(WORKFLOW_AGENTS[0].id, fastMode),
+    }
+  })
+
+  scheduleNextStep(
+    result.investigationId,
+    result.runId,
+    WORKFLOW_AGENTS[0].id,
+    result.delayMs,
+  )
+  return {
+    runId: result.runId,
+    investigationId: result.investigationId,
+    scenario: result.scenario,
+  }
+}
+
+export async function cancelExecution(
+  investigationId: string,
+  actor: Actor,
+  resolveOfficer: (db: Db, actor: Actor) => Officer,
+  reason?: string,
+) {
+  clearActiveTimer(investigationId)
+  return transact((db) => {
+    const officer = resolveOfficer(db, actor)
+    if (!allows(officer.role, 'investigate')) {
+      throw new ServiceError('forbidden')
+    }
+    const inv = db.investigations.find((item) => item.id === investigationId)
+    if (!inv) {
+      throw new ServiceError('not_found', undefined, investigationId)
+    }
+    if (
+      inv.investigatorId !== officer.id &&
+      !allows(officer.role, 'administer')
+    ) {
+      throw new ServiceError('forbidden')
+    }
+    if (inv.status !== 'queued' && inv.status !== 'running') {
+      throw new ServiceError('conflict', undefined, investigationId)
+    }
+    const trimmedReason = reason?.trim()
+    if (
+      trimmedReason &&
+      trimmedReason.length > INVESTIGATION_LIMITS.cancellationReasonMax
+    ) {
+      throw new ServiceError('validation', { reason: 'maxLength' })
+    }
+
+    const wasRunning = inv.status === 'running'
+    const cancelledAt = now()
+    inv.status = 'cancelled'
+    inv.updatedAt = cancelledAt
+    if (trimmedReason) inv.cancellationReason = trimmedReason
+
+    if (inv.executionRun) {
+      inv.executionRun.cancelledBy = officer.id
+      inv.executionRun.completedAt = cancelledAt
+      inv.executionRun.lastTransitionAt = cancelledAt
+      inv.executionRun.currentAgent = null
+      inv.executionRun.terminalOutcome = 'cancelled'
+    }
+
+    for (const execution of db.executions) {
+      if (execution.investigationId !== investigationId) continue
+      if (execution.status === 'running' || execution.status === 'waiting') {
+        execution.status = 'cancelled'
+        execution.completedAt = cancelledAt
+        execution.elapsedMs =
+          execution.elapsedMs ??
+          Math.max(0, Date.parse(cancelledAt) - Date.parse(execution.startedAt))
+        execution.summary = 'Cancelled by officer before completion.'
+      }
+    }
+
+    appendAudit(
+      db,
+      officer,
+      'cancel',
+      investigationId,
+      'success',
+      trimmedReason
+        ? `Cancelled investigation (${trimmedReason}).`
+        : 'Cancelled investigation.',
+    )
+    if (wasRunning && inv.executionRun) {
+      appendTerminalNotification(
+        db,
+        investigationId,
+        inv.executionRun.runId,
+        inv.executionRun.initiatedBy,
+        'cancelled',
+      )
+    }
+    return inv
+  })
+}
+
+export async function recoverActiveExecutions(): Promise<string[]> {
+  try {
+    const active = await read((db) =>
+      db.investigations
+        .filter((inv) => inv.status === 'running' && Boolean(inv.executionRun))
+        .map((inv) => ({
+          id: inv.id,
+          runId: inv.executionRun!.runId,
+          agent: inv.executionRun!.currentAgent ?? 'complaint',
+          fastMode: inv.executionRun!.fastMode,
+        })),
+    )
+    const recovered: string[] = []
+    for (const item of active) {
+      if (!activeRuns.has(item.id)) {
+        const delay = item.fastMode
+          ? stepDelayMs(item.agent, true)
+          : Math.min(800, stepDelayMs(item.agent, false))
+        scheduleNextStep(item.id, item.runId, item.agent, delay)
+        recovered.push(item.id)
+      }
+    }
+    recoveryStarted = true
+    return recovered
+  } catch {
+    return []
+  }
+}
+
+export function hasRecoveredOnce(): boolean {
+  return recoveryStarted
+}
