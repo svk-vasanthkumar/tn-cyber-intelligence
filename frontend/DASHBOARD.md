@@ -57,7 +57,7 @@ All counts are computed directly from stored records in `src/services/mock/dashb
 
 - **Unique digital indicators** (`totalIndicators`): canonical `DigitalIndicator` count (`db.indicators.length` when unfiltered; unique indicators linked to matching occurrences when filtered).
 - **Indicator occurrences** (`indicatorOccurrences`): total `IndicatorOccurrence` rows across matching complaints (kept distinct from unique canonical indicators).
-- **Simulated execution updates**: dashboards automatically refresh investigation counts, `byAgentStatus`, risk distribution and evidence counts via database revision subscriptions as the execution coordinator completes runs. See [AGENT_EXECUTION.md](AGENT_EXECUTION.md), [RISK_ASSESSMENT.md](RISK_ASSESSMENT.md) and [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md).
+- **Simulated execution updates**: dashboards automatically refresh investigation counts, `byAgentStatus`, risk distribution, evidence counts, review queue counts and report counts via database revision subscriptions. See [AGENT_EXECUTION.md](AGENT_EXECUTION.md), [RISK_ASSESSMENT.md](RISK_ASSESSMENT.md), [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md), [OFFICER_REVIEW.md](OFFICER_REVIEW.md) and [REPORT_GENERATION.md](REPORT_GENERATION.md).
 - **Assigned complaints** (`assignedComplaints`): returns `null` (`—`) with an explicit note because the current complaint schema does not record an officer assignee.
 - **Personal workload** (`ownedInvestigationsCount`, `ownedInvestigations`): filtered to `investigation.investigatorId === officer.id`.
 - **Active investigations** (`activeInvestigationsCount`): `queued` + `running`. Queued investigations are never counted as completed.
