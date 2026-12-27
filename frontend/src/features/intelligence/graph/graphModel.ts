@@ -256,6 +256,7 @@ export function buildRelationshipGraph(
         ref: invId,
         displayValue: invId,
         subtitle: inv.status,
+        detailPath: `/investigations/${encodeURIComponent(invId)}`,
       },
     })
     contextRow++
