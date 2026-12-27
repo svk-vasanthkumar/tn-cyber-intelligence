@@ -144,5 +144,5 @@ npm.cmd run test:showcase
 - Backend `POST /api/v1/uploads/complaints` expects `multipart/form-data` and allows up to `5,000` rows; an API adapter will replace client-side parsing persistence while preserving preview UX.
 - Backend `POST /api/v1/indicators/extract/{complaint_id}` persists occurrence-shaped indicator rows.
 - Complaint editing (`PUT`/`PATCH`), `overview`, `detail`, `district`, `language` and persistent import history have no backend OpenAPI operations in the current snapshot (see [API_MAPPING.md](API_MAPPING.md)).
-- Indicator repositories, correlation workspaces and interactive graphs are implemented in Phase 4.9 (see [INTELLIGENCE.md](INTELLIGENCE.md)); full investigations and evidence workflows remain placeholders until later phases.
+- Indicator repositories, correlation workspaces and interactive graphs are implemented in Phase 4.9 (see [INTELLIGENCE.md](INTELLIGENCE.md)), and investigation management is implemented in Phase 4.10 (see [INVESTIGATIONS.md](INVESTIGATIONS.md)); agent execution, evidence, review and report workflows remain placeholders until later phases.
 - Formal accessibility certification and full-stack verification remain deferred.
