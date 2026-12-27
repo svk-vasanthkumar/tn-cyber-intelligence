@@ -9,6 +9,15 @@ export interface Officer {
   name: string
   role: OfficerRole
   active: boolean
+  createdAt?: IsoDate
+  updatedAt?: IsoDate
+  sessionVersion?: number
+  credentialUpdatedAt?: IsoDate
+  /** Stored only inside the mock database for PBKDF2-SHA256 verification; never returned to UI callers or exports. */
+  credentialScheme?: 'pbkdf2-sha256'
+  credentialSalt?: string
+  credentialIterations?: number
+  credentialHash?: string
 }
 export interface AuthenticationSession {
   officer: Officer
@@ -1173,4 +1182,72 @@ export interface AgentMonitorSnapshot {
   canCancel: boolean
   isLegacySeededRunning: boolean
   recoveredAt: IsoDate | null
+}
+export interface OfficerDetailView {
+  officer: Officer
+  lastRecordedLoginAt: IsoDate | null
+  loginCount: number
+  isProtectedLastAdmin: boolean
+  investigations: Array<{
+    id: Id
+    sourceReference: string
+    status: InvestigationStatus
+    createdAt: IsoDate
+    updatedAt: IsoDate
+  }>
+  reviews: Array<{
+    id: Id
+    investigationId: Id
+    decision: ReviewDecision
+    createdAt: IsoDate
+  }>
+  auditEvents: AuditEvent[]
+  permissions: readonly Permission[]
+}
+export interface AuditDetailView {
+  event: AuditEvent
+  actorName: string | null
+  resourceExists: boolean
+  resourceRoute: string | null
+  resourceLabel: string | null
+}
+export interface SystemDiagnosticsInfo {
+  checkedAt: IsoDate
+  browser: {
+    localStorageAvailable: boolean
+    webCryptoAvailable: boolean
+    webLocksAvailable: boolean
+    storageEstimate: {
+      usageBytes: number
+      quotaBytes: number
+    } | null
+  }
+  aiConfig: {
+    model: string
+    host: string
+    port: number
+    timeoutSeconds: number
+    timeoutRange: string
+    keepAliveSeconds: number
+    keepAliveRange: string
+    numCtx: number
+    numThread: number
+    numPredict: number
+    numGpu: number
+    temperature: number
+    maxInputBytes: number
+    concurrencyGuard: string
+    fallbackPolicy: string
+    sourceFile: string
+  }
+  backendTarget: {
+    projectName: string
+    projectVersion: string
+    apiPrefix: string
+    maxUploadSizeBytes: number
+    maxUploadRows: number
+    allowedExtensions: readonly string[]
+    tokenMinutesDefault: number
+    sourceFile: string
+  }
 }
