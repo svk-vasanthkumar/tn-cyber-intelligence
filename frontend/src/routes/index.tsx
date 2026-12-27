@@ -20,6 +20,10 @@ import { ComplaintListPage } from '../features/complaints/ComplaintListPage'
 import { ComplaintCreatePage } from '../features/complaints/ComplaintCreatePage'
 import { ComplaintDetailPage } from '../features/complaints/ComplaintDetailPage'
 import { ComplaintEditPage } from '../features/complaints/ComplaintEditPage'
+import { IndicatorListPage } from '../features/intelligence/indicators/IndicatorListPage'
+import { IndicatorDetailPage } from '../features/intelligence/indicators/IndicatorDetailPage'
+import { CorrelationPage } from '../features/intelligence/correlation/CorrelationPage'
+import { ClusterDetailPage } from '../features/intelligence/correlation/ClusterDetailPage'
 import { lazy, Suspense } from 'react'
 import { LoadingSpinner } from '../components/ui/Controls'
 
@@ -27,9 +31,16 @@ const LazyComplaintImportPage = lazy(async () => ({
   default: (await import('../features/complaints/ComplaintImportPage'))
     .ComplaintImportPage,
 }))
+const LazyRelationshipGraphPage = lazy(async () => ({
+  default: (
+    await import('../features/intelligence/graph/RelationshipGraphPage')
+  ).RelationshipGraphPage,
+}))
 
 const complaintsModule = moduleById('complaints')
 const newComplaintModule = moduleById('newComplaint')
+const indicatorsModule = moduleById('indicators')
+const clustersModule = moduleById('clusters')
 
 const router = createBrowserRouter([
   {
@@ -79,6 +90,14 @@ const router = createBrowserRouter([
                       <Suspense fallback={<LoadingSpinner />}>
                         <LazyComplaintImportPage />
                       </Suspense>
+                    ) : module.id === 'indicators' ? (
+                      <IndicatorListPage />
+                    ) : module.id === 'clusters' ? (
+                      <CorrelationPage />
+                    ) : module.id === 'graph' ? (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyRelationshipGraphPage />
+                      </Suspense>
                     ) : module.id === 'settings' ? (
                       <SettingsPage />
                     ) : (
@@ -108,6 +127,30 @@ const router = createBrowserRouter([
                 element: (
                   <RequirePermission module={newComplaintModule}>
                     <ComplaintEditPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/intelligence/indicators/:indicatorId',
+                handle: {
+                  label: 'intelligence.indicators.detailTitle',
+                  module: { ...indicatorsModule, parentId: 'indicators' },
+                },
+                element: (
+                  <RequirePermission module={indicatorsModule}>
+                    <IndicatorDetailPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/intelligence/correlation/:clusterId',
+                handle: {
+                  label: 'intelligence.correlation.clusterDetailTitle',
+                  module: { ...clustersModule, parentId: 'clusters' },
+                },
+                element: (
+                  <RequirePermission module={clustersModule}>
+                    <ClusterDetailPage />
                   </RequirePermission>
                 ),
               },
