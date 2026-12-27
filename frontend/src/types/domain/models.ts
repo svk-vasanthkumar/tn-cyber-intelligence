@@ -410,3 +410,78 @@ export interface DashboardSummary {
   recentReviews: ReviewSummaryItem[]
   adminStats: AdminDashboardStats | null
 }
+export interface ComplaintOverviewItem {
+  complaint: Complaint
+  indicatorCount: number
+  investigationCount: number
+  clusterCount: number
+}
+export interface IndicatorOccurrenceWithMeta {
+  occurrence: IndicatorOccurrence
+  indicator: DigitalIndicator
+  totalOccurrences: number
+  complaintCount: number
+}
+export type ComplaintEditLockReason =
+  'completed_investigation' | 'reviewed_evidence' | 'linked_records' | null
+export interface ComplaintDetail {
+  complaint: Complaint
+  indicators: IndicatorOccurrenceWithMeta[]
+  clusters: CorrelationCluster[]
+  investigations: Investigation[]
+  evidence: EvidenceRecord[]
+  activity: AuditEvent[]
+  narrativeLocked: boolean
+  editBlockedReason: ComplaintEditLockReason
+}
+export type BulkImportMode = 'valid_only' | 'strict'
+export interface BulkImportRowInput {
+  rowNumber: number
+  reference: string
+  description: string
+  district: string
+  category: ComplaintCategory | null
+  source: ComplaintSource
+  language: Complaint['language']
+  createdAt?: IsoDate
+}
+export interface BulkImportRowResult {
+  rowNumber: number
+  reference: string
+  outcome: 'imported' | 'duplicate' | 'invalid'
+  reason?: string
+}
+export interface BulkImportResult {
+  mode: BulkImportMode
+  totalProcessed: number
+  importedCount: number
+  duplicateCount: number
+  invalidCount: number
+  skippedCount: number
+  completedAt: IsoDate
+  persisted: boolean
+  outcome: 'completed' | 'partial' | 'rejected' | 'failed'
+  rows: BulkImportRowResult[]
+  importedIds: Id[]
+  errorCode?: string
+}
+export interface ExtractionItem {
+  indicatorId: Id
+  occurrenceId: Id
+  type: IndicatorType
+  value: string
+  normalized: string
+  context: string
+  status: 'created' | 'existing'
+}
+export interface ExtractionResult {
+  complaintId: Id
+  reference: string
+  totalDetected: number
+  newlySaved: number
+  duplicates: number
+  status: 'extracted'
+  completedAt: IsoDate
+  preliminary: true
+  indicators: ExtractionItem[]
+}
