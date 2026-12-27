@@ -225,7 +225,13 @@ export function ComplaintDetailPage() {
               <tbody>
                 {detail.clusters.map((cluster) => (
                   <tr key={cluster.id}>
-                    <td className="cmp-mono">{cluster.id}</td>
+                    <td className="cmp-mono">
+                      <Link
+                        to={`/intelligence/correlation/${encodeURIComponent(cluster.id)}`}
+                      >
+                        {cluster.id}
+                      </Link>
+                    </td>
                     <td className="cmp-num">{cluster.complaintIds.length}</td>
                     <td className="cmp-num">{cluster.indicatorIds.length}</td>
                   </tr>
@@ -339,6 +345,12 @@ export function ComplaintDetailPage() {
           <Link className="btn outline" to={backPath}>
             <ArrowLeft aria-hidden="true" />
             {t('complaints.backToList')}
+          </Link>
+          <Link
+            className="btn outline"
+            to={`/intelligence/graph?scope=complaint&id=${encodeURIComponent(c.id)}`}
+          >
+            {t('intelligence.correlation.openGraph')}
           </Link>
           {canMutate && !editLocked && (
             <Link
