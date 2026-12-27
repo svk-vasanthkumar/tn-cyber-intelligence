@@ -1,11 +1,16 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { ArrowLeft, XCircle } from 'lucide-react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Activity, ArrowLeft, Play, XCircle } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getRevision, services, subscribe } from '../../services'
 import { ServiceError } from '../../services/contracts/service'
-import type { InvestigationDetail } from '../../types/domain/models'
+import type {
+  ExecutionScenario,
+  InvestigationDetail,
+} from '../../types/domain/models'
 import { defangIndicator } from '../../services/mock/complaintValidation'
+import { resolveExecutionScenario } from '../../services/mock/workflowDefinition'
+import { allows } from '../../services/mock/permissions'
 import { useAuth } from '../../store/auth'
 import { Button } from '../../components/ui/Controls'
 import {
@@ -27,12 +32,14 @@ import {
   statusTone,
 } from '../dashboard/utils/format'
 import { CancelInvestigationDialog } from './components/CancelInvestigationDialog'
+import { StartExecutionDialog } from './agents/StartExecutionDialog'
 import '../../styles/investigations.css'
 
 export function InvestigationDetailPage() {
   const { investigationId = '' } = useParams()
   const { t, i18n } = useTranslation()
   const location = useLocation()
+  const navigate = useNavigate()
   const officer = useAuth((state) => state.officer)
   const revision = useSyncExternalStore(subscribe, getRevision)
 
@@ -45,6 +52,9 @@ export function InvestigationDetailPage() {
   const [error, setError] = useState<ServiceError | null>(null)
   const [loading, setLoading] = useState(true)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [startOpen, setStartOpen] = useState(false)
+  const [defaultScenario, setDefaultScenario] =
+    useState<ExecutionScenario>('normal')
   const [toast, setToast] = useState('')
 
   useEffect(() => {
@@ -111,6 +121,14 @@ export function InvestigationDetailPage() {
 
   const ov = detail.overview
   const inv = ov.investigation
+  const monitorUrl = `/investigations/agents?investigationId=${encodeURIComponent(inv.id)}`
+  const canStart =
+    Boolean(officer) &&
+    allows(officer!.role, 'investigate') &&
+    (inv.investigatorId === officer!.id ||
+      allows(officer!.role, 'administer')) &&
+    inv.status === 'queued' &&
+    detail.executions.length === 0
   const graphUrl =
     inv.scope.kind === 'complaint'
       ? `/intelligence/graph?scope=complaint&id=${encodeURIComponent(inv.scope.complaintId)}`
@@ -370,6 +388,17 @@ export function InvestigationDetailPage() {
                     >
                       {statusLabel(ex.status, t)}
                     </span>
+                    {ex.executionMode === 'fallback' && (
+                      <>
+                        {' '}
+                        <span
+                          className="inv-badge"
+                          style={{ ['--tone' as string]: 'var(--warning)' }}
+                        >
+                          {t('agents.fallbackBadge')}
+                        </span>
+                      </>
+                    )}
                   </td>
                   <td className="inv-num">{ex.attempts}</td>
                   <td className="inv-num">
@@ -560,6 +589,25 @@ export function InvestigationDetailPage() {
             <ArrowLeft aria-hidden="true" />
             {t('investigations.backToList')}
           </Link>
+          <Link className="btn outline" to={monitorUrl}>
+            <Activity aria-hidden="true" />
+            {t('agents.openMonitor')}
+          </Link>
+          {canStart && (
+            <Button
+              tone="primary"
+              onClick={() => {
+                void services.agents
+                  .monitor(inv.id)
+                  .then((snap) => setDefaultScenario(snap.configuredScenario))
+                  .catch(() => setDefaultScenario(resolveExecutionScenario('normal')))
+                setStartOpen(true)
+              }}
+            >
+              <Play aria-hidden="true" />
+              {t('agents.startAction')}
+            </Button>
+          )}
           {ov.canCancel && (
             <Button tone="danger" onClick={() => setCancelOpen(true)}>
               <XCircle aria-hidden="true" />
@@ -593,6 +641,28 @@ export function InvestigationDetailPage() {
           },
           { label: t('investigations.tabs.activity'), panel: timelinePanel },
         ]}
+      />
+
+      <StartExecutionDialog
+        open={startOpen}
+        investigationId={inv.id}
+        sourceReference={ov.sourceReference}
+        ownerName={ov.ownerName}
+        complaintCount={detail.complaints.length}
+        indicatorCount={detail.indicators.length}
+        agentCount={10}
+        defaultScenario={defaultScenario}
+        onClose={() => setStartOpen(false)}
+        onConfirm={async (scenario) => {
+          if (!officer) return
+          await services.investigations.execute(
+            inv.id,
+            { officerId: officer.id },
+            scenario ? { scenario } : undefined,
+          )
+          setToast(t('agents.dialog.startedToast'))
+          navigate(monitorUrl)
+        }}
       />
 
       <CancelInvestigationDialog
