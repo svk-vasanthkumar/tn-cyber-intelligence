@@ -44,6 +44,14 @@ import {
   resolveExecutionScenario,
   WORKFLOW_AGENTS,
 } from './workflowDefinition'
+import {
+  BACKEND_RISK_THRESHOLDS,
+  BACKEND_RISK_WEIGHTS,
+  RISK_POLICY_VERSION,
+} from './risk/configuration'
+import { EVIDENCE_LIMITS } from './artifacts/artifactBuilder'
+import { verifyEvidenceBytes } from './artifacts/integrity'
+import { safeDownloadFileName } from './artifacts/serialization'
 
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
@@ -2071,26 +2079,249 @@ export const mockServices: Services = {
           }
         }),
   },
-  risk: repository((db) => db.risk),
+  risk: {
+    ...repository((db) => db.risk),
+    overview: () =>
+      readOperation('read', (db) => {
+        const officerMap = new Map(db.officers.map((o) => [o.id, o]))
+        const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+        const execMap = new Map<string, D.AgentExecution[]>()
+        for (const ex of db.executions) {
+          const list = execMap.get(ex.investigationId) ?? []
+          list.push(ex)
+          execMap.set(ex.investigationId, list)
+        }
+        const riskMap = new Map<string, D.RiskAssessment>()
+        for (const r of db.risk) {
+          const prev = riskMap.get(r.investigationId)
+          if (!prev || r.createdAt.localeCompare(prev.createdAt) > 0) {
+            riskMap.set(r.investigationId, r)
+          }
+        }
+        return db.investigations
+          .map((inv): D.RiskOverviewItem => {
+            const assessment = riskMap.get(inv.id) ?? null
+            const riskExec = (execMap.get(inv.id) ?? []).find(
+              (e) => e.agent === 'risk',
+            )
+            const sourceReference =
+              inv.scope.kind === 'complaint'
+                ? complaintMap.get(inv.scope.complaintId)?.reference ??
+                  inv.scope.complaintId
+                : inv.scope.clusterId
+            const isHistorical = Boolean(assessment && !assessment.modelVersion)
+            const coverageCount = assessment?.coverage?.length ?? 0
+            const contributionCount =
+              assessment?.contributions?.length ?? assessment?.flags.length ?? 0
+            let availability: D.RiskOverviewItem['availability'] = 'not_assessed'
+            if (assessment) {
+              if (isHistorical) availability = 'historical_incomplete'
+              else if (coverageCount < 5) availability = 'partial_inputs'
+              else availability = 'available'
+            } else if (riskExec?.status === 'waiting') availability = 'waiting'
+            else if (riskExec?.status === 'running') availability = 'running'
+            else if (
+              riskExec?.status === 'failed' ||
+              riskExec?.status === 'timeout'
+            )
+              availability = 'failed'
+
+            return {
+              investigation: inv,
+              sourceReference,
+              ownerName:
+                officerMap.get(inv.investigatorId)?.name ?? inv.investigatorId,
+              assessment,
+              availability,
+              coverageCount,
+              contributionCount,
+              isHistorical,
+            }
+          })
+          .sort(
+            (a, b) =>
+              (b.assessment?.score ?? -1) - (a.assessment?.score ?? -1) ||
+              b.investigation.updatedAt.localeCompare(a.investigation.updatedAt),
+          )
+      }),
+    detail: (key) =>
+      readOperation('detail', (db) => {
+        const inv = find(db.investigations, key)
+        const owner = db.officers.find((o) => o.id === inv.investigatorId)
+        const sourceReference =
+          inv.scope.kind === 'complaint'
+            ? db.complaints.find(
+                (c) =>
+                  inv.scope.kind === 'complaint' &&
+                  c.id === inv.scope.complaintId,
+              )?.reference ?? inv.scope.complaintId
+            : inv.scope.clusterId
+        const execution =
+          db.executions.find(
+            (e) => e.investigationId === key && e.agent === 'risk',
+          ) ?? null
+        const assessment =
+          db.risk
+            .filter((r) => r.investigationId === key)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
+        const isHistorical = Boolean(assessment && !assessment.modelVersion)
+        const coverageCount = assessment?.coverage?.length ?? 0
+        const contributionCount =
+          assessment?.contributions?.length ?? assessment?.flags.length ?? 0
+        let availability: D.RiskOverviewItem['availability'] = 'not_assessed'
+        if (assessment) {
+          if (isHistorical) availability = 'historical_incomplete'
+          else if (coverageCount < 5) availability = 'partial_inputs'
+          else availability = 'available'
+        } else if (execution?.status === 'waiting') availability = 'waiting'
+        else if (execution?.status === 'running') availability = 'running'
+        else if (
+          execution?.status === 'failed' ||
+          execution?.status === 'timeout'
+        )
+          availability = 'failed'
+        return {
+          item: {
+            investigation: inv,
+            sourceReference,
+            ownerName: owner?.name ?? inv.investigatorId,
+            assessment,
+            availability,
+            coverageCount,
+            contributionCount,
+            isHistorical,
+          },
+          execution,
+          policySnapshot: {
+            weights: { ...BACKEND_RISK_WEIGHTS },
+            thresholds: BACKEND_RISK_THRESHOLDS,
+            version: RISK_POLICY_VERSION,
+          },
+        }
+      }),
+  },
   evidence: {
     ...repository((db) => db.evidence),
+    overview: () =>
+      readOperation('read', (db) => {
+        const invMap = new Map(db.investigations.map((i) => [i.id, i]))
+        const officerMap = new Map(db.officers.map((o) => [o.id, o]))
+        const contentSet = new Set(db.contents.map((c) => c.id))
+        return db.evidence
+          .map((record): D.EvidenceOverviewItem => {
+            const inv = invMap.get(record.investigationId)
+            return {
+              record,
+              sourceReference: record.sourceReference,
+              investigationStatus: inv?.status ?? 'queued',
+              ownerName: inv
+                ? officerMap.get(inv.investigatorId)?.name ?? inv.investigatorId
+                : '—',
+              payloadAvailable: contentSet.has(record.contentReference),
+              isHistorical: !record.runId,
+            }
+          })
+          .sort((a, b) =>
+            b.record.collectedAt.localeCompare(a.record.collectedAt),
+          )
+      }),
+    detail: (key) =>
+      readOperation('detail', (db, _, officer) => {
+        const record = find(db.evidence, key)
+        const inv = db.investigations.find((i) => i.id === record.investigationId)
+        const owner = inv
+          ? db.officers.find((o) => o.id === inv.investigatorId)
+          : undefined
+        const content =
+          db.contents.find((c) => c.id === record.contentReference) ?? null
+        const fullText = content?.text ?? null
+        const contentTruncated =
+          fullText !== null && fullText.length > EVIDENCE_LIMITS.maxPreviewChars
+        const contentText =
+          fullText !== null
+            ? fullText.slice(0, EVIDENCE_LIMITS.maxPreviewChars)
+            : null
+        const isAdmin = allows(officer.role, 'administer')
+        const activity = db.audit
+          .filter(
+            (row) =>
+              row.resourceType === 'evidence' &&
+              row.resourceId === key &&
+              (isAdmin || row.outcome === 'success'),
+          )
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        return {
+          item: {
+            record,
+            sourceReference: record.sourceReference,
+            investigationStatus: inv?.status ?? 'queued',
+            ownerName: owner?.name ?? inv?.investigatorId ?? '—',
+            payloadAvailable: content !== null,
+            isHistorical: !record.runId,
+          },
+          contentText,
+          contentTruncated,
+          activity,
+          downloadAllowed: content !== null && record.integrity !== 'modified',
+          downloadFileName: safeDownloadFileName(
+            record.fileName ?? `${record.id}.txt`,
+            record.contentType,
+          ),
+        }
+      }),
     async verify(key, actor) {
-      const input = await readOperation('detail', (db) =>
-        evidenceInput(db, key),
-      )
-      const check = await integrity(input.record, input.text)
+      const input = await readOperation('detail', (db) => {
+        const record = find(db.evidence, key)
+        const content =
+          db.contents.find((c) => c.id === record.contentReference) ?? null
+        return { record, text: content?.text ?? null }
+      })
+      const check = await verifyEvidenceBytes(input.record, input.text)
       await mutate(actor, 'read', 'verify', 'evidence', key, (db) => {
-        const current = evidenceInput(db, key)
+        const current = find(db.evidence, key)
+        const content =
+          db.contents.find((c) => c.id === current.contentReference) ?? null
         if (
-          current.text !== input.text ||
-          current.record.sha256 !== input.record.sha256 ||
-          current.record.bytes !== input.record.bytes
+          (content?.text ?? null) !== input.text ||
+          current.sha256 !== input.record.sha256 ||
+          current.bytes !== input.record.bytes
         )
           throw new ServiceError('conflict')
-        current.record.integrity = check.intact ? 'verified' : 'modified'
-        return current.record
+        if (!check.payloadMissing) {
+          current.integrity = check.intact ? 'verified' : 'modified'
+          current.lastVerifiedAt = check.verifiedAt
+          current.lastComputedSha256 = check.computedSha256
+        }
+        return current
       })
-      return check
+      return {
+        evidenceId: key,
+        intact: check.intact,
+        computedSha256: check.computedSha256,
+        payloadMissing: check.payloadMissing,
+        byteSize: check.byteSize,
+        verifiedAt: check.verifiedAt,
+      }
+    },
+    async batchVerify(ids, actor) {
+      if (!Array.isArray(ids) || ids.length > EVIDENCE_LIMITS.maxBatchVerify) {
+        throw new ServiceError('validation')
+      }
+      const results: D.EvidenceIntegrityResult[] = []
+      for (const eid of Array.from(new Set(ids))) {
+        try {
+          results.push(await mockServices.evidence.verify(eid, actor))
+        } catch {
+          results.push({
+            evidenceId: eid,
+            intact: false,
+            computedSha256: '',
+            payloadMissing: true,
+            verifiedAt: now(),
+          })
+        }
+      }
+      return results
     },
     async download(key) {
       const input = await readOperation('detail', (db) =>
