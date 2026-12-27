@@ -220,6 +220,10 @@
     "executionPartial": "Simulated investigation completed partially",
     "executionFailed": "Simulated investigation failed",
     "executionCancelled": "Simulated investigation cancelled",
+    "reviewSubmitted": "Investigation submitted for officer review",
+    "reviewApproved": "Officer review approved",
+    "reviewReturned": "Officer review returned for corrections",
+    "reviewRejected": "Officer review rejected",
     "intended": "Intended functionality",
     "planned": "Planned module",
     "later": "Business functionality will be implemented in a subsequent phase.",
@@ -1628,6 +1632,96 @@
       "modifiedLabel": "Modified copy SHA-256",
       "match": "Hashes match — unmodified.",
       "mismatch": "Mismatch detected — tampering caught by SHA-256."
+    }
+  },
+  "reviewFlow": {
+    "queueTitle": "Officer Review",
+    "queueSubtitle": "Human-in-the-loop verification queue. Self-owned investigations cannot be reviewed independently.",
+    "detailTitle": "Review Investigation",
+    "historyTitle": "Review History",
+    "openHistory": "Review history",
+    "openDetail": "Open review",
+    "backToQueue": "Back to review queue",
+    "submitAction": "Submit for review",
+    "submitTitle": "Submit investigation for officer review?",
+    "submitNote": "Submission note (optional)",
+    "submitConfirm": "Submit for review",
+    "submittedToast": "Investigation submitted for independent review.",
+    "selfReviewNotice": "Self-review prohibition: you own this investigation and cannot approve, return or reject it.",
+    "prototypeBanner": "Prototype human-in-the-loop workflow. An approved review does not establish criminal liability or authorize enforcement.",
+    "stats": {
+      "pending": "Eligible pending",
+      "highCritical": "High / Critical pending",
+      "integrityWarn": "Integrity warnings",
+      "completed": "Decided reviews"
+    },
+    "states": {
+      "not_submitted": "Not submitted",
+      "pending": "Pending review",
+      "approved": "Approved",
+      "returned": "Returned for corrections",
+      "rejected": "Rejected"
+    },
+    "checklistTitle": "Officer verification checklist (manual attestations)",
+    "checklist": {
+      "complaintsInspected": "Complaint and extracted indicator records inspected",
+      "intelligenceInspected": "Correlation and specialist intelligence outputs inspected",
+      "riskInspected": "Provisional risk contributions and limitations inspected",
+      "evidenceIntegrityInspected": "Evidence manifest and SHA-256 integrity results inspected",
+      "conclusionsReviewed": "Preliminary conclusions reviewed against source records"
+    },
+    "decisionTitle": "Record independent officer decision",
+    "decisionLabel": "Decision",
+    "remarksLabel": "Officer remarks (required, 3–2,000 characters)",
+    "confirmDecision": "Confirm decision",
+    "approvalNote": "Approval triggers fresh Web Crypto SHA-256 verification of all linked evidence payloads before committing.",
+    "decidedToast": "Officer review decision recorded.",
+    "filters": {
+      "search": "Search investigation ID or source reference",
+      "state": "Review state",
+      "allStates": "All states",
+      "clear": "Clear filters"
+    }
+  },
+  "reportFlow": {
+    "repositoryTitle": "Investigation Reports",
+    "repositorySubtitle": "Immutable preliminary and officer-reviewed report snapshots with genuine PDF and JSON exports.",
+    "generateTitle": "Generate Investigation Report",
+    "previewTitle": "Report Preview",
+    "openGenerate": "Generate report",
+    "openPreview": "Preview report",
+    "backToRepository": "Back to reports",
+    "prototypeBanner": "Synthetic prototype report — provisional findings only. Not an official police order, seal, or certified forensic certificate.",
+    "tamilPdfNote": "Direct PDF export uses ASCII-safe Helvetica/Courier; full Tamil Unicode is preserved verbatim in JSON export and browser Print-to-PDF.",
+    "stats": {
+      "total": "Total reports",
+      "preliminary": "Preliminary",
+      "reviewed": "Officer-reviewed",
+      "versions": "Latest versions"
+    },
+    "types": {
+      "preliminary": "Preliminary (unreviewed)",
+      "officer-reviewed": "Officer-reviewed (approved)",
+      "rejected-summary": "Rejected summary"
+    },
+    "actions": {
+      "downloadPdf": "Download PDF",
+      "downloadJson": "Download JSON",
+      "print": "Print / Save PDF",
+      "generate": "Create report snapshot",
+      "generating": "Generating..."
+    },
+    "form": {
+      "investigation": "Investigation",
+      "reportType": "Report type",
+      "language": "Report UI language",
+      "note": "Creating a report generates a new immutable version without overwriting earlier snapshots."
+    },
+    "filters": {
+      "search": "Search report ID or investigation",
+      "type": "Report type",
+      "allTypes": "All types",
+      "clear": "Clear filters"
     }
   }
 }
