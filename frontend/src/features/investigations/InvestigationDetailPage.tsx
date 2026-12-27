@@ -34,6 +34,11 @@ import {
 } from '../dashboard/utils/format'
 import { CancelInvestigationDialog } from './components/CancelInvestigationDialog'
 import { StartExecutionDialog } from './agents/StartExecutionDialog'
+import { ReviewSubmissionDialog } from '../reviews/components/ReviewSubmissionDialog'
+import {
+  canOfficerSubmitReview,
+  resolveReviewState,
+} from '../../services/mock/reviews/eligibility'
 import '../../styles/investigations.css'
 
 export function InvestigationDetailPage() {
@@ -56,6 +61,7 @@ export function InvestigationDetailPage() {
   const [loading, setLoading] = useState(true)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [startOpen, setStartOpen] = useState(false)
+  const [submitReviewOpen, setSubmitReviewOpen] = useState(false)
   const [defaultScenario, setDefaultScenario] =
     useState<ExecutionScenario>('normal')
   const [toast, setToast] = useState('')
@@ -137,6 +143,9 @@ export function InvestigationDetailPage() {
       allows(officer!.role, 'administer')) &&
     inv.status === 'queued' &&
     detail.executions.length === 0
+  const reviewState = resolveReviewState(inv, detail.review)
+  const canSubmitReview =
+    Boolean(officer) && canOfficerSubmitReview(inv, officer!, reviewState)
   const graphUrl =
     inv.scope.kind === 'complaint'
       ? `/intelligence/graph?scope=complaint&id=${encodeURIComponent(inv.scope.complaintId)}`
@@ -587,9 +596,29 @@ export function InvestigationDetailPage() {
       </Card>
 
       <Card className="inv-panel">
-        <h3>{t('investigations.detail.reviewStatus')}</h3>
+        <div className="inv-panel-head">
+          <h3>{t('investigations.detail.reviewStatus')}</h3>
+          <div className="row">
+            {canSubmitReview && (
+              <Button
+                tone="primary"
+                onClick={() => setSubmitReviewOpen(true)}
+              >
+                {t('reviewFlow.submitAction')}
+              </Button>
+            )}
+            {officer && allows(officer.role, 'review') && (
+              <Link
+                className="btn outline"
+                to={`/reviews/${encodeURIComponent(inv.id)}`}
+              >
+                {t('reviewFlow.openDetail')}
+              </Link>
+            )}
+          </div>
+        </div>
         {!detail.review ? (
-          <EmptyState title={t('investigations.detail.noReview')} />
+          <EmptyState title={t('reviewFlow.states.' + reviewState)} />
         ) : (
           <p>
             <strong>{statusLabel(detail.review.decision, t)}</strong> ·{' '}
@@ -599,7 +628,30 @@ export function InvestigationDetailPage() {
       </Card>
 
       <Card className="inv-panel">
-        <h3>{t('investigations.detail.reportStatus')}</h3>
+        <div className="inv-panel-head">
+          <h3>{t('investigations.detail.reportStatus')}</h3>
+          <div className="row">
+            {detail.report && (
+              <Link
+                className="btn outline"
+                to={`/reports/${encodeURIComponent(detail.report.id)}`}
+              >
+                {t('reportFlow.openPreview')}
+              </Link>
+            )}
+            {(inv.status === 'completed' || inv.status === 'partial') &&
+              officer &&
+              (allows(officer.role, 'investigate') ||
+                allows(officer.role, 'review')) && (
+                <Link
+                  className="btn outline"
+                  to={`/reports/generate?investigationId=${encodeURIComponent(inv.id)}`}
+                >
+                  {t('reportFlow.openGenerate')}
+                </Link>
+              )}
+          </div>
+        </div>
         {!detail.report ? (
           <EmptyState title={t('investigations.detail.noReport')} />
         ) : (
@@ -728,6 +780,17 @@ export function InvestigationDetailPage() {
           )
           setToast(t('agents.dialog.startedToast'))
           navigate(monitorUrl)
+        }}
+      />
+
+      <ReviewSubmissionDialog
+        open={submitReviewOpen}
+        investigationId={inv.id}
+        onClose={() => setSubmitReviewOpen(false)}
+        onConfirm={async (note) => {
+          if (!officer) return
+          await services.reviews.submit(inv.id, { officerId: officer.id }, note)
+          setToast(t('reviewFlow.submittedToast'))
         }}
       />
 
