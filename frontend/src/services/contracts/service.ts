@@ -46,7 +46,14 @@ export interface ReadService<T> {
   get(id: D.Id): Promise<T>
 }
 export type ComplaintInput = Omit<D.Complaint, 'id' | 'createdAt' | 'status'>
-export type OfficerInput = Omit<D.Officer, 'id'>
+export type OfficerInput = Omit<D.Officer, 'id'> & {
+  password?: string
+  confirmPassword?: string
+}
+export interface OfficerProfileUpdate {
+  username: string
+  name: string
+}
 export interface Actor {
   officerId: D.Id
 }
@@ -87,7 +94,24 @@ export interface Services {
     ): Promise<D.AuthenticationSession>
   }
   officers: ReadService<D.Officer> & {
+    detail(id: D.Id, actor: Actor): Promise<D.OfficerDetailView>
     create(input: OfficerInput, actor: Actor): Promise<D.Officer>
+    update(
+      id: D.Id,
+      input: OfficerProfileUpdate,
+      actor: Actor,
+    ): Promise<D.Officer>
+    changeRole(
+      id: D.Id,
+      role: D.OfficerRole,
+      actor: Actor,
+    ): Promise<D.Officer>
+    resetPassword(
+      id: D.Id,
+      password: string,
+      confirmPassword: string,
+      actor: Actor,
+    ): Promise<D.Officer>
     setActive(id: D.Id, active: boolean, actor: Actor): Promise<D.Officer>
   }
   complaints: ReadService<D.Complaint> & {
@@ -218,6 +242,17 @@ export interface Services {
       query: Query<D.AuditEvent> | undefined,
       actor: Actor,
     ): Promise<Page<D.AuditEvent>>
+    all(actor: Actor): Promise<{
+      events: D.AuditEvent[]
+      officers: Record<string, string>
+    }>
+    detail(id: D.Id, actor: Actor): Promise<D.AuditDetailView>
+    logExport(
+      format: 'csv' | 'json',
+      recordCount: number,
+      scopeSummary: string,
+      actor: Actor,
+    ): Promise<void>
   }
   notifications: ReadService<D.Notification> & {
     mark(id: D.Id): Promise<void>
@@ -230,6 +265,7 @@ export interface Services {
   system: {
     list(): Promise<D.SystemHealth[]>
     localAI(): Promise<D.SystemHealth>
+    diagnostics(): Promise<D.SystemDiagnosticsInfo>
   }
   prototype: {
     info(): Promise<DatabaseInfo>
