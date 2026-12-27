@@ -189,7 +189,7 @@ export function ComplaintImportPage() {
       <div className="cmp-header">
         <div className="cmp-header-text">
           <PageHeader
-            title={t('complaints.import.title')}
+            title={t('shell.bulkImport')}
             description={t('complaints.import.subtitle')}
           />
         </div>
