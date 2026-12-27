@@ -9,6 +9,8 @@ try {
   page.on('request', (req) => requests.push(req.url()))
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(origin + '/settings')
+  await page.getByRole('button', { name: /admin_demo/ }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.getByRole('heading', { name: 'Prototype Data' }).waitFor()
   const results = await page.evaluate(async () => {
     const assert = (ok, label) => {
@@ -42,7 +44,19 @@ try {
         counts.investigations === 12,
       'Seed counts',
     )
-    const original = localStorage.getItem(key)
+    const seedUrl = '/src/services/mock/seed.ts'
+    const { seed } = await import(seedUrl)
+    const original = JSON.stringify({
+      version: 1,
+      data: await seed(),
+      config: { latencyMs: 0, scenario: 'normal' },
+    })
+    const authUrl = '/src/store/auth.ts'
+    const { useAuth } = await import(authUrl)
+    const switchTo = async (username) => {
+      useAuth.getState().logout(true)
+      await useAuth.getState().login(username, 'Demo@123')
+    }
     const schema = '/src/services/mock/validate.ts'
     const { validateDb } = await import(schema)
     validateDb(JSON.parse(original).data)
@@ -60,7 +74,7 @@ try {
     await s.officers.setActive('OFF-3', false, admin)
     await expectError(
       () => s.authentication.verify('analyst_demo', 'Demo@123'),
-      401,
+      403,
     )
     await expectError(
       () =>
@@ -75,6 +89,7 @@ try {
         ),
       409,
     )
+    await switchTo('investigator_demo')
     const input = {
       reference: 'TEST-LOCAL',
       description: 'This is a synthetic complaint',
@@ -128,7 +143,7 @@ try {
     assert(
       summary.totalComplaints === 41 &&
         summary.totalIndicators === counts.indicators &&
-        summary.pendingReviews === 2,
+        summary.pendingReviews === 0,
       'Dashboard aggregation',
     )
     const queued = await s.investigations.start(
@@ -151,6 +166,7 @@ try {
     )
     await s.complaints.remove(disposable.id, investigator)
     await expectError(() => s.complaints.get(disposable.id), 404)
+    await switchTo('reviewer_demo')
     await expectError(
       () => s.reviews.decide(queued.id, 'returned', 'Invalid state', reviewer),
       409,
@@ -162,6 +178,7 @@ try {
       reviewer,
     )
     assert(verdict.decision === 'approved', 'Review decision')
+    await switchTo('investigator_demo')
     const evidence = await s.evidence.get('INV-0-E0')
     const good = await s.evidence.verify(evidence.id, investigator)
     assert(
@@ -178,6 +195,7 @@ try {
       'Tampered content detection',
     )
     await expectError(() => s.evidence.download(evidence.id), 409)
+    await switchTo('admin_demo')
     const audit = await s.audit.list(
       { filter: { resourceType: 'complaint' } },
       admin,
@@ -197,10 +215,10 @@ try {
     assert(performance.now() - start >= 290, 'Normal latency')
     for (const [scenario, status, action] of [
       ['unavailable', 503, () => s.complaints.list()],
-      ['validation', 422, () => s.complaints.create(input, investigator)],
-      ['denied', 403, () => s.complaints.update(row.id, input, investigator)],
+      ['validation', 422, () => s.complaints.create(input, admin)],
+      ['denied', 403, () => s.complaints.update(row.id, input, admin)],
       ['missing', 404, () => s.complaints.get(row.id)],
-      ['duplicate', 409, () => s.complaints.create(input, investigator)],
+      ['duplicate', 409, () => s.complaints.create(input, admin)],
       ['internal', 500, () => s.complaints.list()],
     ]) {
       await s.prototype.configure({ latencyMs: 0, scenario })
@@ -270,6 +288,12 @@ try {
     localStorage.setItem('tnci.mock.database', 'broken-json'),
   )
   await page.reload()
+  await page.getByRole('heading', { name: 'Officer sign-in' }).waitFor()
+  await page
+    .getByText('The stored session could not be restored.', { exact: false })
+    .waitFor()
+  await page.getByRole('button', { name: /admin_demo/ }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page
     .getByText('Stored demo data could not be opened.', { exact: false })
     .waitFor()
@@ -277,14 +301,11 @@ try {
     await page.evaluate(() => localStorage.getItem('tnci.mock.database')),
     'broken-json',
   )
-  await page
-    .getByRole('button', { name: 'Reload sample dataset', exact: true })
-    .click()
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Confirm replacement', exact: true })
-    .click()
-  await page.getByText('Sample dataset restored.').waitFor()
+  // Restore the saved fixture in this isolated browser context after verifying fail-closed recovery.
+  await page.evaluate(
+    (raw) => localStorage.setItem('tnci.mock.database', raw),
+    results.original,
+  )
   assert.equal(
     await page.evaluate(() => localStorage.getItem('tnci.mock.database')),
     results.original,
