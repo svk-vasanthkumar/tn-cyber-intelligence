@@ -56,3 +56,8 @@ Bearer rules are resolved from app/core/security.py and explicit route decorator
 - **Officer management (`services.officers`)**: `create` aligns with `POST /api/v1/auth/officers` (lowercase username `^[a-z0-9_.-]{3,64}$`, `14`-char minimum passphrase). `list`, `detail`, `update`, `changeRole`, `setActive`, `resetPassword`, last-admin protection, self-deactivation/demotion guards, and `sessionVersion` invalidation are explicitly prototype-only extensions documented in [ADMINISTRATION.md](ADMINISTRATION.md).
 - **Audit repository (`services.audit`)**: `all`, `detail`, and `logExport` extend `GET /api/v1/audit` for client-side filtering, resource link resolution, and formula-safe CSV/JSON exports without payload logging. See [AUDIT_LOGS.md](AUDIT_LOGS.md).
 - **System monitoring (`services.system`)**: `diagnostics()` runs local browser capability checks only (`LocalStorage`, `Web Crypto`, `Web Locks`, storage estimate) and returns read-only target config verified from `backend/app/core/config.py` and `backend/app/agents/context.py`. See [SYSTEM_MONITORING.md](SYSTEM_MONITORING.md).
+
+## Phase 5.1 real API integration foundation
+
+- `GET /api/v1/health` is now **integrated** via `apiHealth.check()` (`src/services/http/dto/health.ts`, `src/services/http/mappers/health.ts`) when `VITE_DATA_MODE=api`. Verified against real local FastAPI using an isolated temporary SQLite DB (`TN_DB_PATH`) and same-origin Vite dev proxy.
+- All other 36 operations remain **pending** (Phase 5.2+) and reject explicitly with `ServiceError('not_integrated')` (`501`) in API mode without falling back to mock services. See [API_CLIENT.md](API_CLIENT.md) and [DATA_MODES.md](DATA_MODES.md).
