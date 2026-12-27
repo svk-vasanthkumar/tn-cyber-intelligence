@@ -91,9 +91,35 @@ const LazyEvidenceIntegrityPage = lazy(async () => ({
   default: (await import('../features/artifacts/EvidenceIntegrityPage'))
     .EvidenceIntegrityPage,
 }))
+const LazyReviewQueuePage = lazy(async () => ({
+  default: (await import('../features/reviews/ReviewQueuePage'))
+    .ReviewQueuePage,
+}))
+const LazyReviewDetailPage = lazy(async () => ({
+  default: (await import('../features/reviews/ReviewDetailPage'))
+    .ReviewDetailPage,
+}))
+const LazyReviewHistoryPage = lazy(async () => ({
+  default: (await import('../features/reviews/ReviewHistoryPage'))
+    .ReviewHistoryPage,
+}))
+const LazyReportListPage = lazy(async () => ({
+  default: (await import('../features/reports/ReportListPage'))
+    .ReportListPage,
+}))
+const LazyReportGeneratePage = lazy(async () => ({
+  default: (await import('../features/reports/ReportGeneratePage'))
+    .ReportGeneratePage,
+}))
+const LazyReportPreviewPage = lazy(async () => ({
+  default: (await import('../features/reports/ReportPreviewPage'))
+    .ReportPreviewPage,
+}))
 
 const riskModule = moduleById('riskAssessment')
 const evidenceModule = moduleById('evidence')
+const reviewsModule = moduleById('reviews')
+const reportsModule = moduleById('reports')
 
 const complaintsModule = moduleById('complaints')
 const newComplaintModule = moduleById('newComplaint')
@@ -172,6 +198,14 @@ const router = createBrowserRouter([
                     ) : module.id === 'evidence' ? (
                       <Suspense fallback={<LoadingSpinner />}>
                         <LazyEvidenceListPage />
+                      </Suspense>
+                    ) : module.id === 'reviews' ? (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyReviewQueuePage />
+                      </Suspense>
+                    ) : module.id === 'reports' ? (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyReportListPage />
                       </Suspense>
                     ) : module.id === 'settings' ? (
                       <SettingsPage />
@@ -349,6 +383,62 @@ const router = createBrowserRouter([
                   <RequirePermission module={evidenceModule}>
                     <Suspense fallback={<LoadingSpinner />}>
                       <LazyEvidenceDetailPage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/reviews/history',
+                handle: {
+                  label: 'reviewFlow.historyTitle',
+                  module: { ...reviewsModule, parentId: 'reviews' },
+                },
+                element: (
+                  <RequirePermission module={reviewsModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyReviewHistoryPage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/reviews/:investigationId',
+                handle: {
+                  label: 'reviewFlow.detailTitle',
+                  module: { ...reviewsModule, parentId: 'reviews' },
+                },
+                element: (
+                  <RequirePermission module={reviewsModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyReviewDetailPage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/reports/generate',
+                handle: {
+                  label: 'reportFlow.generateTitle',
+                  module: { ...reportsModule, parentId: 'reports' },
+                },
+                element: (
+                  <RequirePermission module={reportsModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyReportGeneratePage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/reports/:reportId',
+                handle: {
+                  label: 'reportFlow.previewTitle',
+                  module: { ...reportsModule, parentId: 'reports' },
+                },
+                element: (
+                  <RequirePermission module={reportsModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyReportPreviewPage />
                     </Suspense>
                   </RequirePermission>
                 ),
