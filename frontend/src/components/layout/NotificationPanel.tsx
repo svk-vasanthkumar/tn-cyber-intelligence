@@ -2,11 +2,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useOutletContext } from 'react-router-dom'
 import { Button, Switch } from '../ui/Controls'
-import { Card, EmptyState } from '../ui/Display'
+import { Alert, Card, EmptyState } from '../ui/Display'
 import { Drawer } from '../ui/Overlays'
 import { PageHeader } from '../ui/Navigation'
 
-import { notices, type NotificationState } from '../../hooks/useNotifications'
+import {
+  noticeRoutes,
+  type NotificationState,
+} from '../../hooks/useNotifications'
 
 function NoticeList({
   state,
@@ -17,9 +20,7 @@ function NoticeList({
 }) {
   const { t } = useTranslation()
   const [onlyUnread, setOnlyUnread] = useState(false)
-  const visible = notices.filter(
-    (item) => !onlyUnread || !state.read.includes(item.id),
-  )
+  const visible = state.notices.filter((item) => !onlyUnread || !item.read)
   return (
     <div className="stack">
       <div className="row justify-between">
@@ -28,33 +29,44 @@ function NoticeList({
           checked={onlyUnread}
           onChange={(event) => setOnlyUnread(event.target.checked)}
         />
-        <Button tone="outline" onClick={state.markAll} disabled={!state.unread}>
+        <Button
+          tone="outline"
+          onClick={state.markAll}
+          disabled={!state.unread || state.busy}
+        >
           {t('shell.markAll')}
         </Button>
       </div>
       <small role="status">
         {t('shell.unreadCount', { count: state.unread })}
       </small>
+      {state.error && (
+        <Alert tone="error">{t('mock.errors.unavailable')}</Alert>
+      )}
       {visible.length ? (
         <ul className="shell-notices">
           {visible.map((item) => {
-            const isRead = state.read.includes(item.id)
+            const isRead = item.read
             return (
               <li key={item.id}>
                 <div>
                   <Link
-                    to={item.route}
+                    to={noticeRoutes[item.resource.kind]}
                     onClick={() => {
-                      state.mark(item.id)
+                      if (!item.read) void state.mark(item.id)
                       onFollow?.()
                     }}
                   >
-                    {t('shell.' + item.id)}
+                    {t('shell.' + item.label)}
                   </Link>
                   <small>{t(isRead ? 'shell.read' : 'shell.unread')}</small>
                 </div>
                 {!isRead && (
-                  <Button tone="outline" onClick={() => state.mark(item.id)}>
+                  <Button
+                    tone="outline"
+                    disabled={state.busy}
+                    onClick={() => void state.mark(item.id)}
+                  >
                     {t('shell.markRead')}
                   </Button>
                 )}
