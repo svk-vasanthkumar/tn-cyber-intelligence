@@ -120,6 +120,15 @@ export interface Services {
       actor: Actor,
       config?: D.InvestigationConfigInput,
     ): Promise<D.Investigation>
+    execute(
+      id: D.Id,
+      actor: Actor,
+      options?: { scenario?: D.ExecutionScenario },
+    ): Promise<{
+      runId: D.Id
+      investigationId: D.Id
+      scenario: D.ExecutionScenario
+    }>
     cancel(
       id: D.Id,
       actor: Actor,
@@ -129,6 +138,9 @@ export interface Services {
   agents: {
     list(investigationId: D.Id): Promise<D.AgentExecution[]>
     findings(investigationId: D.Id): Promise<D.AgentFinding[]>
+    monitor(investigationId: D.Id): Promise<D.AgentMonitorSnapshot>
+    workflow(): readonly D.WorkflowAgentDefinition[]
+    recover(): Promise<D.Id[]>
   }
   intelligence: {
     website(indicatorId: D.Id): Promise<D.WebsiteIntelligence>
