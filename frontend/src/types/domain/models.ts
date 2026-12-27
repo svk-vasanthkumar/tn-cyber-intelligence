@@ -118,6 +118,7 @@ export interface Investigation {
   cancellationReason?: string
   scopeSnapshot?: InvestigationScopeSnapshot
   executionRun?: ExecutionRun
+  reviewSubmission?: ReviewSubmission
 }
 export const agentNames = [
   'complaint',
@@ -323,7 +324,72 @@ export interface EvidenceDetailView {
   downloadAllowed: boolean
   downloadFileName: string
 }
-export type ReviewDecision = 'approved' | 'returned'
+export type ReviewWorkflowState =
+  | 'not_submitted'
+  | 'pending'
+  | 'approved'
+  | 'returned'
+  | 'rejected'
+export interface ReviewQueueEntry {
+  investigation: Investigation
+  sourceReference: string
+  ownerName: string
+  reviewState: ReviewWorkflowState
+  riskLevel: RiskLevel | null
+  riskScore: number | null
+  evidenceCount: number
+  evidenceModifiedCount: number
+  evidenceUncheckedCount: number
+  eligibleForCurrentOfficer: boolean
+  selfOwned: boolean
+  latestReview: OfficerReview | null
+  submittedAt: IsoDate | null
+}
+export interface ReviewDetailView {
+  entry: ReviewQueueEntry
+  reviews: OfficerReview[]
+  reviewerNames: Record<string, string>
+  complaints: Complaint[]
+  indicatorCount: number
+  executions: AgentExecution[]
+  specialistOverview: InvestigationIntelligenceOverview | null
+  risk: RiskAssessment | null
+  evidence: EvidenceRecord[]
+  reports: InvestigationReport[]
+  canSubmit: boolean
+  canDecide: boolean
+}
+export interface ReportOverviewItem {
+  report: InvestigationReport
+  sourceReference: string
+  investigationStatus: InvestigationStatus
+  ownerName: string
+  reviewDecision: ReviewDecision | null
+  isLatest: boolean
+  isHistorical: boolean
+}
+export type ReviewDecision = 'approved' | 'returned' | 'rejected'
+export interface ReviewSubmission {
+  submittedBy: Id
+  submittedAt: IsoDate
+  runId: Id | null
+  note?: string
+  revision: number
+}
+export interface ReviewChecklist {
+  complaintsInspected: boolean
+  intelligenceInspected: boolean
+  riskInspected: boolean
+  evidenceIntegrityInspected: boolean
+  conclusionsReviewed: boolean
+}
+export interface ReviewEvidenceSnapshot {
+  total: number
+  verified: number
+  modified: number
+  missing: number
+  checkedAt: IsoDate
+}
 export interface OfficerReview {
   id: Id
   investigationId: Id
@@ -331,6 +397,76 @@ export interface OfficerReview {
   decision: ReviewDecision
   comment: string
   createdAt: IsoDate
+  runId?: Id | null
+  revision?: number
+  previousReviewId?: Id | null
+  correctionReason?: string | null
+  checklist?: ReviewChecklist
+  evidenceSnapshot?: ReviewEvidenceSnapshot
+  riskAssessmentId?: Id | null
+}
+export type ReportType = 'preliminary' | 'officer-reviewed' | 'rejected-summary'
+export interface ReportSnapshot {
+  schemaVersion: string
+  reportId: Id
+  version: number
+  reportType: ReportType
+  investigationId: Id
+  executionStatus: InvestigationStatus
+  reviewStatus: 'not_submitted' | 'pending' | ReviewDecision
+  generatedAt: IsoDate
+  language: 'en' | 'ta'
+  executiveSummary: string
+  scopeSummary: {
+    sourceKind: 'complaint' | 'cluster'
+    sourceReference: string
+    complaintReferences: string[]
+    indicatorCount: number
+    clusterIds: string[]
+  }
+  agentOutcomes: Array<{
+    agent: AgentName
+    status: AgentStatus
+    executionMode?: AgentExecutionMode
+    elapsedMs: number | null
+  }>
+  specialistSummary: Array<{
+    agent: SpecialistAgent
+    availability: SpecialistAvailability
+    sourceCount: number
+    observationCount: number
+    highlights: string[]
+  }>
+  riskSummary: {
+    score: number | null
+    level: RiskLevel | null
+    modelVersion: string | null
+    contributions: Array<{
+      dimension: RiskDimension
+      flagCode: string
+      points: number
+    }>
+    missing: string[]
+  }
+  evidenceManifest: Array<{
+    id: Id
+    fileName: string
+    artifactType: string
+    bytes: number
+    sha256: string
+    integrity: EvidenceRecord['integrity']
+    collectedAt: IsoDate
+  }>
+  officerReview: {
+    reviewerName: string
+    decision: ReviewDecision
+    comment: string
+    timestamp: IsoDate
+    revision: number
+  } | null
+  limitations: string[]
+  recommendations: string
+  disclaimer: string
 }
 export interface InvestigationReport {
   id: Id
@@ -339,6 +475,15 @@ export interface InvestigationReport {
   classification: 'preliminary' | 'officer-reviewed'
   summary: string
   createdAt: IsoDate
+  version?: number
+  reportType?: ReportType
+  runId?: Id | null
+  generatedBy?: Id | null
+  language?: 'en' | 'ta'
+  previousReportId?: Id | null
+  snapshot?: ReportSnapshot
+  snapshotSha256?: string | null
+  synthetic?: true
 }
 export interface AuditEvent {
   id: Id
@@ -359,6 +504,10 @@ export type NotificationLabel =
   | 'executionPartial'
   | 'executionFailed'
   | 'executionCancelled'
+  | 'reviewSubmitted'
+  | 'reviewApproved'
+  | 'reviewReturned'
+  | 'reviewRejected'
 export interface Notification {
   id: Id
   label: NotificationLabel
