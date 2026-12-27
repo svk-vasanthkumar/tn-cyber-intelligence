@@ -94,7 +94,25 @@ export function validateDb(value: unknown): asserts value is Db {
           'investigator',
           'reviewer',
           'analyst',
-        ]),
+        ]) &&
+        (row.createdAt === undefined || date(row.createdAt)) &&
+        (row.updatedAt === undefined || date(row.updatedAt)) &&
+        (row.credentialUpdatedAt === undefined ||
+          date(row.credentialUpdatedAt)) &&
+        (row.sessionVersion === undefined ||
+          (Number.isSafeInteger(row.sessionVersion) &&
+            row.sessionVersion >= 0)) &&
+        (row.credentialScheme === undefined ||
+          row.credentialScheme === 'pbkdf2-sha256') &&
+        (row.credentialSalt === undefined ||
+          (typeof row.credentialSalt === 'string' &&
+            /^[a-f0-9]{16,128}$/i.test(row.credentialSalt))) &&
+        (row.credentialIterations === undefined ||
+          (Number.isInteger(row.credentialIterations) &&
+            row.credentialIterations >= 10000)) &&
+        (row.credentialHash === undefined ||
+          (typeof row.credentialHash === 'string' &&
+            /^[a-f0-9]{64}$/i.test(row.credentialHash))),
     )
   for (const row of d.complaints)
     requireValid(
