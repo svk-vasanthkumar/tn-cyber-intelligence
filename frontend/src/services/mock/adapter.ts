@@ -36,10 +36,26 @@ import {
   validateInvestigationConfig,
 } from './investigationValidation'
 import {
+  cancelAllActiveTimers,
   cancelExecution,
   recoverActiveExecutions,
   startExecution,
 } from './executionCoordinator'
+import {
+  assertCanChangeActiveStatus,
+  assertCanChangeRole,
+  isLastActiveAdministrator,
+} from './officers/accountPolicy'
+import { derivePasswordCredential } from './officers/credentials'
+import {
+  toPublicOfficer,
+  validateDisplayName,
+  validateOfficerRole,
+  validatePassword,
+  validateUsername,
+} from './officers/validation'
+import { getRolePermissions } from './permissions'
+import { collectSystemDiagnostics } from './system/diagnostics'
 import {
   resolveExecutionScenario,
   WORKFLOW_AGENTS,
@@ -153,14 +169,10 @@ function currentOfficer(db: D.Db, permission: D.Permission = 'read') {
     (row) => row.id === session.officerId && row.active,
   )
   if (!officer) throw new ServiceError('unauthorised')
+  if ((officer.sessionVersion ?? 0) !== (session.accountVersion ?? 0))
+    throw new ServiceError('unauthorised')
   if (!allows(officer.role, permission)) throw new ServiceError('forbidden')
-  return {
-    id: officer.id,
-    username: officer.username,
-    name: officer.name,
-    role: officer.role,
-    active: officer.active,
-  }
+  return toPublicOfficer(officer)
 }
 
 function identify(db: D.Db, actor: Actor, permission: D.Permission) {
@@ -311,21 +323,21 @@ function duplicateReference(db: D.Db, reference: string, except?: string) {
     throw new ServiceError('conflict', { reference: 'duplicate' }, except)
   }
 }
-function officerInput(input: OfficerInput): OfficerInput {
-  const username = input.username.trim().toLowerCase()
-  const name = input.name.trim()
-  if (
-    !/^[a-z0-9_]{3,50}$/.test(username) ||
-    !name ||
-    name.length > 100 ||
-    !['administrator', 'investigator', 'reviewer', 'analyst'].includes(
-      input.role,
-    ) ||
-    typeof input.active !== 'boolean'
-  ) {
-    throw new ServiceError('validation')
+function officerInput(input: OfficerInput): {
+  username: string
+  name: string
+  role: D.OfficerRole
+  active: boolean
+} {
+  if (typeof input.active !== 'boolean') {
+    throw new ServiceError('validation', { active: 'invalid' })
   }
-  return { username, name, role: input.role, active: input.active }
+  return {
+    username: validateUsername(input.username),
+    name: validateDisplayName(input.name),
+    role: validateOfficerRole(input.role),
+    active: input.active,
+  }
 }
 function availableResults(record: D.Investigation) {
   return record.status === 'completed' || record.status === 'partial'
@@ -539,7 +551,12 @@ export const mockServices: Services = {
       let session: D.AuthenticationSession
       try {
         if (!recovery) await simulate(await read((_, config) => config), 'auth')
-        session = await read((db) => verifyDemo(db, username, password), true)
+        const candidateOfficers = await read((db) => db.officers, true)
+        session = await verifyDemo(
+          { officers: candidateOfficers } as D.Db,
+          username,
+          password,
+        )
         if (recovery && !allows(session.officer.role, 'administer'))
           throw new ServiceError('forbidden')
       } catch (error) {
@@ -576,32 +593,168 @@ export const mockServices: Services = {
     },
   },
   officers: {
-    ...repository(
-      (db) =>
-        db.officers.map(({ id, username, name, role, active }) => ({
-          id,
-          username,
-          name,
-          role,
-          active,
-        })),
-      'administer',
-    ),
-    create: (input, actor) =>
-      mutate(actor, 'administer', 'create', 'officer', null, (db) => {
-        const data = officerInput(input)
-        if (db.officers.some((row) => row.username === data.username))
+    ...repository((db) => db.officers.map(toPublicOfficer), 'administer'),
+    detail: (key, actor) =>
+      readOperation(
+        'detail',
+        (db) => {
+          identify(db, actor, 'administer')
+          const target = find(db.officers, key)
+          const scopeLabel = (inv: D.Investigation) =>
+            inv.scope.kind === 'complaint'
+              ? (db.complaints.find(
+                  (c) =>
+                    c.id ===
+                    (inv.scope.kind === 'complaint'
+                      ? inv.scope.complaintId
+                      : ''),
+                )?.reference ?? inv.scope.complaintId)
+              : inv.scope.clusterId
+          const logins = db.audit
+            .filter(
+              (ev) =>
+                ev.actorId === target.id &&
+                ev.resourceType === 'authentication' &&
+                (ev.action === 'login' || ev.action === 'login-recovery') &&
+                ev.outcome === 'success',
+            )
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          const investigations = db.investigations
+            .filter((inv) => inv.investigatorId === target.id)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            .map((inv) => ({
+              id: inv.id,
+              sourceReference: scopeLabel(inv),
+              status: inv.status,
+              createdAt: inv.createdAt,
+              updatedAt: inv.updatedAt,
+            }))
+          const reviews = db.reviews
+            .filter((rev) => rev.reviewerId === target.id)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            .map((rev) => ({
+              id: rev.id,
+              investigationId: rev.investigationId,
+              decision: rev.decision,
+              createdAt: rev.createdAt,
+            }))
+          const auditEvents = db.audit
+            .filter(
+              (ev) =>
+                ev.actorId === target.id ||
+                (ev.resourceType === 'officer' && ev.resourceId === target.id),
+            )
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            .slice(0, 50)
+          return {
+            officer: toPublicOfficer(target),
+            lastRecordedLoginAt: logins[0]?.createdAt ?? null,
+            loginCount: logins.length,
+            isProtectedLastAdmin: isLastActiveAdministrator(db.officers, target),
+            investigations,
+            reviews,
+            auditEvents,
+            permissions: getRolePermissions(target.role),
+          }
+        },
+        'administer',
+      ),
+    create: async (input, actor) => {
+      const data = officerInput(input)
+      const derived =
+        input.password !== undefined && input.password !== ''
+          ? await derivePasswordCredential(
+              validatePassword(input.password, input.confirmPassword),
+            )
+          : undefined
+      return mutate(actor, 'administer', 'create', 'officer', null, (db) => {
+        if (
+          db.officers.some(
+            (row) => row.username.toLowerCase() === data.username,
+          )
+        ) {
           throw new ServiceError('conflict', { username: 'duplicate' })
-        const item = { ...data, id: id() }
+        }
+        const timestamp = now()
+        const item: D.Officer = {
+          id: 'OFF-' + id().slice(0, 8).toUpperCase(),
+          username: data.username,
+          name: data.name,
+          role: data.role,
+          active: data.active,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+          sessionVersion: 0,
+          ...(derived ?? {}),
+        }
         db.officers.push(item)
-        return item
+        return toPublicOfficer(item)
+      })
+    },
+    update: (key, input, actor) =>
+      mutate(actor, 'administer', 'update-profile', 'officer', key, (db) => {
+        const username = validateUsername(input.username)
+        const name = validateDisplayName(input.name)
+        const row = find(db.officers, key)
+        if (
+          db.officers.some(
+            (other) =>
+              other.id !== key && other.username.toLowerCase() === username,
+          )
+        ) {
+          throw new ServiceError('conflict', { username: 'duplicate' })
+        }
+        row.username = username
+        row.name = name
+        row.updatedAt = now()
+        return toPublicOfficer(row)
       }),
+    changeRole: (key, role, actor) =>
+      mutate(actor, 'administer', 'change-role', 'officer', key, (db, current) => {
+        const validRole = validateOfficerRole(role)
+        const row = find(db.officers, key)
+        assertCanChangeRole(db.officers, row, validRole, current.id)
+        if (row.role === validRole) return toPublicOfficer(row)
+        row.role = validRole
+        row.updatedAt = now()
+        row.sessionVersion = (row.sessionVersion ?? 0) + 1
+        return toPublicOfficer(row)
+      }),
+    resetPassword: async (key, password, confirmPassword, actor) => {
+      const validated = validatePassword(password, confirmPassword)
+      const derived = await derivePasswordCredential(validated)
+      return mutate(
+        actor,
+        'administer',
+        'reset-password',
+        'officer',
+        key,
+        (db) => {
+          const row = find(db.officers, key)
+          row.credentialScheme = derived.credentialScheme
+          row.credentialSalt = derived.credentialSalt
+          row.credentialIterations = derived.credentialIterations
+          row.credentialHash = derived.credentialHash
+          row.credentialUpdatedAt = derived.credentialUpdatedAt
+          row.updatedAt = now()
+          row.sessionVersion = (row.sessionVersion ?? 0) + 1
+          return toPublicOfficer(row)
+        },
+      )
+    },
     setActive: (key, active, actor) =>
-      mutate(actor, 'administer', 'set-active', 'officer', key, (db) => {
+      mutate(actor, 'administer', 'set-active', 'officer', key, (db, current) => {
         if (typeof active !== 'boolean') throw new ServiceError('validation')
         const row = find(db.officers, key)
-        row.active = active
-        return row
+        assertCanChangeActiveStatus(db.officers, row, active, current.id)
+        if (row.active !== active) {
+          row.active = active
+          row.updatedAt = now()
+          if (!active) {
+            row.sessionVersion = (row.sessionVersion ?? 0) + 1
+          }
+        }
+        return toPublicOfficer(row)
       }),
   },
   complaints: {
@@ -2843,10 +2996,138 @@ export const mockServices: Services = {
   },
   audit: {
     list: (query, actor) =>
-      readOperation('read', (db) => {
-        identify(db, actor, 'administer')
-        return paginate(db.audit, query)
-      }),
+      readOperation(
+        'read',
+        (db) => {
+          identify(db, actor, 'administer')
+          return paginate(db.audit, query)
+        },
+        'administer',
+      ),
+    all: (actor) =>
+      readOperation(
+        'read',
+        (db) => {
+          identify(db, actor, 'administer')
+          const officers: Record<string, string> = {}
+          for (const row of db.officers) officers[row.id] = row.name
+          return {
+            events: [...db.audit].sort(
+              (a, b) =>
+                b.createdAt.localeCompare(a.createdAt) ||
+                b.id.localeCompare(a.id),
+            ),
+            officers,
+          }
+        },
+        'administer',
+      ),
+    detail: (eventId, actor) =>
+      readOperation(
+        'detail',
+        (db) => {
+          identify(db, actor, 'administer')
+          const event = find(db.audit, eventId)
+          const actorRecord = event.actorId
+            ? db.officers.find((row) => row.id === event.actorId)
+            : undefined
+          let resourceExists = false
+          let resourceRoute: string | null = null
+          let resourceLabel: string | null = null
+          const rid = event.resourceId
+          if (rid) {
+            if (event.resourceType === 'complaint') {
+              const found = db.complaints.find((row) => row.id === rid)
+              if (found) {
+                resourceExists = true
+                resourceRoute = `/complaints/${encodeURIComponent(rid)}`
+                resourceLabel = found.reference
+              }
+            } else if (event.resourceType === 'indicator') {
+              const found = db.indicators.find((row) => row.id === rid)
+              if (found) {
+                resourceExists = true
+                resourceRoute = `/intelligence/indicators/${encodeURIComponent(rid)}`
+                resourceLabel = found.normalized
+              }
+            } else if (event.resourceType === 'cluster') {
+              const found = db.clusters.find((row) => row.id === rid)
+              if (found) {
+                resourceExists = true
+                resourceRoute = `/intelligence/correlation/${encodeURIComponent(rid)}`
+                resourceLabel = found.id
+              }
+            } else if (
+              event.resourceType === 'investigation' ||
+              event.resourceType === 'execution'
+            ) {
+              const found = db.investigations.find((row) => row.id === rid)
+              if (found) {
+                resourceExists = true
+                resourceRoute = `/investigations/${encodeURIComponent(rid)}`
+                resourceLabel = found.id
+              }
+            } else if (event.resourceType === 'evidence') {
+              const found = db.evidence.find((row) => row.id === rid)
+              if (found) {
+                resourceExists = true
+                resourceRoute = `/evidence/${encodeURIComponent(rid)}`
+                resourceLabel = found.fileName ?? found.id
+              }
+            } else if (event.resourceType === 'report') {
+              const found = db.reports.find((row) => row.id === rid)
+              if (found) {
+                resourceExists = true
+                resourceRoute = `/reports/${encodeURIComponent(rid)}`
+                resourceLabel = found.id
+              }
+            } else if (event.resourceType === 'review') {
+              const found = db.reviews.find((row) => row.id === rid)
+              if (found) {
+                resourceExists = true
+                resourceRoute = `/reviews/${encodeURIComponent(found.investigationId)}`
+                resourceLabel = found.investigationId
+              }
+            } else if (event.resourceType === 'officer') {
+              const found = db.officers.find((row) => row.id === rid)
+              if (found) {
+                resourceExists = true
+                resourceRoute = `/admin/officers/${encodeURIComponent(rid)}`
+                resourceLabel = `${found.name} (${found.username})`
+              }
+            }
+          }
+          return {
+            event,
+            actorName: actorRecord?.name ?? null,
+            resourceExists,
+            resourceRoute,
+            resourceLabel,
+          }
+        },
+        'administer',
+      ),
+    logExport: async (format, recordCount, scopeSummary, actor) => {
+      await simulate(
+        await read((db, config) => {
+          identify(db, actor, 'administer')
+          return config
+        }, true),
+        'write',
+      )
+      await transact((db) => {
+        const officer = identify(db, actor, 'administer')
+        log(
+          db,
+          officer,
+          `export-${format}`,
+          'audit',
+          null,
+          'success',
+          `Exported ${recordCount} filtered audit event(s) as ${format.toUpperCase()} (${scopeSummary}).`,
+        )
+      })
+    },
   },
   notifications: {
     ...repository((db, officer) =>
@@ -2898,6 +3179,10 @@ export const mockServices: Services = {
   system: {
     list: () => readOperation('read', (db) => db.system),
     localAI: () => readOperation('read', (db) => find(db.system, 'local-ai')),
+    diagnostics: async () => {
+      await read((db) => currentOfficer(db, 'administer'), true)
+      return collectSystemDiagnostics()
+    },
   },
   prototype: {
     info: async () => {
@@ -2908,14 +3193,25 @@ export const mockServices: Services = {
       validateConfig(config)
       await transact((db, current) => {
         const officer = currentOfficer(db, 'administer')
-        log(db, officer, 'configure', 'prototype', null, 'success')
+        log(
+          db,
+          officer,
+          'configure',
+          'prototype',
+          null,
+          'success',
+          `Configured mock latency ${config.latencyMs}ms and scenario ${config.scenario}.`,
+        )
         current.latencyMs = config.latencyMs
         current.scenario = config.scenario
       })
     },
-    reset: (action, confirmed) =>
-      reset(action, confirmed, (db) => {
+    reset: async (action, confirmed) => {
+      cancelAllActiveTimers()
+      await reset(action, confirmed, (db) => {
         currentOfficer(db, 'administer')
-      }),
+      })
+      cancelAllActiveTimers()
+    },
   },
 }
