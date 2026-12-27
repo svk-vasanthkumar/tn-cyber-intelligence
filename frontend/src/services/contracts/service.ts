@@ -179,14 +179,40 @@ export interface Services {
     download(id: D.Id): Promise<Blob>
   }
   reviews: ReadService<D.OfficerReview> & {
+    queue(): Promise<D.ReviewQueueEntry[]>
+    detail(investigationId: D.Id): Promise<D.ReviewDetailView>
+    history(): Promise<
+      Array<{
+        review: D.OfficerReview
+        sourceReference: string
+        ownerName: string
+        reviewerName: string
+      }>
+    >
+    submit(
+      investigationId: D.Id,
+      actor: Actor,
+      note?: string,
+    ): Promise<D.Investigation>
     decide(
       id: D.Id,
       decision: D.ReviewDecision,
       comment: string,
       actor: Actor,
+      options?: {
+        checklist?: D.ReviewChecklist
+        correctionReason?: string
+      },
     ): Promise<D.OfficerReview>
   }
-  reports: ReadService<D.InvestigationReport>
+  reports: ReadService<D.InvestigationReport> & {
+    overview(): Promise<D.ReportOverviewItem[]>
+    generate(
+      investigationId: D.Id,
+      options: { reportType: D.ReportType; language: 'en' | 'ta' },
+      actor: Actor,
+    ): Promise<D.InvestigationReport>
+  }
   audit: {
     list(
       query: Query<D.AuditEvent> | undefined,
