@@ -557,14 +557,6 @@ export const mockServices: Services = {
         return record
       }),
     bulkImport: async (rows, mode, actor) => {
-      if (
-        !Array.isArray(rows) ||
-        rows.length === 0 ||
-        rows.length > COMPLAINT_LIMITS.maxImportRows ||
-        (mode !== 'valid_only' && mode !== 'strict')
-      ) {
-        throw new ServiceError('validation')
-      }
       try {
         await simulate(
           await read((db, config) => {
@@ -573,6 +565,14 @@ export const mockServices: Services = {
           }, true),
           'write',
         )
+        if (
+          !Array.isArray(rows) ||
+          rows.length === 0 ||
+          rows.length > COMPLAINT_LIMITS.maxImportRows ||
+          (mode !== 'valid_only' && mode !== 'strict')
+        ) {
+          throw new ServiceError('validation')
+        }
         return await transact((db) => {
           const officer = identify(db, actor, 'investigate')
           const existingRefs = new Set(
