@@ -96,3 +96,9 @@ No unresolved **P0** or **P1** frontend defects exist.
 - [x] Zero unexpected page errors, external requests, or `/api/` requests.
 - [x] Zero backend source or database modifications verified.
 - [x] Working tree clean, individual-file Git commits audited, unpushed.
+
+## Phase 5.1 Integration Foundation Verification
+
+- Added `test:api-client` (controlled local `node:http` fixture server verifying all HTTP methods, query encoding, `FormData` auto-boundary, `Blob`, `204`, Bearer safety, FastAPI custom/standard `422` errors, traceback scrubbing, timeout, cancellation, no mutation retries, network error) and `test:api-mode` (mock `/connection` isolation, explicit API mode, zero mock DB initialization, leftover mock session ignored, unreachable/retry/invalid schema, EN/TA dark `115%`, 6 widths, 2 axe-core scans).
+- **Real isolated FastAPI + Vite dev proxy smoke test**: Passed using temporary `TN_DB_PATH` SQLite DB migrated with `backend/migrate.py` (`GET /` → `status: "running"`, `GET /api/v1/health` → `{"status":"healthy","project":"TN Cyber Intelligence","version":"1.0.0","database":"connected"}`, proxied `GET /api/v1/health` matched identically).
+- Total aggregate `npm run verify:frontend` coverage: **24 / 24 checks** (`lint`, `build`, and `22` suites). See [API_CLIENT.md](API_CLIENT.md) and [DATA_MODES.md](DATA_MODES.md).
