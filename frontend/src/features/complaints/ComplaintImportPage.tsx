@@ -1,26 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { services } from '../../../services'
-import { ServiceError } from '../../../services/contracts/service'
+import { services } from '../../services'
+import { ServiceError } from '../../services/contracts/service'
 import type {
   BulkImportMode,
   BulkImportResult,
   BulkImportRowInput,
-} from '../../../types/domain/models'
-import { useAuth } from '../../../store/auth'
-import { Button } from '../../../components/ui/Controls'
-import { Alert } from '../../../components/ui/Display'
-import { PageHeader } from '../../../components/ui/Navigation'
+} from '../../types/domain/models'
+import { useAuth } from '../../store/auth'
+import { Button } from '../../components/ui/Controls'
+import { Alert } from '../../components/ui/Display'
+import { PageHeader } from '../../components/ui/Navigation'
 import {
   ImportParseError,
   parseComplaintFile,
   type ParsedImportFile,
-} from '../utils/parsing'
+} from './utils/parsing'
 import {
   suggestColumnMapping,
   validateImportRows,
   type ColumnMapping,
-} from '../utils/validation'
+} from './utils/validation'
 import { FileSelectionStep } from './import/FileSelectionStep'
 import { ColumnMappingStep } from './import/ColumnMappingStep'
 import { ImportPreviewStep } from './import/ImportPreviewStep'
