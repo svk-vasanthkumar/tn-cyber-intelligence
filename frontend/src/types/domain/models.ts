@@ -85,6 +85,26 @@ export interface InvestigationScopeSnapshot {
 }
 export type InvestigationScope =
   { kind: 'complaint'; complaintId: Id } | { kind: 'cluster'; clusterId: Id }
+export type ExecutionScenario =
+  | 'normal'
+  | 'ai-unavailable'
+  | 'ai-timeout'
+  | 'recoverable-failure'
+  | 'terminal-failure'
+  | 'insufficient-source'
+export interface ExecutionRun {
+  runId: Id
+  workflowVersion: string
+  initiatedBy: Id
+  scenario: ExecutionScenario
+  startedAt: IsoDate
+  lastTransitionAt: IsoDate
+  completedAt: IsoDate | null
+  currentAgent: AgentName | null
+  fastMode: boolean
+  cancelledBy?: Id
+  terminalOutcome?: InvestigationStatus
+}
 export interface Investigation {
   id: Id
   scope: InvestigationScope
@@ -97,6 +117,7 @@ export interface Investigation {
   priority?: InvestigationPriority
   cancellationReason?: string
   scopeSnapshot?: InvestigationScopeSnapshot
+  executionRun?: ExecutionRun
 }
 export const agentNames = [
   'complaint',
@@ -112,7 +133,14 @@ export const agentNames = [
 ] as const
 export type AgentName = (typeof agentNames)[number]
 export type AgentStatus =
-  'running' | 'completed' | 'failed' | 'timeout' | 'cancelled'
+  | 'waiting'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'timeout'
+  | 'cancelled'
+  | 'skipped'
+export type AgentExecutionMode = 'deterministic' | 'mock' | 'fallback'
 export interface AgentExecution {
   id: Id
   investigationId: Id
@@ -121,6 +149,17 @@ export interface AgentExecution {
   attempts: number
   startedAt: IsoDate
   elapsedMs: number | null
+  completedAt?: IsoDate | null
+  executionMode?: AgentExecutionMode
+  fallbackReason?: string | null
+  skipReason?: string | null
+  errorMessage?: string | null
+  summary?: string
+  inputCount?: number
+  outputCategory?: string
+  warnings?: string[]
+  deferredNotice?: string
+  runId?: Id
 }
 export interface AgentFinding {
   id: Id
@@ -215,10 +254,21 @@ export interface AuditEvent {
   description: string
   createdAt: IsoDate
 }
+export type NotificationLabel =
+  | 'sampleComplaint'
+  | 'sampleCluster'
+  | 'sampleReport'
+  | 'executionCompleted'
+  | 'executionPartial'
+  | 'executionFailed'
+  | 'executionCancelled'
 export interface Notification {
   id: Id
-  label: 'sampleComplaint' | 'sampleCluster' | 'sampleReport'
-  resource: { kind: 'complaint' | 'cluster' | 'report'; id: Id }
+  label: NotificationLabel
+  resource: {
+    kind: 'complaint' | 'cluster' | 'report' | 'investigation'
+    id: Id
+  }
   read: boolean
   recipientId?: Id
   readBy?: Id[]
@@ -239,6 +289,9 @@ export const scenarios = [
   'internal',
   'ai-unavailable',
   'ai-timeout',
+  'recoverable-failure',
+  'terminal-failure',
+  'insufficient-source',
 ] as const
 export type Scenario = (typeof scenarios)[number]
 export interface MockConfig {
@@ -613,4 +666,41 @@ export interface InvestigationDetail {
   report: InvestigationReport | null
   timeline: InvestigationTimelineItem[]
   currentIndicatorCount: number
+}
+export interface WorkflowAgentDefinition {
+  id: AgentName
+  order: number
+  dependencies: AgentName[]
+  conditional: boolean
+  conditionKey: 'hasUrl' | 'hasHost' | 'hasPaymentSignal' | null
+  required: boolean
+  retryable: boolean
+  fallbackSupported: boolean
+  outputCategory: string
+  simulatedDurationMs: number
+  fastDurationMs: number
+  backendReference: string
+  deferredPhase: string | null
+}
+export interface ExecutionTimelineEvent {
+  id: Id
+  agent: AgentName | null
+  category: 'lifecycle' | 'agent' | 'fallback' | 'error' | 'cancel' | 'skip'
+  status: string
+  message: string
+  timestamp: IsoDate
+}
+export interface AgentMonitorSnapshot {
+  investigation: Investigation
+  sourceReference: string
+  ownerName: string
+  complaintCount: number
+  indicatorCount: number
+  executions: AgentExecution[]
+  events: ExecutionTimelineEvent[]
+  configuredScenario: ExecutionScenario
+  canStart: boolean
+  canCancel: boolean
+  isLegacySeededRunning: boolean
+  recoveredAt: IsoDate | null
 }
