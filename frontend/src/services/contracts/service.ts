@@ -11,6 +11,10 @@ const errors = {
   internal: [500, 'The mock operation could not be completed.'],
   unavailable: [503, 'Mock storage or service is unavailable.'],
   recovery: [503, 'Stored demo data requires an explicit reset or reload.'],
+  rate_limited: [429, 'Too many requests. Try again shortly.'],
+  timeout: [504, 'The request timed out.'],
+  cancelled: [499, 'The request was cancelled.'],
+  not_integrated: [501, 'This capability is not yet integrated with the real backend API.'],
 } as const
 
 export type ErrorCode = keyof typeof errors
