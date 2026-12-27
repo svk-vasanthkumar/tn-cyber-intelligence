@@ -177,7 +177,7 @@ export const WORKFLOW_AGENTS: readonly WorkflowAgentDefinition[] = [
     simulatedDurationMs: 1000,
     fastDurationMs: 35,
     backendReference: 'backend/app/services/reports.py',
-    deferredPhase: '4.14',
+    deferredPhase: null,
   },
 ]
 
