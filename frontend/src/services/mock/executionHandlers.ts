@@ -556,11 +556,9 @@ export function runSimulatedAgent(
     fallbackReason: null,
     skipReason: null,
     errorMessage: null,
-    summary: `Synthesized report readiness summary (${ctx.complaints.length} complaint(s), ${ctx.indicators.length} indicator(s)). Preliminary; officer review required.`,
+    summary: `Prepared preliminary unreviewed report snapshot (${ctx.complaints.length} complaint(s), ${ctx.indicators.length} indicator(s)). Officer review required.`,
     inputCount: ctx.complaints.length,
     outputCategory: def.outputCategory,
     warnings,
-    deferredNotice:
-      'Officer review decisions and investigation report generation are deferred to Phase 4.14.',
   }
 }
