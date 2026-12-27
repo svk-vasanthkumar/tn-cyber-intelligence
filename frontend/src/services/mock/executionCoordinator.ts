@@ -16,6 +16,11 @@ import {
   shouldSkipAgent,
 } from './executionHandlers'
 import { resolveWebsiteFixture } from './specialists/fixtures'
+import { computeRiskAssessment } from './risk/scoring'
+import {
+  buildEvidenceArtifacts,
+  type PreparedArtifact,
+} from './artifacts/artifactBuilder'
 import { INVESTIGATION_LIMITS } from './investigationValidation'
 import { allows } from './permissions'
 import {
@@ -145,6 +150,41 @@ async function advanceExecutionStep(
       }
     }
 
+    // Precompute Web Crypto SHA-256 evidence artifacts outside the sync transaction.
+    let preparedArtifacts: PreparedArtifact[] | undefined
+    const collectedAtForEvidence = now()
+    if (expectedAgent === 'evidence') {
+      const snapshot = await read((db) => {
+        const inv = db.investigations.find((item) => item.id === investigationId)
+        if (!inv || inv.status !== 'running' || inv.executionRun?.runId !== runId) {
+          return null
+        }
+        return {
+          investigation: inv,
+          specialistResults: (db.specialistResults ?? []).filter(
+            (r) => r.investigationId === investigationId && r.runId === runId,
+          ),
+          risk:
+            db.risk.find(
+              (r) => r.investigationId === investigationId && r.runId === runId,
+            ) ?? null,
+          executions: db.executions.filter(
+            (e) => e.investigationId === investigationId,
+          ),
+        }
+      })
+      if (snapshot) {
+        preparedArtifacts = await buildEvidenceArtifacts({
+          investigation: snapshot.investigation,
+          runId,
+          collectedAt: collectedAtForEvidence,
+          specialistResults: snapshot.specialistResults,
+          risk: snapshot.risk,
+          executions: snapshot.executions,
+        })
+      }
+    }
+
     const nextSchedule = await transact<{ agent: AgentName; delayMs: number } | null>(
       (db) => {
         const inv = db.investigations.find((item) => item.id === investigationId)
@@ -190,6 +230,61 @@ async function advanceExecutionStep(
           if (!exists) {
             db.specialistResults.push(outcome.specialistResult)
           }
+        }
+
+        // Phase 4.13: Persist deterministic backend-aligned risk assessment atomically.
+        if (currentExec.agent === 'risk' && outcome.status === 'completed') {
+          const riskId = `${investigationId}-RISK-${runId}`
+          if (!db.risk.some((r) => r.id === riskId)) {
+            const findingId = `${investigationId}-F-${runId}`
+            if (!db.findings.some((f) => f.id === findingId)) {
+              db.findings.push({
+                id: findingId,
+                executionId: currentExec.id,
+                summary:
+                  'Automated backend-aligned preliminary priority assessment (synthetic inputs).',
+                evidenceIds: [],
+                source: 'synthetic',
+              })
+            }
+            const specResults = (db.specialistResults ?? []).filter(
+              (r) => r.investigationId === investigationId && r.runId === runId,
+            )
+            const hasCorr =
+              ctx.sharedIndicatorCount > 0 || ctx.linkedClusterIds.length > 0
+            const computed = computeRiskAssessment({
+              investigationId,
+              runId,
+              createdAt: finishedAt,
+              findingId,
+              specialistResults: specResults,
+              hasCorrelationLinks: hasCorr,
+              complaints: ctx.complaints,
+            })
+            db.risk.push(computed.assessment)
+            currentExec.summary = `Calculated provisional risk score ${computed.assessment.score}/100 (${computed.assessment.level}) from ${computed.assessment.contributions?.length ?? 0} supported flag(s) across ${computed.assessment.coverage?.length ?? 0}/5 dimension(s).`
+            delete currentExec.deferredNotice
+          }
+        }
+
+        // Phase 4.13: Persist SHA-256 hashed synthetic evidence artifacts atomically.
+        if (
+          currentExec.agent === 'evidence' &&
+          outcome.status === 'completed' &&
+          preparedArtifacts
+        ) {
+          let storedCount = 0
+          let totalBytes = 0
+          for (const item of preparedArtifacts) {
+            if (!db.evidence.some((e) => e.id === item.record.id)) {
+              db.contents.push(item.content)
+              db.evidence.push(item.record)
+              storedCount++
+              totalBytes += item.record.bytes
+            }
+          }
+          currentExec.summary = `Persisted ${storedCount} synthetic evidence artifact(s) (${totalBytes} UTF-8 bytes) with Web Crypto SHA-256 digests.`
+          delete currentExec.deferredNotice
         }
 
         currentExec.status = outcome.status
