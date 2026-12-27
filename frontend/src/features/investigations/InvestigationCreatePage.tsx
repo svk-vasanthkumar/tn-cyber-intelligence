@@ -112,11 +112,15 @@ export function InvestigationCreatePage() {
       : null
   const hasValidSource = Boolean(selectedComplaint || selectedCluster)
 
-  const currentScope: InvestigationScope | null = hasValidSource
-    ? sourceKind === 'complaint'
-      ? { kind: 'complaint', complaintId: selectedId }
-      : { kind: 'cluster', clusterId: selectedId }
-    : null
+  const currentScope: InvestigationScope | null = useMemo(
+    () =>
+      hasValidSource
+        ? sourceKind === 'complaint'
+          ? { kind: 'complaint', complaintId: selectedId }
+          : { kind: 'cluster', clusterId: selectedId }
+        : null,
+    [hasValidSource, sourceKind, selectedId],
+  )
 
   const activeConflict = useMemo(() => {
     if (!currentScope) return null
