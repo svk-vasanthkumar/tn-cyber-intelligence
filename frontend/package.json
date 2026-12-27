@@ -13,7 +13,8 @@
     "test:mock": "node tests/mock.mjs",
     "test:auth": "node tests/auth.mjs",
     "test:dashboard": "node tests/dashboard.mjs",
-    "test:complaints": "node tests/complaints.mjs"
+    "test:complaints": "node tests/complaints.mjs",
+    "test:intelligence": "node tests/intelligence.mjs"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.1",
