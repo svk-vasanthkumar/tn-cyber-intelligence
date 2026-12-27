@@ -97,7 +97,7 @@ export function ChartCard({
         ) : view === 'chart' ? (
           <div className="dash-chart-body">{renderChart()}</div>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0}>
             <table className="dash-table">
               <thead>
                 <tr>
