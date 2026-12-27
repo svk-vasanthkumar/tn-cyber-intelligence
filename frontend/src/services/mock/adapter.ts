@@ -23,6 +23,12 @@ import {
   validateComplaintFields,
 } from './complaintValidation'
 import { extractIndicatorsDeterministic } from './extraction'
+import {
+  buildClusterRelationships,
+  computeCorrelationComponents,
+  isHighFrequencyIndicator,
+  reconcileClusters,
+} from './correlation'
 
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
@@ -322,6 +328,113 @@ function visibleNotification(notice: D.Notification, officer: D.Officer) {
 function markRead(notice: D.Notification, officerId: D.Id) {
   if (!notice.read && !notice.readBy?.includes(officerId))
     notice.readBy = [...(notice.readBy ?? []), officerId]
+}
+
+function buildIndicatorOverview(
+  db: D.Db,
+  indicator: D.DigitalIndicator,
+  occByIndicator: Map<string, D.IndicatorOccurrence[]>,
+  complaintMap: Map<string, D.Complaint>,
+  clusterIdsByIndicator: Map<string, string[]>,
+): D.IndicatorOverviewItem {
+  const occs = occByIndicator.get(indicator.id) ?? []
+  const distinctComplaints = new Set<string>()
+  const districts = new Set<string>()
+  const references: string[] = []
+  let firstSeenAt: string | null = null
+  let lastSeenAt: string | null = null
+
+  for (const occ of occs) {
+    if (!firstSeenAt || occ.createdAt.localeCompare(firstSeenAt) < 0) {
+      firstSeenAt = occ.createdAt
+    }
+    if (!lastSeenAt || occ.createdAt.localeCompare(lastSeenAt) > 0) {
+      lastSeenAt = occ.createdAt
+    }
+    if (!distinctComplaints.has(occ.complaintId)) {
+      distinctComplaints.add(occ.complaintId)
+      const c = complaintMap.get(occ.complaintId)
+      if (c) {
+        districts.add(c.district)
+        references.push(c.reference)
+      }
+    }
+  }
+  const complaintCount = distinctComplaints.size
+  return {
+    indicator,
+    complaintCount,
+    occurrenceCount: occs.length,
+    firstSeenAt,
+    lastSeenAt,
+    districts: Array.from(districts).sort((a, b) => a.localeCompare(b)),
+    complaintReferences: references.sort((a, b) => a.localeCompare(b)),
+    clusterIds: clusterIdsByIndicator.get(indicator.id) ?? [],
+    isShared: complaintCount >= 2,
+    isHighFrequency: isHighFrequencyIndicator(
+      complaintCount,
+      db.complaints.length,
+    ),
+  }
+}
+
+function buildClusterOverview(
+  db: D.Db,
+  cluster: D.CorrelationCluster,
+  complaintMap: Map<string, D.Complaint>,
+  indicatorMap: Map<string, D.DigitalIndicator>,
+  occByIndicator: Map<string, D.IndicatorOccurrence[]>,
+): D.ClusterOverviewItem {
+  const typeCounts = new Map<string, number>()
+  const districts = new Set<string>()
+  let firstSeenAt: string | null = null
+  let lastSeenAt: string | null = null
+  let hasHighFrequencyIndicator = false
+
+  for (const cid of cluster.complaintIds) {
+    const c = complaintMap.get(cid)
+    if (!c) continue
+    districts.add(c.district)
+    if (!firstSeenAt || c.createdAt.localeCompare(firstSeenAt) < 0) {
+      firstSeenAt = c.createdAt
+    }
+    if (!lastSeenAt || c.createdAt.localeCompare(lastSeenAt) > 0) {
+      lastSeenAt = c.createdAt
+    }
+  }
+
+  for (const indId of cluster.indicatorIds) {
+    const ind = indicatorMap.get(indId)
+    if (ind) {
+      typeCounts.set(ind.type, (typeCounts.get(ind.type) ?? 0) + 1)
+    }
+    const uniqueCount = new Set(
+      (occByIndicator.get(indId) ?? []).map((o) => o.complaintId),
+    ).size
+    if (isHighFrequencyIndicator(uniqueCount, db.complaints.length)) {
+      hasHighFrequencyIndicator = true
+    }
+  }
+
+  const linkedInvs = db.investigations.filter(
+    (inv) =>
+      inv.scope.kind === 'cluster' && inv.scope.clusterId === cluster.id,
+  )
+  const statuses = Array.from(new Set(linkedInvs.map((inv) => inv.status)))
+
+  return {
+    cluster,
+    complaintCount: cluster.complaintIds.length,
+    sharedIndicatorCount: cluster.indicatorIds.length,
+    indicatorTypeCounts: Object.fromEntries(typeCounts),
+    districts: Array.from(districts).sort((a, b) => a.localeCompare(b)),
+    firstSeenAt,
+    lastSeenAt,
+    linkedInvestigationCount: linkedInvs.length,
+    investigationStatuses: statuses,
+    hasHighFrequencyIndicator,
+    isPreservedInvestigated: linkedInvs.length > 0,
+  }
 }
 
 export const mockServices: Services = {
@@ -875,6 +988,92 @@ export const mockServices: Services = {
   },
   indicators: {
     ...repository((db) => db.indicators),
+    overview: () =>
+      readOperation('read', (db) => {
+        const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+        const occByIndicator = new Map<string, D.IndicatorOccurrence[]>()
+        for (const occ of db.occurrences) {
+          const list = occByIndicator.get(occ.indicatorId) ?? []
+          list.push(occ)
+          occByIndicator.set(occ.indicatorId, list)
+        }
+        const clusterIdsByIndicator = new Map<string, string[]>()
+        for (const cluster of db.clusters) {
+          for (const indId of cluster.indicatorIds) {
+            const list = clusterIdsByIndicator.get(indId) ?? []
+            list.push(cluster.id)
+            clusterIdsByIndicator.set(indId, list)
+          }
+        }
+        return db.indicators.map((indicator) =>
+          buildIndicatorOverview(
+            db,
+            indicator,
+            occByIndicator,
+            complaintMap,
+            clusterIdsByIndicator,
+          ),
+        )
+      }),
+    detail: (key) =>
+      readOperation('detail', (db, _, officer) => {
+        const indicator = find(db.indicators, key)
+        const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+        const occs = db.occurrences.filter((occ) => occ.indicatorId === key)
+        const occByIndicator = new Map([[key, occs]])
+        const clusters = db.clusters.filter((cluster) =>
+          cluster.indicatorIds.includes(key),
+        )
+        const clusterIdsByIndicator = new Map([
+          [key, clusters.map((cluster) => cluster.id)],
+        ])
+        const overview = buildIndicatorOverview(
+          db,
+          indicator,
+          occByIndicator,
+          complaintMap,
+          clusterIdsByIndicator,
+        )
+        const linkedComplaintIds = new Set(occs.map((occ) => occ.complaintId))
+        const linkedClusterIds = new Set(clusters.map((cluster) => cluster.id))
+        const investigations = db.investigations
+          .filter(
+            (inv) =>
+              (inv.scope.kind === 'complaint' &&
+                linkedComplaintIds.has(inv.scope.complaintId)) ||
+              (inv.scope.kind === 'cluster' &&
+                linkedClusterIds.has(inv.scope.clusterId)),
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        const isAdmin = allows(officer.role, 'administer')
+        const activity = db.audit
+          .filter(
+            (row) =>
+              (row.resourceId === key ||
+                (row.resourceType === 'complaint' &&
+                  row.resourceId !== null &&
+                  linkedComplaintIds.has(row.resourceId))) &&
+              (isAdmin || row.outcome === 'success'),
+          )
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .slice(0, 12)
+        const occurrencesWithComplaint: D.IndicatorComplaintOccurrence[] = occs
+          .map((occurrence) => {
+            const complaint = complaintMap.get(occurrence.complaintId)
+            return complaint ? { occurrence, complaint } : null
+          })
+          .filter((item): item is D.IndicatorComplaintOccurrence => item !== null)
+          .sort((a, b) =>
+            b.occurrence.createdAt.localeCompare(a.occurrence.createdAt),
+          )
+        return {
+          overview,
+          occurrences: occurrencesWithComplaint,
+          clusters,
+          investigations,
+          activity,
+        }
+      }),
     occurrences: (key) =>
       readOperation('detail', (db) => {
         find(db.complaints, key)
@@ -883,6 +1082,201 @@ export const mockServices: Services = {
   },
   correlation: {
     ...repository((db) => db.clusters),
+    overview: () =>
+      readOperation('read', (db) => {
+        const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+        const indicatorMap = new Map(db.indicators.map((i) => [i.id, i]))
+        const occByIndicator = new Map<string, D.IndicatorOccurrence[]>()
+        for (const occ of db.occurrences) {
+          const list = occByIndicator.get(occ.indicatorId) ?? []
+          list.push(occ)
+          occByIndicator.set(occ.indicatorId, list)
+        }
+        return db.clusters
+          .map((cluster) =>
+            buildClusterOverview(
+              db,
+              cluster,
+              complaintMap,
+              indicatorMap,
+              occByIndicator,
+            ),
+          )
+          .sort(
+            (a, b) =>
+              b.complaintCount - a.complaintCount ||
+              a.cluster.id.localeCompare(b.cluster.id),
+          )
+      }),
+    detail: (key) =>
+      readOperation('detail', (db, _, officer) => {
+        const cluster = find(db.clusters, key)
+        const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+        const indicatorMap = new Map(db.indicators.map((i) => [i.id, i]))
+        const occByIndicator = new Map<string, D.IndicatorOccurrence[]>()
+        for (const occ of db.occurrences) {
+          const list = occByIndicator.get(occ.indicatorId) ?? []
+          list.push(occ)
+          occByIndicator.set(occ.indicatorId, list)
+        }
+        const clusterIdsByIndicator = new Map<string, string[]>()
+        for (const item of db.clusters) {
+          for (const indId of item.indicatorIds) {
+            const list = clusterIdsByIndicator.get(indId) ?? []
+            list.push(item.id)
+            clusterIdsByIndicator.set(indId, list)
+          }
+        }
+        const overview = buildClusterOverview(
+          db,
+          cluster,
+          complaintMap,
+          indicatorMap,
+          occByIndicator,
+        )
+        const complaints = cluster.complaintIds
+          .map((cid) => complaintMap.get(cid))
+          .filter((item): item is D.Complaint => item !== undefined)
+          .sort((a, b) => a.reference.localeCompare(b.reference))
+        const indicators = cluster.indicatorIds
+          .map((indId) => indicatorMap.get(indId))
+          .filter((item): item is D.DigitalIndicator => item !== undefined)
+          .map((ind) =>
+            buildIndicatorOverview(
+              db,
+              ind,
+              occByIndicator,
+              complaintMap,
+              clusterIdsByIndicator,
+            ),
+          )
+          .sort((a, b) => b.complaintCount - a.complaintCount)
+        const { direct, indirect } = buildClusterRelationships(
+          cluster,
+          complaintMap,
+          db.occurrences,
+        )
+        const investigations = db.investigations
+          .filter(
+            (inv) =>
+              inv.scope.kind === 'cluster' && inv.scope.clusterId === key,
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        const isAdmin = allows(officer.role, 'administer')
+        const activity = db.audit
+          .filter(
+            (row) =>
+              row.resourceType === 'correlation' &&
+              (row.resourceId === key || row.resourceId === null) &&
+              (isAdmin || row.outcome === 'success'),
+          )
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .slice(0, 12)
+        return {
+          overview,
+          complaints,
+          indicators,
+          directRelationships: direct,
+          indirectRelationships: indirect,
+          investigations,
+          activity,
+        }
+      }),
+    run: async (actor, minComplaints = 2) => {
+      try {
+        await simulate(
+          await read((db, config) => {
+            identify(db, actor, 'investigate')
+            return config
+          }, true),
+          'write',
+        )
+        if (!Number.isInteger(minComplaints) || minComplaints < 2) {
+          throw new ServiceError('validation')
+        }
+        return await transact((db) => {
+          const officer = identify(db, actor, 'investigate')
+          const analysis = computeCorrelationComponents(
+            db.occurrences,
+            minComplaints,
+          )
+          const investigatedClusterIds = new Set(
+            db.investigations
+              .filter((inv) => inv.scope.kind === 'cluster')
+              .map((inv) => (inv.scope as { kind: 'cluster'; clusterId: D.Id }).clusterId),
+          )
+          const existingClusters = db.clusters.length
+          const reconciled = reconcileClusters(
+            db.clusters,
+            analysis.components,
+            investigatedClusterIds,
+          )
+          db.clusters = reconciled.clusters
+          const completedAt = now()
+          log(
+            db,
+            officer,
+            'correlate',
+            'correlation',
+            null,
+            'success',
+            `Correlation run completed (${reconciled.createdCount} created, ${reconciled.updatedCount} updated, ${reconciled.unchangedCount} unchanged, ${reconciled.preservedInvestigatedCount} preserved).`,
+          )
+          return {
+            eligibleComplaints: db.complaints.length,
+            canonicalIndicators: db.indicators.length,
+            sharedIndicators: analysis.sharedIndicatorIds.size,
+            existingClusters,
+            createdCount: reconciled.createdCount,
+            updatedCount: reconciled.updatedCount,
+            unchangedCount: reconciled.unchangedCount,
+            preservedInvestigatedCount: reconciled.preservedInvestigatedCount,
+            totalClusters: db.clusters.length,
+            completedAt,
+            preliminary: true as const,
+          }
+        })
+      } catch (error) {
+        const failure = knownError(error)
+        try {
+          await transact((db) =>
+            log(
+              db,
+              db.officers.find((row) => {
+                const session = readSession()
+                return (
+                  session &&
+                  session !== 'invalid' &&
+                  remaining(session) > 0 &&
+                  row.id === session.officerId
+                )
+              }),
+              'correlate',
+              'correlation',
+              null,
+              failure.status === 403 ? 'denied' : 'failed',
+            ),
+          )
+        } catch {
+          /* Storage errors cannot be recorded reliably in the affected store. */
+        }
+        throw failure
+      }
+    },
+    logExport: async (kind, count, actor) => {
+      await transact((db) => {
+        const officer = identify(db, actor, 'read')
+        log(
+          db,
+          officer,
+          'export',
+          'intelligence',
+          kind,
+          'success',
+          `Exported ${count} synthetic record(s) as ${kind}.`,
+        )
+      })
+    },
     graph: (key) =>
       readOperation('read', (db) => {
         const cluster = key ? find(db.clusters, key) : undefined
