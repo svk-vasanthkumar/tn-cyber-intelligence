@@ -268,7 +268,8 @@
       "validation": "Check the supplied fields.",
       "internal": "The mock operation could not be completed.",
       "unavailable": "Mock storage or service is unavailable.",
-      "recovery": "Stored demo data could not be opened. Confirm a reset or reload to replace it."
+      "recovery": "Stored demo data could not be opened. Confirm a reset or reload to replace it.",
+      "disabled": "This demonstration account is disabled."
     },
     "scenarios": {
       "normal": "Normal operation",
@@ -309,5 +310,41 @@
       "authentication": "Demo sign-in verification",
       "other": "Workspace activity"
     }
+  },
+  "auth": {
+    "roles": {
+      "administrator": "Administrator",
+      "investigator": "Investigator",
+      "reviewer": "Reviewer",
+      "analyst": "Analyst"
+    },
+    "signInTitle": "Officer sign-in",
+    "restricted": "Restricted-access demonstration. Use a demo account only.",
+    "username": "Officer username",
+    "password": "Password",
+    "usernameRequired": "Enter an officer username.",
+    "passwordRequired": "Enter a password.",
+    "rememberUsername": "Remember username",
+    "signIn": "Sign in",
+    "demoAccounts": "Demonstration accounts",
+    "chooseAccount": "Select an account to fill the form, then sign in.",
+    "helpTitle": "Sign-in assistance",
+    "helpBody": "Use an enabled demonstration account. This prototype uses local credentials and has no password recovery service.",
+    "invalidSession": "The stored session could not be restored. Sign in again.",
+    "active": "Active demo account",
+    "switchAccount": "Switch demo account",
+    "signOut": "Sign out",
+    "expired": "Session Expired",
+    "expiredBody": "Your demonstration session has ended. Sign in again to continue.",
+    "signInAgain": "Sign in again",
+    "session": "Demonstration session",
+    "expireHint": "End this session to preview the expiration screen.",
+    "expireNow": "Expire demo session",
+    "accessDenied": "403 — Access Denied",
+    "deniedBody": "Your current role does not have permission to open this module.",
+    "currentRole": "Current role · {{role}}",
+    "requested": "Requested module · {{module}}",
+    "welcome": "Welcome, {{name}} · {{role}}",
+    "recovery": "Administrator simulation recovery"
   }
 }
