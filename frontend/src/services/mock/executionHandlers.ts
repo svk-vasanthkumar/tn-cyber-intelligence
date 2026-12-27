@@ -6,15 +6,24 @@ import type {
   Db,
   DigitalIndicator,
   ExecutionScenario,
+  IndicatorOccurrence,
   Investigation,
+  SpecialistResultRecord,
 } from '../../types/domain/models'
 import { defangIndicator } from './complaintValidation'
 import { PAYMENT_KEYWORDS_PATTERN, WORKFLOW_AGENT_MAP } from './workflowDefinition'
+import { analyzeWebsiteTargets } from './specialists/website'
+import { analyzeDomainTargets } from './specialists/domain'
+import { analyzePaymentSignals } from './specialists/payment'
+import { analyzeContextComplaints } from './specialists/context'
 
 export interface SimulationContext {
   investigation: Investigation
   complaints: Complaint[]
   indicators: DigitalIndicator[]
+  occurrences: IndicatorOccurrence[]
+  complaintIdsByIndicator: Map<string, string[]>
+  globalOccurrenceComplaintCounts: Map<string, number>
   occurrenceCount: number
   sharedIndicatorCount: number
   linkedClusterIds: string[]
@@ -37,6 +46,7 @@ export interface SimulatedAgentOutcome {
   outputCategory: string
   warnings: string[]
   deferredNotice?: string
+  specialistResult?: SpecialistResultRecord
 }
 
 export function buildSimulationContext(
@@ -65,11 +75,21 @@ export function buildSimulationContext(
   const indicators = db.indicators.filter((ind) => indIdSet.has(ind.id))
 
   const globalComplaintByInd = new Map<string, Set<string>>()
+  const complaintIdsByIndicator = new Map<string, string[]>()
+  for (const occ of occs) {
+    const list = complaintIdsByIndicator.get(occ.indicatorId) ?? []
+    if (!list.includes(occ.complaintId)) list.push(occ.complaintId)
+    complaintIdsByIndicator.set(occ.indicatorId, list)
+  }
   for (const occ of db.occurrences) {
     if (!indIdSet.has(occ.indicatorId)) continue
     const set = globalComplaintByInd.get(occ.indicatorId) ?? new Set<string>()
     set.add(occ.complaintId)
     globalComplaintByInd.set(occ.indicatorId, set)
+  }
+  const globalOccurrenceComplaintCounts = new Map<string, number>()
+  for (const [indId, set] of globalComplaintByInd.entries()) {
+    globalOccurrenceComplaintCounts.set(indId, set.size)
   }
   const sharedIndicatorCount = Array.from(globalComplaintByInd.values()).filter(
     (set) => set.size >= 2,
@@ -101,6 +121,9 @@ export function buildSimulationContext(
     investigation,
     complaints,
     indicators,
+    occurrences: occs,
+    complaintIdsByIndicator,
+    globalOccurrenceComplaintCounts,
     occurrenceCount: occs.length,
     sharedIndicatorCount,
     linkedClusterIds,
@@ -145,8 +168,15 @@ export function shouldSkipAgent(
 export function runSimulatedAgent(
   agent: AgentName,
   ctx: SimulationContext,
+  options?: {
+    runId?: string
+    analyzedAt?: string
+    htmlHashes?: Map<string, string>
+  },
 ): SimulatedAgentOutcome {
   const def = WORKFLOW_AGENT_MAP[agent]
+  const runId = options?.runId ?? ctx.investigation.executionRun?.runId ?? 'RUN-LOCAL'
+  const analyzedAt = options?.analyzedAt ?? new Date().toISOString()
   const skipReason = shouldSkipAgent(agent, ctx)
   if (skipReason) {
     return {
@@ -160,9 +190,6 @@ export function runSimulatedAgent(
       inputCount: ctx.indicators.length,
       outputCategory: def.outputCategory,
       warnings: [],
-      deferredNotice: def.deferredPhase
-        ? `Detailed specialist output deferred to Phase ${def.deferredPhase}.`
-        : undefined,
     }
   }
 
@@ -265,6 +292,34 @@ export function runSimulatedAgent(
 
   if (agent === 'website') {
     if (urls.length > 50) warnings.push('URL count exceeds backend limit of 50 (website_limit).')
+    const websiteTargets = analyzeWebsiteTargets({
+      investigationId: ctx.investigation.id,
+      runId,
+      analyzedAt,
+      urlIndicators: urls,
+      complaints: ctx.complaints,
+      complaintIdsByIndicator: ctx.complaintIdsByIndicator,
+      htmlHashes: options?.htmlHashes,
+    })
+    const allObs = websiteTargets.flatMap((t) => t.observations)
+    const withFixture = websiteTargets.filter((t) => t.fixtureAvailable).length
+    const specialistResult: SpecialistResultRecord = {
+      id: `${ctx.investigation.id}-website-${runId}`,
+      investigationId: ctx.investigation.id,
+      runId,
+      agent: 'website',
+      availability: withFixture > 0 ? 'available' : 'insufficient',
+      analysisMode: 'deterministic',
+      fallbackReason: null,
+      analyzedAt,
+      sourceCount: websiteTargets.length,
+      observationCount: allObs.length,
+      limitations: [
+        'Offline synthetic HTML fixtures only; no live website or TLS checks performed.',
+      ],
+      observations: allObs,
+      website: websiteTargets,
+    }
     const sample = urls
       .slice(0, 2)
       .map((u) => defangIndicator(u.normalized))
@@ -276,17 +331,44 @@ export function runSimulatedAgent(
       fallbackReason: null,
       skipReason: null,
       errorMessage: null,
-      summary: `Queued ${Math.min(urls.length, 50)} synthetic URL fixture(s) for offline inspection (${sample}). No live website accessed.`,
+      summary: `Inspected ${websiteTargets.length} synthetic URL target(s) (${withFixture} with HTML fixture, ${allObs.length} observation(s)): ${sample}. No live website accessed.`,
       inputCount: urls.length,
       outputCategory: def.outputCategory,
       warnings,
-      deferredNotice:
-        'Full website fixture inspection UI is deferred to Phase 4.12.',
+      specialistResult,
     }
   }
 
   if (agent === 'domain') {
     if (hosts.length > 50) warnings.push('Host count exceeds backend limit of 50 (domain_limit).')
+    const domainAnalysis = analyzeDomainTargets({
+      investigationId: ctx.investigation.id,
+      runId,
+      analyzedAt,
+      hostIndicators: hosts,
+      complaints: ctx.complaints,
+      complaintIdsByIndicator: ctx.complaintIdsByIndicator,
+    })
+    const allObs = domainAnalysis.targets.flatMap((t) => t.observations)
+    const withFixture = domainAnalysis.targets.filter((t) => t.fixtureAvailable).length
+    const specialistResult: SpecialistResultRecord = {
+      id: `${ctx.investigation.id}-domain-${runId}`,
+      investigationId: ctx.investigation.id,
+      runId,
+      agent: 'domain',
+      availability: withFixture > 0 ? 'available' : 'insufficient',
+      analysisMode: 'deterministic',
+      fallbackReason: null,
+      skipReason: null,
+      analyzedAt,
+      sourceCount: domainAnalysis.targets.length,
+      observationCount: allObs.length,
+      limitations: [
+        'Offline RFC 5737 RDAP/DNS/TLS fixtures only; no live DNS, WHOIS or RDAP lookups performed.',
+      ],
+      observations: allObs,
+      domain: domainAnalysis,
+    }
     const sample = hosts
       .slice(0, 2)
       .map((h) => defangIndicator(h.normalized))
@@ -298,17 +380,42 @@ export function runSimulatedAgent(
       fallbackReason: null,
       skipReason: null,
       errorMessage: null,
-      summary: `Prepared ${Math.min(hosts.length, 50)} host fixture(s) (${sample}). No DNS/WHOIS lookup performed.`,
+      summary: `Analyzed ${domainAnalysis.targets.length} host fixture(s) (${domainAnalysis.sharedInfrastructure.length} shared infra group(s), ${allObs.length} observation(s)): ${sample}.`,
       inputCount: hosts.length,
       outputCategory: def.outputCategory,
       warnings,
-      deferredNotice:
-        'Full domain and infrastructure enrichment UI is deferred to Phase 4.12.',
+      specialistResult,
     }
   }
 
   if (agent === 'payment') {
-    const keywordMatch = PAYMENT_KEYWORDS_PATTERN.test(ctx.combinedText)
+    const paymentAnalysis = analyzePaymentSignals({
+      investigationId: ctx.investigation.id,
+      runId,
+      analyzedAt,
+      complaints: ctx.complaints,
+      paymentIndicators: paymentIds,
+      occurrences: ctx.occurrences,
+      globalOccurrenceComplaintCounts: ctx.globalOccurrenceComplaintCounts,
+    })
+    const keywordMatch = paymentAnalysis.payload.keywords.length > 0
+    const specialistResult: SpecialistResultRecord = {
+      id: `${ctx.investigation.id}-payment-${runId}`,
+      investigationId: ctx.investigation.id,
+      runId,
+      agent: 'payment',
+      availability:
+        paymentIds.length > 0 || keywordMatch ? 'available' : 'insufficient',
+      analysisMode: 'deterministic',
+      fallbackReason: null,
+      skipReason: null,
+      analyzedAt,
+      sourceCount: paymentIds.length,
+      observationCount: paymentAnalysis.observations.length,
+      limitations: paymentAnalysis.payload.limitations,
+      observations: paymentAnalysis.observations,
+      payment: paymentAnalysis.payload,
+    }
     return {
       status: 'completed',
       attempts: 1,
@@ -316,16 +423,52 @@ export function runSimulatedAgent(
       fallbackReason: null,
       skipReason: null,
       errorMessage: null,
-      summary: `Scanned ${paymentIds.length} payment candidate(s) (keyword signal: ${keywordMatch ? 'yes' : 'no'}). No bank or account verification performed.`,
+      summary: `Analyzed ${paymentIds.length} payment candidate(s) (${paymentAnalysis.observations.length} observation(s), keyword signal: ${keywordMatch ? 'yes' : 'no'}). Ownership not verified.`,
       inputCount: paymentIds.length,
       outputCategory: def.outputCategory,
       warnings,
-      deferredNotice:
-        'Full payment identifier analysis UI is deferred to Phase 4.12.',
+      specialistResult,
     }
   }
 
   if (agent === 'context') {
+    const ctxAnalysis = analyzeContextComplaints({
+      investigationId: ctx.investigation.id,
+      runId,
+      analyzedAt,
+      scenario: ctx.scenario,
+      complaints: ctx.complaints,
+      indicators: ctx.indicators,
+      occurrences: ctx.occurrences,
+    })
+    const isInsufficient = ctx.scenario === 'insufficient-source'
+    const availability = isInsufficient
+      ? 'insufficient'
+      : ctxAnalysis.mode === 'fallback'
+        ? 'fallback'
+        : 'available'
+    const specialistResult: SpecialistResultRecord = {
+      id: `${ctx.investigation.id}-context-${runId}`,
+      investigationId: ctx.investigation.id,
+      runId,
+      agent: 'context',
+      availability,
+      analysisMode: ctxAnalysis.mode,
+      fallbackReason: ctxAnalysis.fallbackReason,
+      analyzedAt,
+      sourceCount: ctxAnalysis.complaints.length,
+      observationCount: ctxAnalysis.observations.length,
+      limitations: [
+        'Offline contextual simulation only; Ollama and external models were not contacted.',
+        'Multilingual Tamil/Tanglish rules do not claim validated semantic accuracy.',
+      ],
+      observations: ctxAnalysis.observations,
+      context: {
+        complaints: ctxAnalysis.complaints,
+        aggregatePatterns: ctxAnalysis.aggregatePatterns,
+        missingInformation: ctxAnalysis.missingInformation,
+      },
+    }
     if (ctx.scenario === 'ai-unavailable') {
       return {
         status: 'completed',
@@ -334,13 +477,11 @@ export function runSimulatedAgent(
         fallbackReason: 'model_unavailable',
         skipReason: null,
         errorMessage: null,
-        summary:
-          'Local AI model simulated as unavailable. Deterministic fallback summary used; Ollama was not contacted.',
+        summary: `Local AI unavailable (simulated). Deterministic fallback generated for ${ctxAnalysis.complaints.length} complaint(s) (${ctxAnalysis.observations.length} observation(s)). Ollama was not contacted.`,
         inputCount: ctx.complaints.length,
         outputCategory: def.outputCategory,
         warnings: ['Deterministic fallback used (reason: model_unavailable).'],
-        deferredNotice:
-          'Detailed contextual analysis results are deferred to Phase 4.12.',
+        specialistResult,
       }
     }
     if (ctx.scenario === 'ai-timeout') {
@@ -351,16 +492,14 @@ export function runSimulatedAgent(
         fallbackReason: 'timeout',
         skipReason: null,
         errorMessage: null,
-        summary:
-          'Local AI inference simulated as timed out after retry. Deterministic fallback summary used; Ollama was not contacted.',
+        summary: `Local AI timed out after retry (simulated). Deterministic fallback generated for ${ctxAnalysis.complaints.length} complaint(s). Ollama was not contacted.`,
         inputCount: ctx.complaints.length,
         outputCategory: def.outputCategory,
         warnings: ['Deterministic fallback used (reason: timeout).'],
-        deferredNotice:
-          'Detailed contextual analysis results are deferred to Phase 4.12.',
+        specialistResult,
       }
     }
-    if (ctx.scenario === 'insufficient-source') {
+    if (isInsufficient) {
       warnings.push('Insufficient source text for contextual enrichment.')
     }
     return {
@@ -370,12 +509,11 @@ export function runSimulatedAgent(
       fallbackReason: null,
       skipReason: null,
       errorMessage: null,
-      summary: `Simulated neutral contextual summary across ${ctx.complaints.length} complaint(s) (offline mock; no Ollama call).`,
+      summary: `Simulated contextual analysis across ${ctxAnalysis.complaints.length} complaint(s) (${ctxAnalysis.observations.length} observation(s)); no Ollama call.`,
       inputCount: ctx.complaints.length,
       outputCategory: def.outputCategory,
       warnings,
-      deferredNotice:
-        'Detailed contextual analysis results are deferred to Phase 4.12.',
+      specialistResult,
     }
   }
 
