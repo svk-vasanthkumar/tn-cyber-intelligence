@@ -68,6 +68,7 @@ export function ModulePlaceholder({ module }: { module: Module }) {
 export function SettingsPage() {
   const { t } = useTranslation()
   const { reduced, sidebarCollapsed, update } = usePreferences()
+  const officer = useAuth((state) => state.officer)
   const administer = usePermission('administer')
   const expire = useAuth((state) => state.expire)
   return (
@@ -76,6 +77,40 @@ export function SettingsPage() {
         title={t('shell.settings')}
         description={t('shell.settingsDescription')}
       />
+      {officer && (
+        <Card className="shell-panel stack">
+          <h2>{t('admin.settings.accountTitle')}</h2>
+          <dl className="adm-kv">
+            <div>
+              <dt>{t('admin.officers.displayName')}</dt>
+              <dd>{officer.name}</dd>
+            </div>
+            <div>
+              <dt>{t('admin.officers.username')}</dt>
+              <dd className="adm-mono">{officer.username}</dd>
+            </div>
+            <div>
+              <dt>{t('admin.officers.officerId')}</dt>
+              <dd className="adm-mono">{officer.id}</dd>
+            </div>
+            <div>
+              <dt>{t('admin.officers.role')}</dt>
+              <dd>{t('auth.roles.' + officer.role)}</dd>
+            </div>
+            <div>
+              <dt>{t('admin.officers.status')}</dt>
+              <dd>
+                {t(
+                  officer.active
+                    ? 'admin.officers.active'
+                    : 'admin.officers.inactive',
+                )}
+              </dd>
+            </div>
+          </dl>
+          <Alert tone="info">{t('admin.settings.readOnlyAccountNote')}</Alert>
+        </Card>
+      )}
       <Card className="shell-panel">
         <div className="shell-setting">
           <h2>{t('theme')}</h2>
