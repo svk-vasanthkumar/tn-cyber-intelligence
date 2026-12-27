@@ -30,13 +30,13 @@ export const groups = [
   'preferencesGroup',
 ] as const
 export type Group = (typeof groups)[number]
-type Permission = 'read' | 'investigate' | 'review' | 'administer'
+import type { Permission } from '../types/domain/models'
 export type Module = {
   id: string
   path: string
   icon: LucideIcon
   group: Group
-  futurePermission: Permission
+  permission: Permission
   parentId?: string
 }
 export const modules: readonly Module[] = [
@@ -45,21 +45,21 @@ export const modules: readonly Module[] = [
     path: '/dashboard',
     icon: LayoutDashboard,
     group: 'overview',
-    futurePermission: 'read',
+    permission: 'read',
   },
   {
     id: 'complaints',
     path: '/complaints',
     icon: ClipboardList,
     group: 'complaintsGroup',
-    futurePermission: 'read',
+    permission: 'read',
   },
   {
     id: 'newComplaint',
     path: '/complaints/new',
     icon: FilePlus,
     group: 'complaintsGroup',
-    futurePermission: 'investigate',
+    permission: 'investigate',
     parentId: 'complaints',
   },
   {
@@ -67,7 +67,7 @@ export const modules: readonly Module[] = [
     path: '/complaints/import',
     icon: FileUp,
     group: 'complaintsGroup',
-    futurePermission: 'investigate',
+    permission: 'investigate',
     parentId: 'complaints',
   },
   {
@@ -75,35 +75,35 @@ export const modules: readonly Module[] = [
     path: '/intelligence/indicators',
     icon: Fingerprint,
     group: 'intelligenceGroup',
-    futurePermission: 'read',
+    permission: 'read',
   },
   {
     id: 'clusters',
     path: '/intelligence/correlation',
     icon: Layers,
     group: 'intelligenceGroup',
-    futurePermission: 'read',
+    permission: 'read',
   },
   {
     id: 'graph',
     path: '/intelligence/graph',
     icon: Network,
     group: 'intelligenceGroup',
-    futurePermission: 'read',
+    permission: 'read',
   },
   {
     id: 'investigations',
     path: '/investigations',
     icon: FolderSearch,
     group: 'investigationGroup',
-    futurePermission: 'read',
+    permission: 'read',
   },
   {
     id: 'newInvestigation',
     path: '/investigations/new',
     icon: FileSearch,
     group: 'investigationGroup',
-    futurePermission: 'investigate',
+    permission: 'investigate',
     parentId: 'investigations',
   },
   {
@@ -111,7 +111,7 @@ export const modules: readonly Module[] = [
     path: '/investigations/agents',
     icon: Activity,
     group: 'investigationGroup',
-    futurePermission: 'read',
+    permission: 'read',
     parentId: 'investigations',
   },
   {
@@ -119,7 +119,7 @@ export const modules: readonly Module[] = [
     path: '/investigations/risk',
     icon: ShieldAlert,
     group: 'investigationGroup',
-    futurePermission: 'read',
+    permission: 'read',
     parentId: 'investigations',
   },
   {
@@ -127,56 +127,56 @@ export const modules: readonly Module[] = [
     path: '/evidence',
     icon: Archive,
     group: 'caseGroup',
-    futurePermission: 'read',
+    permission: 'read',
   },
   {
     id: 'reviews',
     path: '/reviews',
     icon: ClipboardCheck,
     group: 'caseGroup',
-    futurePermission: 'review',
+    permission: 'review',
   },
   {
     id: 'reports',
     path: '/reports',
     icon: Files,
     group: 'caseGroup',
-    futurePermission: 'read',
+    permission: 'read',
   },
   {
     id: 'officers',
     path: '/admin/officers',
     icon: Users,
     group: 'adminGroup',
-    futurePermission: 'administer',
+    permission: 'administer',
   },
   {
     id: 'audit',
     path: '/admin/audit',
     icon: ScrollText,
     group: 'adminGroup',
-    futurePermission: 'administer',
+    permission: 'administer',
   },
   {
     id: 'systemStatus',
     path: '/admin/system',
     icon: Server,
     group: 'adminGroup',
-    futurePermission: 'read',
+    permission: 'administer',
   },
   {
     id: 'settings',
     path: '/settings',
     icon: Settings,
     group: 'preferencesGroup',
-    futurePermission: 'read',
+    permission: 'read',
   },
   {
     id: 'help',
     path: '/help',
     icon: CircleHelp,
     group: 'preferencesGroup',
-    futurePermission: 'read',
+    permission: 'read',
   },
 ]
 export function moduleById(id: string) {
