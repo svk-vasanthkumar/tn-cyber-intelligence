@@ -172,6 +172,7 @@ try {
   await page
     .locator('main')
     .getByRole('link', { name: 'Illustrative investigation report prepared' })
+    .first()
     .click()
   await heading('Investigation Reports').waitFor()
   assert.deepEqual(errors, [])
