@@ -15,6 +15,7 @@ import { demoAccounts, verifyDemo } from './authentication'
 import { allows } from './permissions'
 import { simulate } from './scenarios'
 import { sha256 } from './digest'
+import { buildDashboardSummary } from './dashboard'
 
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
@@ -259,14 +260,6 @@ function officerInput(input: OfficerInput): OfficerInput {
     throw new ServiceError('validation')
   }
   return { username, name, role: input.role, active: input.active }
-}
-function counts<T>(items: T[], key: (row: T) => string) {
-  const groups = new Map<string, number>()
-  for (const row of items) {
-    const value = key(row)
-    groups.set(value, (groups.get(value) ?? 0) + 1)
-  }
-  return Object.fromEntries(groups)
 }
 function availableResults(record: D.Investigation) {
   return record.status === 'completed' || record.status === 'partial'
@@ -761,41 +754,10 @@ export const mockServices: Services = {
       ),
   },
   dashboard: {
-    summary: () =>
-      readOperation('read', (db, _, officer) => ({
-        totalComplaints: db.complaints.length,
-        totalIndicators: db.indicators.length,
-        totalInvestigations: db.investigations.length,
-        pendingReviews: allows(officer.role, 'review')
-          ? db.investigations.filter(
-              (row) =>
-                availableResults(row) &&
-                !db.reviews.some((review) => review.investigationId === row.id),
-            ).length
-          : 0,
-        evidenceCount: db.evidence.length,
-        reportCount: db.reports.length,
-        byCategory: counts(
-          db.complaints,
-          (row) => row.category ?? 'unclassified',
-        ),
-        byDistrict: counts(db.complaints, (row) => row.district),
-        byDate: counts(db.complaints, (row) => row.createdAt.slice(0, 10)),
-        byStatus: counts(db.investigations, (row) => row.status),
-        byRisk: counts(db.risk, (row) => row.level),
-        recentActivity: db.audit
-          .filter(
-            (row) =>
-              row.outcome === 'success' &&
-              (['complaint', 'investigation', 'report', 'evidence'].includes(
-                row.resourceType,
-              ) ||
-                (row.resourceType === 'review' &&
-                  allows(officer.role, 'review'))),
-          )
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-          .slice(0, 8),
-      })),
+    summary: (filter) =>
+      readOperation('read', (db, _, officer) =>
+        buildDashboardSummary(db, officer, filter),
+      ),
   },
   system: {
     list: () => readOperation('read', (db) => db.system),
