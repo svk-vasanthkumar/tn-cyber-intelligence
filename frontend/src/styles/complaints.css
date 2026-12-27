@@ -343,6 +343,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: var(--s3);
+  margin: 0;
 }
 
 .cmp-filter-pills {
