@@ -89,8 +89,9 @@ try {
     }
   })
   assert.deepEqual(persisted.agents, ['context', 'domain', 'payment', 'website'])
-  assert.equal(persisted.riskCount, 0)
-  assert.equal(persisted.evCount, 0)
+  // Phase 4.13 persists risk and evidence records during the same execution run
+  assert.equal(persisted.riskCount, 1)
+  assert.ok(persisted.evCount >= 5)
   assert.equal(persisted.hasHtmlHash, true)
   assert.ok(persisted.complaintCount >= 2)
 
