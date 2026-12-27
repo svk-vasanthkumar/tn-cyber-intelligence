@@ -182,8 +182,13 @@ export async function reset(
     authorize(current.snapshot.data)
     if (action === 'empty') {
       for (const table of Object.keys(snapshot.data) as (keyof Db)[]) {
-        if (table !== 'officers' && table !== 'system')
+        if (
+          table !== 'officers' &&
+          table !== 'system' &&
+          Array.isArray(snapshot.data[table])
+        ) {
           snapshot.data[table].length = 0
+        }
       }
     }
     validateDb(snapshot.data)
