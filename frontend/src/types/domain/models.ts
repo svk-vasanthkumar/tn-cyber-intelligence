@@ -298,6 +298,229 @@ export interface MockConfig {
   latencyMs: number
   scenario: Scenario
 }
+export type SpecialistAgent = 'website' | 'domain' | 'payment' | 'context'
+export type SpecialistAvailability =
+  | 'not_executed'
+  | 'waiting'
+  | 'running'
+  | 'available'
+  | 'fallback'
+  | 'skipped'
+  | 'failed'
+  | 'insufficient'
+  | 'historical_unavailable'
+export type ObservationSeverity = 'info' | 'notice' | 'warning'
+export interface SourceProvenance {
+  sourceType:
+    | 'complaint'
+    | 'indicator'
+    | 'synthetic_fixture'
+    | 'derived_observation'
+  sourceId: Id
+  fixtureId: Id | null
+  investigationId: Id
+  agent: SpecialistAgent
+  runId: Id
+  analysisMethod: 'deterministic_rule' | 'offline_fixture' | 'mock_structured' | 'deterministic_fallback'
+  analyzedAt: IsoDate
+  complaintIds: Id[]
+  indicatorIds: Id[]
+  synthetic: true
+}
+export interface SpecialistObservation {
+  id: Id
+  investigationId: Id
+  runId: Id
+  agent: SpecialistAgent
+  code: string
+  category: string
+  severity: ObservationSeverity
+  titleKey: string
+  description: string
+  excerpt: string | null
+  relatedComplaintIds: Id[]
+  relatedIndicatorIds: Id[]
+  sourceReference: string
+  verificationStatus: 'preliminary_unverified'
+  limitations: string[]
+  provenance: SourceProvenance
+}
+export interface WebsiteFormInfo {
+  index: number
+  action: string
+  method: string
+  externalAction: boolean
+  fieldCategories: string[]
+  hasPasswordField: boolean
+  hasPaymentField: boolean
+  hasLoginField: boolean
+}
+export interface WebsiteTargetResult {
+  targetId: Id
+  indicatorId: Id
+  url: string
+  normalizedUrl: string
+  host: string
+  https: boolean
+  tlsVerified: null
+  fixtureId: Id | null
+  fixtureAvailable: boolean
+  htmlLength: number | null
+  htmlSha256: string | null
+  htmlExcerpt: string | null
+  pageTitle: string | null
+  documentLanguage: string | null
+  metadata: Record<string, string>
+  forms: WebsiteFormInfo[]
+  formCount: number
+  externalReferences: string[]
+  redirectIndicators: string[]
+  keywords: string[]
+  flags: string[]
+  unknown: string[]
+  limitations: string[]
+  observations: SpecialistObservation[]
+  provenance: SourceProvenance
+}
+export interface DomainDnsRecord {
+  type: 'A' | 'AAAA' | 'CNAME' | 'NS' | 'MX' | 'TXT'
+  value: string
+  classification?: string
+}
+export interface DomainTlsMetadata {
+  available: boolean
+  issuer: string | null
+  subject: string | null
+  validFrom: IsoDate | null
+  validTo: IsoDate | null
+  verified: null
+}
+export interface DomainTargetResult {
+  targetId: Id
+  indicatorId: Id
+  host: string
+  parentEstimate: string | null
+  subdomain: string | null
+  fixtureId: Id | null
+  fixtureAvailable: boolean
+  registrar: string | null
+  registrationDate: IsoDate | null
+  expirationDate: IsoDate | null
+  ageDays: number | null
+  ageVerified: boolean
+  nameservers: string[]
+  addresses: Record<string, string>
+  aliases: string[]
+  dnsRecords: DomainDnsRecord[]
+  asn: number | null
+  hosting: string | null
+  tls: DomainTlsMetadata
+  flags: string[]
+  unknown: string[]
+  limitations: string[]
+  relatedComplaintIds: Id[]
+  observations: SpecialistObservation[]
+  provenance: SourceProvenance
+}
+export interface InfrastructureGroup {
+  sharedKey: string
+  kind: 'ip' | 'nameserver' | 'alias' | 'asn'
+  hosts: string[]
+}
+export interface PaymentIdentifierDetail {
+  indicatorId: Id | null
+  value: string
+  kind: 'upi' | 'bitcoin_candidate' | 'ethereum_candidate'
+  providerHint: string
+  occurrenceCount: number
+  complaintIds: Id[]
+  sharedAcrossComplaints: boolean
+  checksumStatus: string | null
+  supportingExcerpts: string[]
+}
+export interface PaymentResultPayload {
+  identifiers: PaymentIdentifierDetail[]
+  keywords: string[]
+  uriCount: number
+  flags: string[]
+  sharedHandles: string[]
+  accountVerified: null
+  unknown: string[]
+  limitations: string[]
+}
+export interface ContextComplaintResult {
+  complaintId: Id
+  complaintReference: string
+  originalNarrative: string
+  languageHint: 'Tamil/mixed' | 'English/other'
+  mode: 'mock' | 'fallback' | 'insufficient'
+  fallbackReason: 'model_unavailable' | 'timeout' | null
+  model: string
+  summary: string
+  preliminaryCategory: 'phishing' | 'investment' | 'payment' | 'other' | 'unknown'
+  flags: ('urgency' | 'credential_request' | 'advance_fee')[]
+  mentionedIndicators: string[]
+  requestedActions: string[]
+  mentionedChannels: string[]
+  paymentMechanisms: string[]
+  supportingExcerpts: string[]
+  missingInformation: string[]
+  limitations: string[]
+  inputTruncated: boolean
+  observations: SpecialistObservation[]
+  provenance: SourceProvenance
+}
+export interface SpecialistResultRecord {
+  id: Id
+  investigationId: Id
+  runId: Id
+  agent: SpecialistAgent
+  availability: SpecialistAvailability
+  analysisMode: 'deterministic' | 'mock' | 'fallback'
+  fallbackReason: string | null
+  analyzedAt: IsoDate
+  sourceCount: number
+  observationCount: number
+  limitations: string[]
+  observations: SpecialistObservation[]
+  website?: WebsiteTargetResult[]
+  domain?: {
+    targets: DomainTargetResult[]
+    sharedInfrastructure: InfrastructureGroup[]
+  }
+  payment?: PaymentResultPayload
+  context?: {
+    complaints: ContextComplaintResult[]
+    aggregatePatterns: string[]
+    missingInformation: string[]
+  }
+}
+export interface SpecialistSlotSummary {
+  agent: SpecialistAgent
+  availability: SpecialistAvailability
+  executionStatus: AgentStatus | 'not_run'
+  analysisMode: 'deterministic' | 'mock' | 'fallback' | null
+  fallbackReason: string | null
+  sourceCount: number
+  observationCount: number
+  analyzedAt: IsoDate | null
+  resultId: Id | null
+  isLegacyHistorical: boolean
+  route: string
+}
+export interface InvestigationIntelligenceOverview {
+  investigation: Investigation
+  sourceReference: string
+  ownerName: string
+  slots: Record<SpecialistAgent, SpecialistSlotSummary>
+  totalObservations: number
+  totalSources: number
+  completedSpecialists: number
+  fallbackUsed: boolean
+  hasLegacyFindingsOnly: boolean
+  legacyFindingsCount: number
+  hasHistoricalRisk: boolean
+}
 export interface Db {
   officers: Officer[]
   complaints: Complaint[]
@@ -315,6 +538,7 @@ export interface Db {
   audit: AuditEvent[]
   notifications: Notification[]
   system: SystemHealth[]
+  specialistResults?: SpecialistResultRecord[]
 }
 export type DashboardDatePreset =
   'all' | 'today' | '7d' | '30d' | '90d' | 'custom'
