@@ -52,6 +52,14 @@ import {
 import { EVIDENCE_LIMITS } from './artifacts/artifactBuilder'
 import { verifyEvidenceBytes } from './artifacts/integrity'
 import { safeDownloadFileName } from './artifacts/serialization'
+import {
+  canOfficerDecideReview,
+  canOfficerSubmitReview,
+  isInvestigationReviewEligible,
+  latestReviewForInvestigation,
+  resolveReviewState,
+} from './reviews/eligibility'
+import { buildReportSnapshot } from './reports/reportBuilder'
 
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
@@ -2334,17 +2342,264 @@ export const mockServices: Services = {
   },
   reviews: {
     ...repository((db) => db.reviews),
-    async decide(key, decision, comment, actor) {
+    queue: () =>
+      readOperation(
+        'read',
+        (db, _, officer) => {
+          const officerMap = new Map(db.officers.map((o) => [o.id, o]))
+          const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+          const riskMap = new Map<string, D.RiskAssessment>()
+          for (const r of db.risk) {
+            const prev = riskMap.get(r.investigationId)
+            if (!prev || r.createdAt.localeCompare(prev.createdAt) > 0) {
+              riskMap.set(r.investigationId, r)
+            }
+          }
+          return db.investigations
+            .filter((inv) => isInvestigationReviewEligible(inv))
+            .map((inv): D.ReviewQueueEntry => {
+              const latest = latestReviewForInvestigation(db.reviews, inv.id)
+              const reviewState = resolveReviewState(inv, latest)
+              const risk = riskMap.get(inv.id)
+              const evRows = db.evidence.filter(
+                (e) => e.investigationId === inv.id,
+              )
+              const selfOwned = inv.investigatorId === officer.id
+              const sourceReference =
+                inv.scope.kind === 'complaint'
+                  ? complaintMap.get(inv.scope.complaintId)?.reference ??
+                    inv.scope.complaintId
+                  : inv.scope.clusterId
+              return {
+                investigation: inv,
+                sourceReference,
+                ownerName:
+                  officerMap.get(inv.investigatorId)?.name ??
+                  inv.investigatorId,
+                reviewState,
+                riskLevel: risk?.level ?? null,
+                riskScore: risk?.score ?? null,
+                evidenceCount: evRows.length,
+                evidenceModifiedCount: evRows.filter(
+                  (e) => e.integrity === 'modified',
+                ).length,
+                evidenceUncheckedCount: evRows.filter(
+                  (e) => e.integrity === 'unchecked',
+                ).length,
+                eligibleForCurrentOfficer: canOfficerDecideReview(
+                  inv,
+                  officer,
+                  reviewState,
+                ),
+                selfOwned,
+                latestReview: latest,
+                submittedAt: inv.reviewSubmission?.submittedAt ?? inv.updatedAt,
+              }
+            })
+            .sort((a, b) => {
+              const aPending = a.reviewState === 'pending' ? 0 : 1
+              const bPending = b.reviewState === 'pending' ? 0 : 1
+              if (aPending !== bPending) return aPending - bPending
+              return (a.submittedAt ?? '').localeCompare(b.submittedAt ?? '')
+            })
+        },
+        'review',
+      ),
+    detail: (key) =>
+      readOperation(
+        'detail',
+        (db, _, officer) => {
+          const inv = find(db.investigations, key)
+          const officerMap = new Map(db.officers.map((o) => [o.id, o]))
+          const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+          const reviews = db.reviews
+            .filter((r) => r.investigationId === key)
+            .sort(
+              (a, b) =>
+                (b.revision ?? 1) - (a.revision ?? 1) ||
+                b.createdAt.localeCompare(a.createdAt),
+            )
+          const latest = reviews[0] ?? null
+          const reviewState = resolveReviewState(inv, latest)
+          const risk =
+            db.risk
+              .filter((r) => r.investigationId === key)
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
+          const evidence = db.evidence.filter((e) => e.investigationId === key)
+          const sourceComplaintIds = inv.scopeSnapshot
+            ? inv.scopeSnapshot.complaintIds
+            : inv.scope.kind === 'complaint'
+              ? [inv.scope.complaintId]
+              : db.clusters.find(
+                  (c) =>
+                    inv.scope.kind === 'cluster' &&
+                    c.id === inv.scope.clusterId,
+                )?.complaintIds ?? []
+          const complaints = sourceComplaintIds
+            .map((cid) => complaintMap.get(cid))
+            .filter((c): c is D.Complaint => c !== undefined)
+          const indicatorCount = inv.scopeSnapshot
+            ? inv.scopeSnapshot.indicatorIds.length
+            : new Set(
+                db.occurrences
+                  .filter((o) => sourceComplaintIds.includes(o.complaintId))
+                  .map((o) => o.indicatorId),
+              ).size
+          const reviewerNames: Record<string, string> = {}
+          for (const rev of reviews) {
+            reviewerNames[rev.reviewerId] =
+              officerMap.get(rev.reviewerId)?.name ?? rev.reviewerId
+          }
+          const sourceReference =
+            inv.scope.kind === 'complaint'
+              ? complaints[0]?.reference ?? inv.scope.complaintId
+              : inv.scope.clusterId
+
+          return {
+            entry: {
+              investigation: inv,
+              sourceReference,
+              ownerName:
+                officerMap.get(inv.investigatorId)?.name ?? inv.investigatorId,
+              reviewState,
+              riskLevel: risk?.level ?? null,
+              riskScore: risk?.score ?? null,
+              evidenceCount: evidence.length,
+              evidenceModifiedCount: evidence.filter(
+                (e) => e.integrity === 'modified',
+              ).length,
+              evidenceUncheckedCount: evidence.filter(
+                (e) => e.integrity === 'unchecked',
+              ).length,
+              eligibleForCurrentOfficer: canOfficerDecideReview(
+                inv,
+                officer,
+                reviewState,
+              ),
+              selfOwned: inv.investigatorId === officer.id,
+              latestReview: latest,
+              submittedAt: inv.reviewSubmission?.submittedAt ?? inv.updatedAt,
+            },
+            reviews,
+            reviewerNames,
+            complaints,
+            indicatorCount,
+            executions: db.executions.filter((e) => e.investigationId === key),
+            specialistOverview: null,
+            risk,
+            evidence,
+            reports: db.reports
+              .filter((r) => r.investigationId === key)
+              .sort((a, b) => (b.version ?? 1) - (a.version ?? 1)),
+            canSubmit: canOfficerSubmitReview(inv, officer, reviewState),
+            canDecide: canOfficerDecideReview(inv, officer, reviewState),
+          }
+        },
+        'read',
+      ),
+    history: () =>
+      readOperation(
+        'read',
+        (db) => {
+          const officerMap = new Map(db.officers.map((o) => [o.id, o]))
+          const invMap = new Map(db.investigations.map((i) => [i.id, i]))
+          const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+          return [...db.reviews]
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            .map((review) => {
+              const inv = invMap.get(review.investigationId)
+              const sourceReference = inv
+                ? inv.scope.kind === 'complaint'
+                  ? complaintMap.get(inv.scope.complaintId)?.reference ??
+                    inv.scope.complaintId
+                  : inv.scope.clusterId
+                : review.investigationId
+              return {
+                review,
+                sourceReference,
+                ownerName: inv
+                  ? officerMap.get(inv.investigatorId)?.name ??
+                    inv.investigatorId
+                  : '—',
+                reviewerName:
+                  officerMap.get(review.reviewerId)?.name ?? review.reviewerId,
+              }
+            })
+        },
+        'review',
+      ),
+    submit: (key, actor, note) =>
+      mutate(
+        actor,
+        'investigate',
+        'review-submit',
+        'investigation',
+        key,
+        (db, officer) => {
+          const inv = find(db.investigations, key)
+          if (!isInvestigationReviewEligible(inv)) {
+            throw new ServiceError('conflict', { status: 'ineligible' }, key)
+          }
+          if (
+            inv.investigatorId !== officer.id &&
+            !allows(officer.role, 'administer')
+          ) {
+            throw new ServiceError('forbidden')
+          }
+          const latest = latestReviewForInvestigation(db.reviews, key)
+          const state = resolveReviewState(inv, latest)
+          if (state !== 'not_submitted' && state !== 'returned') {
+            throw new ServiceError('conflict', { review: 'already_pending' }, key)
+          }
+          const submittedAt = now()
+          const nextRev = (inv.reviewSubmission?.revision ?? 0) + 1
+          inv.reviewSubmission = {
+            submittedBy: officer.id,
+            submittedAt,
+            runId: inv.executionRun?.runId ?? null,
+            ...(note?.trim() ? { note: note.trim().slice(0, 500) } : {}),
+            revision: nextRev,
+          }
+          inv.updatedAt = submittedAt
+          // Notify independent eligible reviewers (never notify owner as reviewer)
+          for (const candidate of db.officers) {
+            if (
+              candidate.active &&
+              candidate.id !== inv.investigatorId &&
+              allows(candidate.role, 'review')
+            ) {
+              const notifId = `NOTICE-REV-SUB-${key}-${nextRev}-${candidate.id}`
+              if (!db.notifications.some((n) => n.id === notifId)) {
+                db.notifications.push({
+                  id: notifId,
+                  label: 'reviewSubmitted',
+                  resource: { kind: 'investigation', id: key },
+                  read: false,
+                  recipientId: candidate.id,
+                  createdAt: submittedAt,
+                })
+              }
+            }
+          }
+          return inv
+        },
+      ),
+    async decide(key, decision, comment, actor, options) {
       const assets =
         decision === 'approved'
           ? await readOperation('read', (db) =>
               db.evidence
                 .filter((item) => item.investigationId === key)
-                .map((item) => evidenceInput(db, item.id)),
+                .map((item) => {
+                  const content =
+                    db.contents.find((c) => c.id === item.contentReference) ??
+                    null
+                  return { record: item, text: content?.text ?? null }
+                }),
             )
           : []
-      const valid = await Promise.all(
-        assets.map((item) => integrity(item.record, item.text)),
+      const checks = await Promise.all(
+        assets.map((item) => verifyEvidenceBytes(item.record, item.text)),
       )
       return mutate(
         actor,
@@ -2354,56 +2609,238 @@ export const mockServices: Services = {
         key,
         (db, officer) => {
           const row = find(db.investigations, key)
-          if (row.investigatorId === officer.id)
+          // Mandatory self-review prohibition — applies to administrators too.
+          if (row.investigatorId === officer.id) {
             throw new ServiceError('forbidden')
+          }
+          const latest = latestReviewForInvestigation(db.reviews, key)
+          const state = resolveReviewState(row, latest)
+          if (!isInvestigationReviewEligible(row) || state !== 'pending') {
+            throw new ServiceError('conflict', { review: 'not_pending' }, key)
+          }
           if (
-            !availableResults(row) ||
-            db.reviews.some((review) => review.investigationId === key)
-          )
-            throw new ServiceError('conflict', undefined, key)
-          if (
-            !['approved', 'returned'].includes(decision) ||
+            !['approved', 'returned', 'rejected'].includes(decision) ||
             typeof comment !== 'string' ||
-            !comment.trim() ||
+            comment.trim().length < 3 ||
             comment.length > 2000
-          )
-            throw new ServiceError('validation')
+          ) {
+            throw new ServiceError('validation', { comment: 'length' })
+          }
           if (
             decision === 'approved' &&
             (!assets.length ||
-              valid.some((result) => !result.intact) ||
+              checks.some((result) => !result.intact || result.payloadMissing) ||
               db.evidence.filter((item) => item.investigationId === key)
                 .length !== assets.length ||
               assets.some((item) => {
-                const current = evidenceInput(db, item.record.id)
+                const current = db.evidence.find(
+                  (e) => e.id === item.record.id,
+                )
+                const content = current
+                  ? db.contents.find((c) => c.id === current.contentReference)
+                  : undefined
                 return (
-                  current.text !== item.text ||
-                  current.record.sha256 !== item.record.sha256 ||
-                  current.record.bytes !== item.record.bytes
+                  !current ||
+                  (content?.text ?? null) !== item.text ||
+                  current.sha256 !== item.record.sha256 ||
+                  current.bytes !== item.record.bytes
                 )
               }))
-          )
-            throw new ServiceError('conflict', undefined, key)
-          const review = {
-            id: id(),
+          ) {
+            throw new ServiceError(
+              'conflict',
+              { evidence: 'integrity_required' },
+              key,
+            )
+          }
+          const createdAt = now()
+          const nextRevision = (latest?.revision ?? 0) + 1
+          const evRows = db.evidence.filter((e) => e.investigationId === key)
+          const evSnapshot: D.ReviewEvidenceSnapshot = {
+            total: evRows.length,
+            verified:
+              decision === 'approved'
+                ? checks.filter((c) => c.intact).length
+                : evRows.filter((e) => e.integrity === 'verified').length,
+            modified: evRows.filter((e) => e.integrity === 'modified').length,
+            missing: checks.filter((c) => c.payloadMissing).length,
+            checkedAt: createdAt,
+          }
+          const risk =
+            db.risk
+              .filter((r) => r.investigationId === key)
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
+          const review: D.OfficerReview = {
+            id: 'REV-' + id().slice(0, 8).toUpperCase(),
             investigationId: key,
             reviewerId: officer.id,
             decision,
             comment: comment.trim(),
-            createdAt: now(),
+            createdAt,
+            runId: row.executionRun?.runId ?? null,
+            revision: nextRevision,
+            previousReviewId: latest?.id ?? null,
+            correctionReason:
+              decision === 'returned'
+                ? options?.correctionReason?.trim() || comment.trim()
+                : null,
+            ...(options?.checklist ? { checklist: options.checklist } : {}),
+            evidenceSnapshot: evSnapshot,
+            riskAssessmentId: risk?.id ?? null,
           }
           db.reviews.push(review)
-          const report = db.reports.find((item) => item.investigationId === key)
-          if (report) {
-            report.reviewId = review.id
-            report.classification = 'officer-reviewed'
-          }
+          const notifLabel: D.NotificationLabel =
+            decision === 'approved'
+              ? 'reviewApproved'
+              : decision === 'returned'
+                ? 'reviewReturned'
+                : 'reviewRejected'
+          db.notifications.push({
+            id: `NOTICE-REV-DEC-${review.id}`,
+            label: notifLabel,
+            resource: { kind: 'investigation', id: key },
+            read: false,
+            recipientId: row.investigatorId,
+            createdAt,
+          })
           return review
         },
       )
     },
   },
-  reports: repository((db) => db.reports),
+  reports: {
+    ...repository((db) => db.reports),
+    overview: () =>
+      readOperation('read', (db) => {
+        const invMap = new Map(db.investigations.map((i) => [i.id, i]))
+        const officerMap = new Map(db.officers.map((o) => [o.id, o]))
+        const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+        const reviewMap = new Map(db.reviews.map((r) => [r.id, r]))
+        const maxVer = new Map<string, number>()
+        for (const rep of db.reports) {
+          const v = rep.version ?? 1
+          if (v > (maxVer.get(rep.investigationId) ?? 0)) {
+            maxVer.set(rep.investigationId, v)
+          }
+        }
+        return [...db.reports]
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map((report): D.ReportOverviewItem => {
+            const inv = invMap.get(report.investigationId)
+            const sourceReference = inv
+              ? inv.scope.kind === 'complaint'
+                ? complaintMap.get(inv.scope.complaintId)?.reference ??
+                  inv.scope.complaintId
+                : inv.scope.clusterId
+              : report.investigationId
+            const rev = report.reviewId ? reviewMap.get(report.reviewId) : null
+            return {
+              report,
+              sourceReference,
+              investigationStatus: inv?.status ?? 'queued',
+              ownerName: inv
+                ? officerMap.get(inv.investigatorId)?.name ?? inv.investigatorId
+                : '—',
+              reviewDecision: rev?.decision ?? null,
+              isLatest:
+                (report.version ?? 1) ===
+                (maxVer.get(report.investigationId) ?? 1),
+              isHistorical: !report.snapshot,
+            }
+          })
+      }),
+    generate: (invId, options, actor) =>
+      mutate(
+        actor,
+        'read',
+        'generate-report',
+        'report',
+        invId,
+        (db, officer) => {
+          // Analysts remain read-only for report generation.
+          if (
+            !allows(officer.role, 'investigate') &&
+            !allows(officer.role, 'review')
+          ) {
+            throw new ServiceError('forbidden')
+          }
+          const inv = find(db.investigations, invId)
+          if (!isInvestigationReviewEligible(inv)) {
+            throw new ServiceError('conflict', { status: 'ineligible' }, invId)
+          }
+          const latestReview = latestReviewForInvestigation(db.reviews, invId)
+          if (
+            options.reportType === 'officer-reviewed' &&
+            latestReview?.decision !== 'approved'
+          ) {
+            throw new ServiceError(
+              'conflict',
+              { review: 'approval_required' },
+              invId,
+            )
+          }
+          if (
+            options.reportType === 'rejected-summary' &&
+            latestReview?.decision !== 'rejected'
+          ) {
+            throw new ServiceError(
+              'conflict',
+              { review: 'rejection_required' },
+              invId,
+            )
+          }
+          const existing = db.reports.filter(
+            (r) => r.investigationId === invId,
+          )
+          const version =
+            existing.reduce((m, r) => Math.max(m, r.version ?? 1), 0) + 1
+          const prev = existing.sort(
+            (a, b) => (b.version ?? 1) - (a.version ?? 1),
+          )[0]
+          const reportId = `${invId}-REP-V${version}-${id().slice(0, 4).toUpperCase()}`
+          const generatedAt = now()
+          const useReview =
+            options.reportType === 'officer-reviewed' ||
+            options.reportType === 'rejected-summary'
+              ? latestReview
+              : null
+          const { summary, snapshot } = buildReportSnapshot({
+            db,
+            investigation: inv,
+            reportId,
+            version,
+            reportType: options.reportType,
+            generatedAt,
+            language: options.language,
+            review: useReview,
+          })
+          const created: D.InvestigationReport = {
+            id: reportId,
+            investigationId: invId,
+            reviewId:
+              options.reportType === 'officer-reviewed' && latestReview
+                ? latestReview.id
+                : null,
+            classification:
+              options.reportType === 'officer-reviewed'
+                ? 'officer-reviewed'
+                : 'preliminary',
+            summary,
+            createdAt: generatedAt,
+            version,
+            reportType: options.reportType,
+            runId: inv.executionRun?.runId ?? null,
+            generatedBy: officer.id,
+            language: options.language,
+            previousReportId: prev?.id ?? null,
+            snapshot,
+            synthetic: true,
+          }
+          db.reports.push(created)
+          return created
+        },
+      ),
+  },
   audit: {
     list: (query, actor) =>
       readOperation('read', (db) => {
