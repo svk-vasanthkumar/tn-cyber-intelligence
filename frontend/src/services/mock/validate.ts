@@ -127,16 +127,23 @@ export function validateDb(value: unknown): asserts value is Db {
       Array.isArray(row.complaintIds) &&
         Array.isArray(row.indicatorIds) &&
         row.complaintIds.length >= 2 &&
-        row.indicatorIds.length,
+        row.indicatorIds.length >= 1,
     )
     unique(row.complaintIds)
     unique(row.indicatorIds)
     requireValid(
-      row.complaintIds.every(
-        (c) =>
-          complaints.has(c) &&
-          row.indicatorIds.every((i) => relation.has(c + ':' + i)),
-      ),
+      row.complaintIds.every((c) => complaints.has(c)) &&
+        row.indicatorIds.every((i) => indicators.has(i)),
+    )
+    requireValid(
+      row.complaintIds.every((c) =>
+        row.indicatorIds.some((i) => relation.has(c + ':' + i)),
+      ) &&
+        row.indicatorIds.every(
+          (i) =>
+            row.complaintIds.filter((c) => relation.has(c + ':' + i)).length >=
+            2,
+        ),
     )
   }
   for (const row of d.investigations) {
