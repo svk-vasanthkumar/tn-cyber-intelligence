@@ -282,7 +282,13 @@ export function InvestigatorDashboard({
                   <tbody>
                     {summary.ownedInvestigations.map((inv) => (
                       <tr key={inv.id}>
-                        <td className="dash-mono">{inv.id}</td>
+                        <td className="dash-mono">
+                          <Link
+                            to={`/investigations/${encodeURIComponent(inv.id)}`}
+                          >
+                            {inv.id}
+                          </Link>
+                        </td>
                         <td className="dash-mono">{formatScope(inv.scope)}</td>
                         <td>
                           <span
