@@ -1,0 +1,37 @@
+export type IntegrationStatus =
+  | 'integrated'
+  | 'pending'
+  | 'unsupported-by-backend'
+  | 'mock-only'
+
+export interface ApiCapabilityEntry {
+  readonly id: string
+  readonly status: IntegrationStatus
+  readonly backendPath: string | null
+  readonly plannedPhase: string
+}
+
+/**
+ * Authoritative integration status registry.
+ * Only health is marked integrated in Phase 5.1.
+ */
+export const API_CAPABILITIES: readonly ApiCapabilityEntry[] = [
+  { id: 'health', status: 'integrated', backendPath: 'GET /api/v1/health', plannedPhase: '5.1' },
+  { id: 'authentication', status: 'pending', backendPath: 'POST /api/v1/auth/login, /logout', plannedPhase: '5.2' },
+  { id: 'officers', status: 'pending', backendPath: 'POST /api/v1/auth/officers', plannedPhase: '5.2 / 5.9' },
+  { id: 'complaints', status: 'pending', backendPath: 'GET/POST /api/v1/complaints/', plannedPhase: '5.3' },
+  { id: 'bulkImport', status: 'pending', backendPath: 'POST /api/v1/uploads/complaints', plannedPhase: '5.3' },
+  { id: 'indicators', status: 'pending', backendPath: 'GET /api/v1/indicators/, POST /extract/{id}', plannedPhase: '5.4' },
+  { id: 'correlation', status: 'pending', backendPath: 'GET /api/v1/correlation/*', plannedPhase: '5.4' },
+  { id: 'investigations', status: 'pending', backendPath: 'POST /api/v1/investigations, GET /{uid}', plannedPhase: '5.5' },
+  { id: 'agents', status: 'pending', backendPath: 'GET /api/v1/investigations/{uid}/agents', plannedPhase: '5.5' },
+  { id: 'specialists', status: 'pending', backendPath: 'POST /api/v1/analysis/*, /llm/analyze', plannedPhase: '5.6' },
+  { id: 'risk', status: 'pending', backendPath: 'GET /api/v1/complaints/{cid}/risk-history', plannedPhase: '5.6' },
+  { id: 'evidence', status: 'pending', backendPath: 'GET/POST /api/v1/investigations/{uid}/evidence', plannedPhase: '5.7' },
+  { id: 'reviews', status: 'pending', backendPath: 'POST /api/v1/investigations/{uid}/review', plannedPhase: '5.8' },
+  { id: 'reports', status: 'pending', backendPath: 'GET /api/v1/investigations/{uid}/report(.pdf)', plannedPhase: '5.8' },
+  { id: 'audit', status: 'pending', backendPath: 'GET /api/v1/audit', plannedPhase: '5.9' },
+  { id: 'dashboard', status: 'pending', backendPath: 'GET /api/v1/dashboard', plannedPhase: '5.9' },
+  { id: 'notifications', status: 'unsupported-by-backend', backendPath: null, plannedPhase: 'Proposal' },
+  { id: 'prototypeControls', status: 'mock-only', backendPath: null, plannedPhase: 'Mock only' },
+]
