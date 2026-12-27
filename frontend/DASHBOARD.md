@@ -132,5 +132,5 @@ npm.cmd run test:showcase
 
 - The backend snapshot `GET /api/v1/dashboard` accepts only `since` and returns a narrower aggregate DTO. An API adapter will need to map IST date ranges, district/category facets, personal workload counts, indicator/occurrence separation, eligible review filtering and role-gated administrative summaries (see [API_MAPPING.md](API_MAPPING.md)).
 - Complaint assignment tracking is not yet modeled in `Complaint`, so `assignedComplaints` renders as unavailable (`—`).
-- Intelligence links (`/intelligence/indicators`, `/intelligence/correlation`, `/intelligence/graph`) and complaint links now resolve to implemented Phase 4.8–4.9 pages; investigation, evidence, review and admin modules remain placeholders until subsequent phases.
+- Intelligence links (`/intelligence/indicators`, `/intelligence/correlation`, `/intelligence/graph`), complaint links and investigation links (`/investigations`, `/investigations/new`, `/investigations/:id`) now resolve to implemented Phase 4.8–4.10 pages; agent monitor, evidence, review and admin modules remain placeholders until subsequent phases.
 - Dashboard analytics are browser-local synthetic demonstrations; formal accessibility certification and full-stack verification remain deferred.
