@@ -22,6 +22,7 @@ export function AuthBootstrap() {
   useEffect(() => {
     const { restore, touch } = useAuth.getState()
     void restore()
+    void services.agents.recover()
     const unsub = subscribe(() => {
       if (useAuth.getState().session) void restore()
     })
