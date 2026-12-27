@@ -39,6 +39,11 @@ const LazyRelationshipGraphPage = lazy(async () => ({
     await import('../features/intelligence/graph/RelationshipGraphPage')
   ).RelationshipGraphPage,
 }))
+const LazyAgentMonitorPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/agents/AgentMonitorPage')
+  ).AgentMonitorPage,
+}))
 
 const complaintsModule = moduleById('complaints')
 const newComplaintModule = moduleById('newComplaint')
@@ -106,6 +111,10 @@ const router = createBrowserRouter([
                       <InvestigationListPage />
                     ) : module.id === 'newInvestigation' ? (
                       <InvestigationCreatePage />
+                    ) : module.id === 'agents' ? (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyAgentMonitorPage />
+                      </Suspense>
                     ) : module.id === 'settings' ? (
                       <SettingsPage />
                     ) : (
