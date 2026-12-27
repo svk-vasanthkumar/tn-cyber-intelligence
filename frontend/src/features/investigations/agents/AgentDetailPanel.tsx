@@ -176,6 +176,28 @@ export function AgentDetailPanel({
           </div>
         )}
 
+      {investigationId && agent === 'risk' && execution?.status === 'completed' && (
+        <div className="row">
+          <Link
+            className="btn primary"
+            to={`/investigations/${encodeURIComponent(investigationId)}/risk`}
+          >
+            {t('riskAssessments.openDetail')}
+          </Link>
+        </div>
+      )}
+
+      {investigationId && agent === 'evidence' && execution?.status === 'completed' && (
+        <div className="row">
+          <Link
+            className="btn primary"
+            to={`/evidence?investigationId=${encodeURIComponent(investigationId)}`}
+          >
+            {t('evidenceRepo.openEvidence')}
+          </Link>
+        </div>
+      )}
+
       <small>{t('agents.detail.noExternalNote')}</small>
     </Card>
   )
