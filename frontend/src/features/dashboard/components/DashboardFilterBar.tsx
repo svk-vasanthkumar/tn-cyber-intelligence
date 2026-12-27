@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Filter, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type {
@@ -53,15 +53,18 @@ export function DashboardFilterBar({
   showStatus?: boolean
 }) {
   const { t } = useTranslation()
+  const syncedKey = `${filter.datePreset ?? 'all'}|${filter.fromDate ?? ''}|${filter.toDate ?? ''}`
+  const [prevKey, setPrevKey] = useState(syncedKey)
   const [draftFrom, setDraftFrom] = useState(filter.fromDate ?? '')
   const [draftTo, setDraftTo] = useState(filter.toDate ?? '')
   const [rangeError, setRangeError] = useState<string | null>(null)
 
-  useEffect(() => {
+  if (prevKey !== syncedKey) {
+    setPrevKey(syncedKey)
     setDraftFrom(filter.fromDate ?? '')
     setDraftTo(filter.toDate ?? '')
     if (filter.datePreset !== 'custom') setRangeError(null)
-  }, [filter.datePreset, filter.fromDate, filter.toDate])
+  }
 
   const activeCount = countActiveFilters(filter)
 
