@@ -29,6 +29,13 @@ import {
   isHighFrequencyIndicator,
   reconcileClusters,
 } from './correlation'
+import {
+  buildScopeSnapshot,
+  INVESTIGATION_LIMITS,
+  isActiveInvestigationStatus,
+  sameInvestigationScope,
+  validateInvestigationConfig,
+} from './investigationValidation'
 
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
@@ -434,6 +441,47 @@ function buildClusterOverview(
     investigationStatuses: statuses,
     hasHighFrequencyIndicator,
     isPreservedInvestigated: linkedInvs.length > 0,
+  }
+}
+
+function buildInvestigationOverview(
+  db: D.Db,
+  inv: D.Investigation,
+  officer: D.Officer,
+  officerMap: Map<string, D.Officer>,
+  complaintMap: Map<string, D.Complaint>,
+  riskMap: Map<string, D.RiskAssessment>,
+  reviewMap: Map<string, D.OfficerReview>,
+  reportSet: Set<string>,
+  execMap: Map<string, D.AgentExecution[]>,
+  evidenceCountMap: Map<string, number>,
+): D.InvestigationOverviewItem {
+  const execs = execMap.get(inv.id) ?? []
+  const risk = riskMap.get(inv.id)
+  const review = reviewMap.get(inv.id)
+  const owner = officerMap.get(inv.investigatorId)
+  const sourceReference =
+    inv.scope.kind === 'complaint'
+      ? complaintMap.get(inv.scope.complaintId)?.reference ??
+        inv.scope.complaintId
+      : inv.scope.clusterId
+  const canCancel =
+    allows(officer.role, 'investigate') &&
+    isActiveInvestigationStatus(inv.status) &&
+    (inv.investigatorId === officer.id || allows(officer.role, 'administer'))
+
+  return {
+    investigation: inv,
+    sourceReference,
+    ownerName: owner?.name ?? inv.investigatorId,
+    completedAgents: execs.filter((item) => item.status === 'completed').length,
+    totalAgents: execs.length,
+    riskLevel: risk?.level ?? null,
+    riskScore: risk?.score ?? null,
+    evidenceCount: evidenceCountMap.get(inv.id) ?? 0,
+    reviewDecision: review?.decision ?? null,
+    hasReport: reportSet.has(inv.id),
+    canCancel,
   }
 }
 
@@ -1296,7 +1344,234 @@ export const mockServices: Services = {
   },
   investigations: {
     ...repository((db) => db.investigations),
-    start: (scope, actor) =>
+    overview: () =>
+      readOperation('read', (db, _, officer) => {
+        const officerMap = new Map(db.officers.map((o) => [o.id, o]))
+        const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+        const riskMap = new Map<string, D.RiskAssessment>()
+        for (const r of db.risk) riskMap.set(r.investigationId, r)
+        const reviewMap = new Map<string, D.OfficerReview>()
+        for (const rev of db.reviews) reviewMap.set(rev.investigationId, rev)
+        const reportSet = new Set(db.reports.map((rep) => rep.investigationId))
+        const execMap = new Map<string, D.AgentExecution[]>()
+        for (const ex of db.executions) {
+          const list = execMap.get(ex.investigationId) ?? []
+          list.push(ex)
+          execMap.set(ex.investigationId, list)
+        }
+        const evidenceCountMap = new Map<string, number>()
+        for (const ev of db.evidence) {
+          evidenceCountMap.set(
+            ev.investigationId,
+            (evidenceCountMap.get(ev.investigationId) ?? 0) + 1,
+          )
+        }
+        return db.investigations
+          .map((inv) =>
+            buildInvestigationOverview(
+              db,
+              inv,
+              officer,
+              officerMap,
+              complaintMap,
+              riskMap,
+              reviewMap,
+              reportSet,
+              execMap,
+              evidenceCountMap,
+            ),
+          )
+          .sort(
+            (a, b) =>
+              b.investigation.createdAt.localeCompare(
+                a.investigation.createdAt,
+              ) || a.investigation.id.localeCompare(b.investigation.id),
+          )
+      }),
+    detail: (key) =>
+      readOperation('detail', (db, _, officer) => {
+        const inv = find(db.investigations, key)
+        const officerMap = new Map(db.officers.map((o) => [o.id, o]))
+        const complaintMap = new Map(db.complaints.map((c) => [c.id, c]))
+        const indicatorMap = new Map(db.indicators.map((i) => [i.id, i]))
+        const occByIndicator = new Map<string, D.IndicatorOccurrence[]>()
+        for (const occ of db.occurrences) {
+          const list = occByIndicator.get(occ.indicatorId) ?? []
+          list.push(occ)
+          occByIndicator.set(occ.indicatorId, list)
+        }
+        const clusterIdsByIndicator = new Map<string, string[]>()
+        for (const cl of db.clusters) {
+          for (const indId of cl.indicatorIds) {
+            const list = clusterIdsByIndicator.get(indId) ?? []
+            list.push(cl.id)
+            clusterIdsByIndicator.set(indId, list)
+          }
+        }
+        const execs = db.executions.filter((e) => e.investigationId === key)
+        const execIds = new Set(execs.map((e) => e.id))
+        const findings = db.findings.filter((f) => execIds.has(f.executionId))
+        const risk = db.risk.find((r) => r.investigationId === key) ?? null
+        const evidence = db.evidence.filter((e) => e.investigationId === key)
+        const review = db.reviews.find((r) => r.investigationId === key) ?? null
+        const report = db.reports.find((r) => r.investigationId === key) ?? null
+
+        const riskMap = new Map(risk ? [[key, risk]] : [])
+        const reviewMap = new Map(review ? [[key, review]] : [])
+        const reportSet = new Set(report ? [key] : [])
+        const execMap = new Map([[key, execs]])
+        const evidenceCountMap = new Map([[key, evidence.length]])
+
+        const overview = buildInvestigationOverview(
+          db,
+          inv,
+          officer,
+          officerMap,
+          complaintMap,
+          riskMap,
+          reviewMap,
+          reportSet,
+          execMap,
+          evidenceCountMap,
+        )
+
+        const sourceComplaintIds = inv.scopeSnapshot
+          ? inv.scopeSnapshot.complaintIds
+          : inv.scope.kind === 'complaint'
+            ? [inv.scope.complaintId]
+            : db.clusters.find((c) => c.id === inv.scope.clusterId)
+                ?.complaintIds ?? []
+        const complaints = sourceComplaintIds
+          .map((cid) => complaintMap.get(cid))
+          .filter((item): item is D.Complaint => item !== undefined)
+
+        const currentIndIdSet = new Set<string>()
+        for (const cid of sourceComplaintIds) {
+          for (const occ of db.occurrences) {
+            if (occ.complaintId === cid) currentIndIdSet.add(occ.indicatorId)
+          }
+        }
+        const sourceIndicatorIds = inv.scopeSnapshot
+          ? inv.scopeSnapshot.indicatorIds
+          : Array.from(currentIndIdSet)
+        const indicators = sourceIndicatorIds
+          .map((indId) => indicatorMap.get(indId))
+          .filter((item): item is D.DigitalIndicator => item !== undefined)
+          .map((indicator) =>
+            buildIndicatorOverview(
+              db,
+              indicator,
+              occByIndicator,
+              complaintMap,
+              clusterIdsByIndicator,
+            ),
+          )
+        const clusters = db.clusters.filter(
+          (cl) =>
+            (inv.scope.kind === 'cluster' && cl.id === inv.scope.clusterId) ||
+            cl.complaintIds.some((cid) => sourceComplaintIds.includes(cid)),
+        )
+
+        const isAdmin = allows(officer.role, 'administer')
+        const canReview = allows(officer.role, 'review')
+        const timeline: D.InvestigationTimelineItem[] = [
+          {
+            id: `${inv.id}-created`,
+            kind: 'created',
+            label: 'Investigation queued',
+            status: 'queued',
+            timestamp: inv.createdAt,
+            detail: overview.sourceReference,
+          },
+          ...execs.map((ex) => ({
+            id: ex.id,
+            kind: 'agent' as const,
+            label: ex.agent,
+            status: ex.status,
+            timestamp: ex.startedAt,
+            detail:
+              ex.elapsedMs !== null ? `${ex.elapsedMs} ms` : undefined,
+          })),
+          ...(risk
+            ? [
+                {
+                  id: risk.id,
+                  kind: 'risk' as const,
+                  label: 'Preliminary risk assessed',
+                  status: risk.level,
+                  timestamp: risk.createdAt,
+                  detail: `Score ${risk.score}`,
+                },
+              ]
+            : []),
+          ...(evidence.length > 0
+            ? [
+                {
+                  id: `${inv.id}-evidence`,
+                  kind: 'evidence' as const,
+                  label: 'Synthetic evidence recorded',
+                  status: 'available',
+                  timestamp: evidence[0].collectedAt,
+                  detail: `${evidence.length} record(s)`,
+                },
+              ]
+            : []),
+          ...(review && canReview
+            ? [
+                {
+                  id: review.id,
+                  kind: 'review' as const,
+                  label: 'Officer review recorded',
+                  status: review.decision,
+                  timestamp: review.createdAt,
+                },
+              ]
+            : []),
+          ...(report
+            ? [
+                {
+                  id: report.id,
+                  kind: 'report' as const,
+                  label: 'Report record available',
+                  status: report.classification,
+                  timestamp: report.createdAt,
+                },
+              ]
+            : []),
+          ...db.audit
+            .filter(
+              (row) =>
+                row.resourceType === 'investigation' &&
+                row.resourceId === key &&
+                (isAdmin || row.outcome === 'success') &&
+                row.action !== 'record-status',
+            )
+            .map((row) => ({
+              id: row.id,
+              kind: 'audit' as const,
+              label: row.action,
+              status: row.outcome,
+              timestamp: row.createdAt,
+              detail: row.description,
+            })),
+        ].sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+
+        return {
+          overview,
+          complaints,
+          indicators,
+          clusters,
+          executions: execs,
+          findings,
+          risk,
+          evidence,
+          review: canReview ? review : null,
+          report,
+          timeline,
+          currentIndicatorCount: currentIndIdSet.size,
+        }
+      }),
+    start: (scope, actor, config) =>
       mutate(
         actor,
         'investigate',
@@ -1307,8 +1582,13 @@ export const mockServices: Services = {
           if (
             !scope ||
             (scope.kind !== 'complaint' && scope.kind !== 'cluster')
-          )
+          ) {
             throw new ServiceError('validation')
+          }
+          const configErrors = validateInvestigationConfig(config)
+          if (Object.keys(configErrors).length > 0) {
+            throw new ServiceError('validation', configErrors)
+          }
           const checked: D.InvestigationScope =
             scope.kind === 'complaint'
               ? {
@@ -1319,34 +1599,76 @@ export const mockServices: Services = {
                   kind: 'cluster',
                   clusterId: find(db.clusters, scope.clusterId).id,
                 }
+          const existingActive = db.investigations.find(
+            (item) =>
+              isActiveInvestigationStatus(item.status) &&
+              sameInvestigationScope(item.scope, checked),
+          )
+          if (existingActive) {
+            throw new ServiceError(
+              'conflict',
+              { scope: 'active_exists' },
+              existingActive.id,
+            )
+          }
           const timestamp = now()
           const row: D.Investigation = {
-            id: id(),
+            id: 'INV-' + id().slice(0, 8).toUpperCase(),
             scope: checked,
             status: 'queued',
             investigatorId: officer.id,
             createdAt: timestamp,
             updatedAt: timestamp,
+            ...(config?.title?.trim() ? { title: config.title.trim() } : {}),
+            ...(config?.objective?.trim()
+              ? { objective: config.objective.trim() }
+              : {}),
+            ...(config?.priority ? { priority: config.priority } : {}),
+            scopeSnapshot: buildScopeSnapshot(db, checked, timestamp),
           }
           db.investigations.push(row)
           return row
         },
       ),
-    cancel: (key, actor) =>
-      mutate(actor, 'investigate', 'cancel', 'investigation', key, (db) => {
-        const row = find(db.investigations, key)
-        if (row.status !== 'queued' && row.status !== 'running')
-          throw new ServiceError('conflict', undefined, key)
-        row.status = 'cancelled'
-        row.updatedAt = now()
-        for (const execution of db.executions)
+    cancel: (key, actor, reason) =>
+      mutate(
+        actor,
+        'investigate',
+        'cancel',
+        'investigation',
+        key,
+        (db, officer) => {
+          const row = find(db.investigations, key)
           if (
-            execution.investigationId === key &&
-            execution.status === 'running'
-          )
-            execution.status = 'cancelled'
-        return row
-      }),
+            row.investigatorId !== officer.id &&
+            !allows(officer.role, 'administer')
+          ) {
+            throw new ServiceError('forbidden')
+          }
+          if (row.status !== 'queued' && row.status !== 'running') {
+            throw new ServiceError('conflict', undefined, key)
+          }
+          const trimmedReason = reason?.trim()
+          if (
+            trimmedReason &&
+            trimmedReason.length > INVESTIGATION_LIMITS.cancellationReasonMax
+          ) {
+            throw new ServiceError('validation', { reason: 'maxLength' })
+          }
+          row.status = 'cancelled'
+          row.updatedAt = now()
+          if (trimmedReason) row.cancellationReason = trimmedReason
+          for (const execution of db.executions) {
+            if (
+              execution.investigationId === key &&
+              execution.status === 'running'
+            ) {
+              execution.status = 'cancelled'
+            }
+          }
+          return row
+        },
+      ),
   },
   agents: {
     list: (key) =>
