@@ -279,6 +279,7 @@ export function AgentMonitorPage() {
                     <AgentDetailPanel
                       agent={selectedAgent}
                       execution={activeExec}
+                      investigationId={snapshot.investigation.id}
                     />
                   </div>
                 ),
@@ -295,6 +296,7 @@ export function AgentMonitorPage() {
                     <AgentDetailPanel
                       agent={selectedAgent}
                       execution={activeExec}
+                      investigationId={snapshot.investigation.id}
                     />
                   </div>
                 ),
