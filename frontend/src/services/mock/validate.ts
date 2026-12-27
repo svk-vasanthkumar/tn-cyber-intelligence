@@ -1,6 +1,7 @@
 import { agentNames, categories, type Db } from '../../types/domain/models'
 import { ServiceError } from '../contracts/service'
 import { riskLevel } from './seed'
+import { validateSpecialistResults } from './specialists/validation'
 
 function requireValid(value: unknown): asserts value {
   if (!value) throw new ServiceError('validation')
@@ -387,5 +388,10 @@ export function validateDb(value: unknown): asserts value is Db {
     requireValid(
       row.simulated === true && oneOf(row.status, ['available', 'unavailable']),
     )
+  if (d.specialistResults !== undefined) {
+    validateSpecialistResults(d.specialistResults, d, () => {
+      throw new ServiceError('validation')
+    })
+  }
   requireValid(cases.size === d.investigations.length)
 }
