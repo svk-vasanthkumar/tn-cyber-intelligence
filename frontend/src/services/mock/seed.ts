@@ -5,8 +5,8 @@ import {
   type DigitalIndicator,
   type Complaint,
   type InvestigationStatus,
-  type OfficerRole,
 } from '../../types/domain/models'
+import { demoProfiles } from './authentication'
 import { sha256 } from './digest'
 
 export const districts = [
@@ -18,18 +18,6 @@ export const districts = [
   'Tirunelveli',
   'Erode',
   'Thanjavur',
-]
-const roles: OfficerRole[] = [
-  'administrator',
-  'investigator',
-  'reviewer',
-  'analyst',
-]
-const usernames = [
-  'admin_demo',
-  'investigator_demo',
-  'reviewer_demo',
-  'analyst_demo',
 ]
 const names = ['Demo Aadhira', 'Demo Ilan', 'Demo Nila', 'Demo Yazhan']
 const narratives = [
@@ -91,9 +79,9 @@ export const riskLevel = (score: number) =>
 
 export async function seed(): Promise<Db> {
   const db: Db = {
-    officers: roles.map((role, i) => ({
+    officers: demoProfiles.map(({ role, username }, i) => ({
       id: 'OFF-' + i,
-      username: usernames[i],
+      username,
       name: names[i],
       role,
       active: true,
@@ -353,6 +341,7 @@ export async function seed(): Promise<Db> {
       ],
       resource: { kind, id: records[Math.floor(i / 3)].id },
       read: i >= 3,
+      ...(i === 14 ? { recipientId: db.officers[2].id } : {}),
       createdAt: when(60 - i),
     }
   })
