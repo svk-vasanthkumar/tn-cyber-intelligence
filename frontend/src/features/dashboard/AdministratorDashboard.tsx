@@ -402,8 +402,8 @@ export function AdministratorDashboard({
           <Card className="dash-panel dash-panel-wide">
             <div className="dash-panel-head">
               <h3>{t('dashboard.panels.prototypeDb')}</h3>
-              <Link className="dash-panel-link" to="/settings">
-                {t('dashboard.actions.prototypeData')}
+              <Link className="dash-panel-link" to="/admin/system">
+                {t('dashboard.actions.systemStatus')}
               </Link>
             </div>
             <dl className="dash-db-grid">
