@@ -7,6 +7,7 @@ import { ServiceError } from '../../../services/contracts/service'
 import type { ClusterDetail } from '../../../types/domain/models'
 import { defangIndicator } from '../../../services/mock/complaintValidation'
 import { useAuth } from '../../../store/auth'
+import { usePermission } from '../../../hooks/usePermission'
 import { Button } from '../../../components/ui/Controls'
 import { PageHeader, Tabs } from '../../../components/ui/Navigation'
 import { Alert, Card, EmptyState, ErrorState, Skeleton } from '../../../components/ui/Display'
@@ -26,6 +27,7 @@ export function ClusterDetailPage() {
   const { clusterId = '' } = useParams()
   const { t, i18n } = useTranslation()
   const officer = useAuth((state) => state.officer)
+  const canInvestigate = usePermission('investigate')
   const revision = useSyncExternalStore(subscribe, getRevision)
 
   const [detail, setDetail] = useState<ClusterDetail | null>(null)
@@ -423,7 +425,11 @@ export function ClusterDetailPage() {
             <tbody>
               {detail.investigations.map((inv) => (
                 <tr key={inv.id}>
-                  <td className="intel-mono">{inv.id}</td>
+                  <td className="intel-mono">
+                    <Link to={`/investigations/${encodeURIComponent(inv.id)}`}>
+                      {inv.id}
+                    </Link>
+                  </td>
                   <td>
                     <span
                       className="intel-badge"
@@ -456,6 +462,14 @@ export function ClusterDetailPage() {
             <ArrowLeft aria-hidden="true" />
             {t('intelligence.correlation.backToList')}
           </Link>
+          {canInvestigate && (
+            <Link
+              className="btn outline"
+              to={`/investigations/new?source=cluster&id=${encodeURIComponent(ov.cluster.id)}`}
+            >
+              {t('investigations.createAction')}
+            </Link>
+          )}
           <Link
             className="btn primary"
             to={`/intelligence/graph?scope=cluster&id=${encodeURIComponent(ov.cluster.id)}`}
