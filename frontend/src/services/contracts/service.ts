@@ -94,9 +94,22 @@ export interface Services {
     remove(id: D.Id, actor: Actor): Promise<void>
   }
   indicators: ReadService<D.DigitalIndicator> & {
+    overview(): Promise<D.IndicatorOverviewItem[]>
+    detail(id: D.Id): Promise<D.IndicatorDetail>
     occurrences(complaintId: D.Id): Promise<D.IndicatorOccurrence[]>
   }
   correlation: ReadService<D.CorrelationCluster> & {
+    overview(): Promise<D.ClusterOverviewItem[]>
+    detail(id: D.Id): Promise<D.ClusterDetail>
+    run(
+      actor: Actor,
+      minComplaints?: number,
+    ): Promise<D.CorrelationRunSummary>
+    logExport(
+      kind: D.CorrelationExportKind,
+      count: number,
+      actor: Actor,
+    ): Promise<void>
     graph(clusterId?: D.Id): Promise<D.CorrelationRelationship[]>
   }
   investigations: ReadService<D.Investigation> & {
