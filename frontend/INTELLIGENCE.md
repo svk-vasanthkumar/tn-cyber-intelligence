@@ -105,4 +105,5 @@ npm.cmd run test:showcase
 - Backend `GET /api/v1/indicators/` returns occurrence-shaped rows; an adapter will group canonical values.
 - Backend `GET /api/v1/correlation/graph` returns `{ nodes, edges }` for `contains_indicator` only; cluster/investigation contextual overlays remain prototype-side enrichments.
 - Backend has no persisted `correlation.run` endpoint or cluster reconciliation store in the current OpenAPI snapshot.
+- Investigation links now navigate to Phase 4.10 investigation details and creation wizard (see [INVESTIGATIONS.md](INVESTIGATIONS.md)).
 - Formal accessibility certification and full-stack verification remain deferred.
