@@ -9,4 +9,4 @@ npm.cmd ci
 npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Open [the workspace](http://127.0.0.1:5173/dashboard). The root redirects to the dashboard. See [APP_SHELL.md](APP_SHELL.md) for layout, routes and verification. The [showcase](http://127.0.0.1:5173/design-system) is still available. See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for component usage, accessibility, layout and verification.
+Open [the workspace](http://127.0.0.1:5173/dashboard). The root sends guests to officer sign-in and authenticated users to the dashboard. See [AUTH_RBAC.md](AUTH_RBAC.md) for demonstration accounts and access rules. See [APP_SHELL.md](APP_SHELL.md) for layout, routes and verification. The [showcase](http://127.0.0.1:5173/design-system) is still available. See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for component usage, accessibility, layout and verification.
