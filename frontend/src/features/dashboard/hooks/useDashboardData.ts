@@ -59,10 +59,11 @@ export function useDashboardData(
     if (!officerId || !officerRole) return
     const currentSeq = ++requestSeq.current
     const isManual = refreshTick > 0
+    let cancelled = false
 
     void services.dashboard.summary(filter).then(
       (summary) => {
-        if (currentSeq !== requestSeq.current) return
+        if (cancelled || currentSeq !== requestSeq.current) return
         setState({
           sessionKey,
           data: summary,
@@ -74,7 +75,7 @@ export function useDashboardData(
         })
       },
       (err: unknown) => {
-        if (currentSeq !== requestSeq.current) return
+        if (cancelled || currentSeq !== requestSeq.current) return
         const failure =
           err instanceof ServiceError ? err : new ServiceError('internal')
         setState((prev) => {
@@ -95,8 +96,7 @@ export function useDashboardData(
       },
     )
     return () => {
-      // Invalidates this request if dependencies change before it settles
-      if (requestSeq.current === currentSeq) requestSeq.current++
+      cancelled = true
     }
   }, [sessionKey, officerId, officerRole, filter, revision, refreshTick])
 
