@@ -123,7 +123,7 @@ try {
   await heading(createdId).waitFor()
   await page.getByRole('tab', { name: /Agent executions/ }).click()
   await page
-    .getByText('Zero agents have executed yet. Ten-agent workflow execution is introduced in Phase 4.11.')
+    .getByText('Zero agents have executed yet. Start the simulated ten-agent workflow to inspect live execution.')
     .waitFor()
   await page.getByRole('tab', { name: /Findings/ }).click()
   await page.getByText('No analysis findings are available yet.').waitFor()
@@ -154,7 +154,7 @@ try {
     .click()
   await page.getByText('Investigation cancelled.').first().waitFor()
   await page.getByRole('tab', { name: 'Overview' }).click()
-  await page.getByText('Cancelled in automated test').waitFor()
+  await page.getByText('Cancelled in automated test').first().waitFor()
 
   // 6. Cluster-based preselection & cluster protection verification
   await page.goto(origin + '/investigations/new?source=cluster&id=CLU-5')
