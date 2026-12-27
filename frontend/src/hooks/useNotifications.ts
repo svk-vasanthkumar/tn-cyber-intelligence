@@ -1,22 +1,42 @@
 import { useState } from 'react'
+import { services } from '../services'
+import { useMockQuery } from './useMockQuery'
 
-export const notices = [
-  { id: 'sampleComplaint', route: '/complaints' },
-  { id: 'sampleCluster', route: '/intelligence/correlation' },
-  { id: 'sampleReport', route: '/reports' },
-]
-
+const load = async () =>
+  (
+    await services.notifications.list({
+      limit: 200,
+      sort: { field: 'createdAt', direction: 'desc' },
+    })
+  ).items
 export type NotificationState = ReturnType<typeof useNotifications>
+export const noticeRoutes = {
+  complaint: '/complaints',
+  cluster: '/intelligence/correlation',
+  report: '/reports',
+}
 
 export function useNotifications() {
-  const [read, setRead] = useState<string[]>([])
-  function mark(id: string) {
-    setRead((items) => (items.includes(id) ? items : [...items, id]))
+  const { data = [], error } = useMockQuery(load)
+  const [failure, setFailure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  async function perform(action: () => Promise<void>) {
+    setBusy(true)
+    try {
+      await action()
+      setFailure(false)
+    } catch {
+      setFailure(true)
+    } finally {
+      setBusy(false)
+    }
   }
   return {
-    read,
-    mark,
-    markAll: () => setRead(notices.map((item) => item.id)),
-    unread: notices.length - read.length,
+    notices: data,
+    unread: data.filter((row) => !row.read).length,
+    error: error || failure,
+    busy,
+    mark: (id: string) => perform(() => services.notifications.mark(id)),
+    markAll: () => perform(services.notifications.markAll),
   }
 }
