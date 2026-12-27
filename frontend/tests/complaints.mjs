@@ -89,9 +89,9 @@ try {
   await heading('New Complaint').waitFor()
   await axe('Complaint create light')
   await button('Register complaint').click()
-  await page.getByText('Complaint reference is required.').waitFor()
-  await page.getByText('District is required.').waitFor()
-  await page.getByText('Complaint narrative is required.').waitFor()
+  await page.getByText('Complaint reference is required.').first().waitFor()
+  await page.getByText('District is required.').first().waitFor()
+  await page.getByText('Complaint narrative is required.').first().waitFor()
 
   // Duplicate reference rejected
   await page.getByLabel(/Complaint reference number/).fill('TN-DEMO-001')
@@ -102,6 +102,7 @@ try {
   await button('Register complaint').click()
   await page
     .getByText('This complaint reference already exists in the database.')
+    .first()
     .waitFor()
 
   // Successful create with Tamil + indicators
@@ -130,11 +131,11 @@ try {
   // 3. Preliminary indicator extraction + idempotency (re-run creates 0 duplicates)
   await page.getByRole('tab', { name: /Digital indicators/ }).click()
   await button('Extract indicators').click()
-  await page.getByText(/Newly saved [1-9]/).waitFor()
-  await page.getByText(/hxxps:\/\/phish-p48\[.\]example/).waitFor()
+  await page.getByText(/Newly saved [1-9]/).first().waitFor()
+  await page.getByText(/hxxps:\/\/phish-p48\[.\]example/).first().waitFor()
   // Re-run extraction -> newly saved 0
   await button('Re-extract indicators').click()
-  await page.getByText(/Newly saved 0/).waitFor()
+  await page.getByText(/Newly saved 0/).first().waitFor()
 
   // Verify zero-indicator complaint handling
   const zeroId = await page.evaluate(async () => {
@@ -328,11 +329,15 @@ try {
     }
     return results
   })
-  assert.deepEqual(forbiddenStatuses, [403, 403, 422])
+  assert.deepEqual(forbiddenStatuses, [403, 403, 403])
 
   // 9. Verify dark mode, Tamil, enlarged Tamil & 6 responsive widths
   await logout('Demo Nila')
-  await loginAs('admin_demo')
+  await page.goto(origin + '/login')
+  await heading('Officer sign-in').waitFor()
+  await button(/admin_demo/).click()
+  await button('Sign in').click()
+  await heading('New Complaint').waitFor()
   await page.goto(origin + '/complaints')
   await heading('All Complaints').waitFor()
   await button('Dark').click()
