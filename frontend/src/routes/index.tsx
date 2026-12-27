@@ -115,11 +115,49 @@ const LazyReportPreviewPage = lazy(async () => ({
   default: (await import('../features/reports/ReportPreviewPage'))
     .ReportPreviewPage,
 }))
+const LazyOfficerListPage = lazy(async () => ({
+  default: (await import('../features/admin/officers/OfficerListPage'))
+    .OfficerListPage,
+}))
+const LazyOfficerCreatePage = lazy(async () => ({
+  default: (await import('../features/admin/officers/OfficerCreatePage'))
+    .OfficerCreatePage,
+}))
+const LazyOfficerDetailPage = lazy(async () => ({
+  default: (await import('../features/admin/officers/OfficerDetailPage'))
+    .OfficerDetailPage,
+}))
+const LazyOfficerEditPage = lazy(async () => ({
+  default: (await import('../features/admin/officers/OfficerEditPage'))
+    .OfficerEditPage,
+}))
+const LazyPermissionsReferencePage = lazy(async () => ({
+  default: (
+    await import('../features/admin/officers/PermissionsReferencePage')
+  ).PermissionsReferencePage,
+}))
+const LazyAuditListPage = lazy(async () => ({
+  default: (await import('../features/admin/audit/AuditListPage'))
+    .AuditListPage,
+}))
+const LazyAuditDetailPage = lazy(async () => ({
+  default: (await import('../features/admin/audit/AuditDetailPage'))
+    .AuditDetailPage,
+}))
+const LazySystemStatusPage = lazy(async () => ({
+  default: (await import('../features/admin/system/SystemStatusPage'))
+    .SystemStatusPage,
+}))
+const LazyHelpCentrePage = lazy(async () => ({
+  default: (await import('../features/help/HelpCentrePage')).HelpCentrePage,
+}))
 
 const riskModule = moduleById('riskAssessment')
 const evidenceModule = moduleById('evidence')
 const reviewsModule = moduleById('reviews')
 const reportsModule = moduleById('reports')
+const officersModule = moduleById('officers')
+const auditModule = moduleById('audit')
 
 const complaintsModule = moduleById('complaints')
 const newComplaintModule = moduleById('newComplaint')
@@ -206,6 +244,22 @@ const router = createBrowserRouter([
                     ) : module.id === 'reports' ? (
                       <Suspense fallback={<LoadingSpinner />}>
                         <LazyReportListPage />
+                      </Suspense>
+                    ) : module.id === 'officers' ? (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyOfficerListPage />
+                      </Suspense>
+                    ) : module.id === 'audit' ? (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyAuditListPage />
+                      </Suspense>
+                    ) : module.id === 'systemStatus' ? (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazySystemStatusPage />
+                      </Suspense>
+                    ) : module.id === 'help' ? (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyHelpCentrePage />
                       </Suspense>
                     ) : module.id === 'settings' ? (
                       <SettingsPage />
@@ -439,6 +493,76 @@ const router = createBrowserRouter([
                   <RequirePermission module={reportsModule}>
                     <Suspense fallback={<LoadingSpinner />}>
                       <LazyReportPreviewPage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/admin/officers/new',
+                handle: {
+                  label: 'admin.officers.createTitle',
+                  module: { ...officersModule, parentId: 'officers' },
+                },
+                element: (
+                  <RequirePermission module={officersModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyOfficerCreatePage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/admin/permissions',
+                handle: {
+                  label: 'admin.permissions.title',
+                  module: { ...officersModule, parentId: 'officers' },
+                },
+                element: (
+                  <RequirePermission module={officersModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyPermissionsReferencePage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/admin/officers/:officerId/edit',
+                handle: {
+                  label: 'admin.officers.editTitle',
+                  module: { ...officersModule, parentId: 'officers' },
+                },
+                element: (
+                  <RequirePermission module={officersModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyOfficerEditPage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/admin/officers/:officerId',
+                handle: {
+                  label: 'admin.officers.detailTitle',
+                  module: { ...officersModule, parentId: 'officers' },
+                },
+                element: (
+                  <RequirePermission module={officersModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyOfficerDetailPage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/admin/audit/:eventId',
+                handle: {
+                  label: 'admin.audit.detailTitle',
+                  module: { ...auditModule, parentId: 'audit' },
+                },
+                element: (
+                  <RequirePermission module={auditModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyAuditDetailPage />
                     </Suspense>
                   </RequirePermission>
                 ),
