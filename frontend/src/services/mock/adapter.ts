@@ -31,11 +31,19 @@ import {
 } from './correlation'
 import {
   buildScopeSnapshot,
-  INVESTIGATION_LIMITS,
   isActiveInvestigationStatus,
   sameInvestigationScope,
   validateInvestigationConfig,
 } from './investigationValidation'
+import {
+  cancelExecution,
+  recoverActiveExecutions,
+  startExecution,
+} from './executionCoordinator'
+import {
+  resolveExecutionScenario,
+  WORKFLOW_AGENTS,
+} from './workflowDefinition'
 
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
@@ -1630,45 +1638,90 @@ export const mockServices: Services = {
           return row
         },
       ),
-    cancel: (key, actor, reason) =>
-      mutate(
-        actor,
-        'investigate',
-        'cancel',
-        'investigation',
-        key,
-        (db, officer) => {
-          const row = find(db.investigations, key)
-          if (
-            row.investigatorId !== officer.id &&
-            !allows(officer.role, 'administer')
-          ) {
-            throw new ServiceError('forbidden')
-          }
-          if (row.status !== 'queued' && row.status !== 'running') {
-            throw new ServiceError('conflict', undefined, key)
-          }
-          const trimmedReason = reason?.trim()
-          if (
-            trimmedReason &&
-            trimmedReason.length > INVESTIGATION_LIMITS.cancellationReasonMax
-          ) {
-            throw new ServiceError('validation', { reason: 'maxLength' })
-          }
-          row.status = 'cancelled'
-          row.updatedAt = now()
-          if (trimmedReason) row.cancellationReason = trimmedReason
-          for (const execution of db.executions) {
-            if (
-              execution.investigationId === key &&
-              execution.status === 'running'
-            ) {
-              execution.status = 'cancelled'
-            }
-          }
-          return row
-        },
-      ),
+    execute: async (key, actor, options) => {
+      try {
+        await simulate(
+          await read((db, config) => {
+            identify(db, actor, 'investigate')
+            return config
+          }, true),
+          'write',
+        )
+        return await startExecution(
+          key,
+          actor,
+          (db, a) => identify(db, a, 'investigate'),
+          options?.scenario,
+        )
+      } catch (error) {
+        const failure = knownError(error)
+        try {
+          await transact((db) =>
+            log(
+              db,
+              db.officers.find((row) => {
+                const session = readSession()
+                return (
+                  session &&
+                  session !== 'invalid' &&
+                  remaining(session) > 0 &&
+                  row.id === session.officerId
+                )
+              }),
+              'execution-start',
+              'investigation',
+              key,
+              failure.status === 403 ? 'denied' : 'failed',
+            ),
+          )
+        } catch {
+          /* Storage errors cannot be recorded reliably in the affected store. */
+        }
+        throw failure
+      }
+    },
+    cancel: async (key, actor, reason) => {
+      try {
+        await simulate(
+          await read((db, config) => {
+            identify(db, actor, 'investigate')
+            return config
+          }, true),
+          'write',
+        )
+        return await cancelExecution(
+          key,
+          actor,
+          (db, a) => identify(db, a, 'investigate'),
+          reason,
+        )
+      } catch (error) {
+        const failure = knownError(error)
+        try {
+          await transact((db) =>
+            log(
+              db,
+              db.officers.find((row) => {
+                const session = readSession()
+                return (
+                  session &&
+                  session !== 'invalid' &&
+                  remaining(session) > 0 &&
+                  row.id === session.officerId
+                )
+              }),
+              'cancel',
+              'investigation',
+              key,
+              failure.status === 403 ? 'denied' : 'failed',
+            ),
+          )
+        } catch {
+          /* Storage errors cannot be recorded reliably in the affected store. */
+        }
+        throw failure
+      }
+    },
   },
   agents: {
     list: (key) =>
@@ -1686,6 +1739,124 @@ export const mockServices: Services = {
         )
         return db.findings.filter((row) => executions.has(row.executionId))
       }),
+    monitor: (key) =>
+      readOperation('detail', (db, config, officer) => {
+        const inv = find(db.investigations, key)
+        const owner = db.officers.find((o) => o.id === inv.investigatorId)
+        const sourceReference =
+          inv.scope.kind === 'complaint'
+            ? db.complaints.find(
+                (c) =>
+                  inv.scope.kind === 'complaint' &&
+                  c.id === inv.scope.complaintId,
+              )?.reference ?? inv.scope.complaintId
+            : inv.scope.clusterId
+        const sourceComplaintIds = inv.scopeSnapshot
+          ? inv.scopeSnapshot.complaintIds
+          : inv.scope.kind === 'complaint'
+            ? [inv.scope.complaintId]
+            : db.clusters.find(
+                (cl) =>
+                  inv.scope.kind === 'cluster' &&
+                  cl.id === inv.scope.clusterId,
+              )?.complaintIds ?? []
+        const indicatorCount = inv.scopeSnapshot
+          ? inv.scopeSnapshot.indicatorIds.length
+          : new Set(
+              db.occurrences
+                .filter((occ) => sourceComplaintIds.includes(occ.complaintId))
+                .map((occ) => occ.indicatorId),
+            ).size
+        const executions = db.executions.filter(
+          (row) => row.investigationId === key,
+        )
+        const orderedExecutions = WORKFLOW_AGENTS.map((def) =>
+          executions.find((row) => row.agent === def.id),
+        ).filter((item): item is D.AgentExecution => item !== undefined)
+        const isAdmin = allows(officer.role, 'administer')
+        const canMutate =
+          allows(officer.role, 'investigate') &&
+          (inv.investigatorId === officer.id || isAdmin)
+        const events: D.ExecutionTimelineEvent[] = []
+        events.push({
+          id: `${inv.id}-created`,
+          agent: null,
+          category: 'lifecycle',
+          status: 'queued',
+          message: `Investigation queued (${sourceReference}).`,
+          timestamp: inv.createdAt,
+        })
+        if (inv.executionRun) {
+          events.push({
+            id: `${inv.executionRun.runId}-start`,
+            agent: null,
+            category: 'lifecycle',
+            status: 'running',
+            message: `Simulated run ${inv.executionRun.runId} started (scenario: ${inv.executionRun.scenario}).`,
+            timestamp: inv.executionRun.startedAt,
+          })
+        }
+        for (const ex of orderedExecutions) {
+          if (ex.status === 'waiting') continue
+          const cat: D.ExecutionTimelineEvent['category'] =
+            ex.status === 'cancelled'
+              ? 'cancel'
+              : ex.status === 'skipped'
+                ? 'skip'
+                : ex.status === 'failed' || ex.status === 'timeout'
+                  ? 'error'
+                  : ex.executionMode === 'fallback'
+                    ? 'fallback'
+                    : 'agent'
+          events.push({
+            id: `${ex.id}-event`,
+            agent: ex.agent,
+            category: cat,
+            status: ex.status,
+            message:
+              ex.summary ??
+              (ex.errorMessage ??
+                (ex.status === 'running'
+                  ? `Agent ${ex.agent} running.`
+                  : `Agent ${ex.agent} ${ex.status}.`)),
+            timestamp: ex.completedAt ?? ex.startedAt,
+          })
+        }
+        if (inv.executionRun?.completedAt && inv.executionRun.terminalOutcome) {
+          events.push({
+            id: `${inv.executionRun.runId}-end`,
+            agent: null,
+            category:
+              inv.executionRun.terminalOutcome === 'cancelled'
+                ? 'cancel'
+                : inv.executionRun.terminalOutcome === 'failed'
+                  ? 'error'
+                  : 'lifecycle',
+            status: inv.executionRun.terminalOutcome,
+            message: `Run ${inv.executionRun.runId} ended as ${inv.executionRun.terminalOutcome}.`,
+            timestamp: inv.executionRun.completedAt,
+          })
+        }
+        events.sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+
+        return {
+          investigation: inv,
+          sourceReference,
+          ownerName: owner?.name ?? inv.investigatorId,
+          complaintCount: sourceComplaintIds.length,
+          indicatorCount,
+          executions: orderedExecutions,
+          events,
+          configuredScenario: resolveExecutionScenario(config.scenario),
+          canStart: canMutate && inv.status === 'queued' && executions.length === 0,
+          canCancel:
+            canMutate && (inv.status === 'queued' || inv.status === 'running'),
+          isLegacySeededRunning: inv.status === 'running' && !inv.executionRun,
+          recoveredAt: null,
+        }
+      }),
+    workflow: () => WORKFLOW_AGENTS,
+    recover: () => recoverActiveExecutions(),
   },
   intelligence: {
     website: (key) =>
