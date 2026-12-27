@@ -44,3 +44,9 @@ The mock audit records login outcomes, disabled-account attempts, recovery sign-
 Run npm run lint, npm run build, npm run test:showcase, npm run test:shell, npm run test:mock and npm run test:auth. Browser scripts use isolated Chrome contexts and a Vite server at 127.0.0.1:5173. The automated checks include English and Tamil, responsive layouts, expiry, denied routes, session restoration, evidence review, admin controls and sampled axe scans. Human accessibility and cross-browser audits remain separate.
 
 The future integration must use the actual FastAPI login and logout contract, secure session storage or deployment-appropriate cookies, server authorization on each action and server-authoritative audit logs. See [API_MAPPING.md](API_MAPPING.md). Login, session, access and audit in this phase run entirely in the browser.
+
+## Phase 4.15 account governance & session invalidation
+
+- Newly created and password-reset synthetic accounts derive random 16-byte salted **PBKDF2-SHA256** hashes (`120,000` iterations) via Web Crypto; unmodified seed accounts continue using `Demo@123`. Production uses server-side Argon2id.
+- `SessionRecord.accountVersion` is compared against `Officer.sessionVersion` inside `currentOfficer(db)`. Role changes, deactivation, and password resets bump `sessionVersion` so stale elevated sessions invalidate across open tabs.
+- Last-administrator protection (`409 conflict`) and self-deactivation/self-demotion guards (`403 forbidden`) are enforced inside Web Locks-serialized transactions. See [ADMINISTRATION.md](ADMINISTRATION.md).
