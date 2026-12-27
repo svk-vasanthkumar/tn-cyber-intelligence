@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Fingerprint } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type {
   ExtractionResult,
@@ -124,7 +125,13 @@ export function ComplaintIndicatorPanel({
               <tbody>
                 {indicators.map((entry) => (
                   <tr key={entry.occurrence.id}>
-                    <td>{indicatorTypeLabel(entry.indicator.type, t)}</td>
+                    <td>
+                      <Link
+                        to={`/intelligence/indicators/${encodeURIComponent(entry.indicator.id)}`}
+                      >
+                        {indicatorTypeLabel(entry.indicator.type, t)}
+                      </Link>
+                    </td>
                     <td>
                       <span className="cmp-defanged">
                         {defangIndicator(entry.occurrence.value)}
