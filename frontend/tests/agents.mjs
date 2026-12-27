@@ -145,9 +145,9 @@ try {
   assert.equal(inv11State.notifCount, 1)
   assert.equal(inv11State.startAuditCount, 1)
   assert.equal(inv11State.endAuditCount, 1)
-  // Phase 4.11 must NOT fabricate risk or evidence records
-  assert.equal(inv11State.riskCount, 0)
-  assert.equal(inv11State.evCount, 0)
+  // Phase 4.13 persists real backend-aligned risk and Web Crypto SHA-256 evidence artifacts
+  assert.equal(inv11State.riskCount, 1)
+  assert.ok(inv11State.evCount >= 5)
 
   // 4. Not-found handling
   await page.goto(origin + '/investigations/agents?investigationId=DOES-NOT-EXIST')
