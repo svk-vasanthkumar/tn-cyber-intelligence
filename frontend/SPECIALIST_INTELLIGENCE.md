@@ -56,4 +56,4 @@ npm.cmd run test:specialists
 
 ## Phase 4.13 handoff
 
-Weighted risk scoring calculation, certified evidence artifact generation/verification UI, officer review decisions, and official investigation report exports remain deferred to Phases 4.13–4.14.
+Risk scoring and digital evidence generation are implemented in Phase 4.13 — see [RISK_ASSESSMENT.md](RISK_ASSESSMENT.md) and [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md). Officer review decisions and official report exports remain deferred to Phase 4.14.
