@@ -116,11 +116,12 @@ export const useAuth = create<AuthState>((set, get) => {
           recovery,
         )
         const now = Date.now()
-        const session = {
+        const session: SessionRecord = {
           id: crypto.randomUUID(),
           officerId: result.officer.id,
           createdAt: now,
           lastActivityAt: now,
+          accountVersion: result.officer.sessionVersion ?? 0,
         }
         save(session)
         // Recheck current account state before allowing protected content to mount.
