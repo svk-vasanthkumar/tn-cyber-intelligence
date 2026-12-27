@@ -4,23 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { SpecialistAvailability } from '../../../../types/domain/models'
 import { Alert } from '../../../../components/ui/Display'
 import { PageHeader } from '../../../../components/ui/Navigation'
-
-export function availabilityTone(availability: SpecialistAvailability): string {
-  switch (availability) {
-    case 'available':
-      return 'var(--success)'
-    case 'fallback':
-    case 'insufficient':
-      return 'var(--warning)'
-    case 'failed':
-      return 'var(--error)'
-    case 'running':
-    case 'waiting':
-      return 'var(--info)'
-    default:
-      return 'var(--muted)'
-  }
-}
+import { availabilityTone } from './availability'
 
 export function SpecialistResultHeader({
   investigationId,
