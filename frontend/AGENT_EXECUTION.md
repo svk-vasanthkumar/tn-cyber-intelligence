@@ -95,3 +95,4 @@ npm.cmd run test:agents
 - Phase 4.12 specialist intelligence workspaces (`website`, `domain`, `payment`, `context`) are documented in [SPECIALIST_INTELLIGENCE.md](SPECIALIST_INTELLIGENCE.md).
 - Phase 4.13 risk assessment and digital evidence management are documented in [RISK_ASSESSMENT.md](RISK_ASSESSMENT.md) and [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md).
 - Phase 4.14 human-in-the-loop officer review and investigation report generation are documented in [OFFICER_REVIEW.md](OFFICER_REVIEW.md) and [REPORT_GENERATION.md](REPORT_GENERATION.md).
+- Phase 4.15 prototype reset safety calls `cancelAllActiveTimers()` before and after database reset to stop late execution writes. Deactivating an officer invalidates their active session without silently cancelling or reassigning already running synthetic executions. See [ADMINISTRATION.md](ADMINISTRATION.md) and [SYSTEM_MONITORING.md](SYSTEM_MONITORING.md).
