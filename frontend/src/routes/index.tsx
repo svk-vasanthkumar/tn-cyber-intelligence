@@ -151,6 +151,10 @@ const LazySystemStatusPage = lazy(async () => ({
 const LazyHelpCentrePage = lazy(async () => ({
   default: (await import('../features/help/HelpCentrePage')).HelpCentrePage,
 }))
+const LazyConnectionStatusPage = lazy(async () => ({
+  default: (await import('../features/connection/ConnectionStatusPage'))
+    .ConnectionStatusPage,
+}))
 
 const riskModule = moduleById('riskAssessment')
 const evidenceModule = moduleById('evidence')
@@ -171,6 +175,16 @@ const router = createBrowserRouter([
     lazy: async () => ({
       Component: (await import('../pages/Showcase')).Showcase,
     }),
+  },
+  {
+    path: '/connection',
+    element: (
+      <main id="main" className="frame" style={{ paddingBlock: '1.25rem' }}>
+        <Suspense fallback={<LoadingSpinner />}>
+          <LazyConnectionStatusPage />
+        </Suspense>
+      </main>
+    ),
   },
   {
     element: <AuthBootstrap />,
