@@ -193,6 +193,38 @@ export function validateDb(value: unknown): asserts value is Db {
           Array.isArray(snap.indicatorIds),
       )
     }
+    if (row.executionRun !== undefined) {
+      const run = row.executionRun
+      requireValid(
+        run &&
+          text(run.runId) &&
+          text(run.workflowVersion) &&
+          officers.has(run.initiatedBy) &&
+          oneOf(run.scenario, [
+            'normal',
+            'ai-unavailable',
+            'ai-timeout',
+            'recoverable-failure',
+            'terminal-failure',
+            'insufficient-source',
+          ]) &&
+          date(run.startedAt) &&
+          date(run.lastTransitionAt) &&
+          (run.completedAt === null || date(run.completedAt)) &&
+          (run.currentAgent === null || oneOf(run.currentAgent, agentNames)) &&
+          typeof run.fastMode === 'boolean' &&
+          (run.cancelledBy === undefined || officers.has(run.cancelledBy)) &&
+          (run.terminalOutcome === undefined ||
+            oneOf(run.terminalOutcome, [
+              'queued',
+              'running',
+              'completed',
+              'partial',
+              'failed',
+              'cancelled',
+            ])),
+      )
+    }
   }
   const terminal = (id: string) =>
     d.investigations.some(
@@ -211,17 +243,29 @@ export function validateDb(value: unknown): asserts value is Db {
         (row.status !== 'running' || parent.status === 'running') &&
         oneOf(row.agent, agentNames) &&
         oneOf(row.status, [
+          'waiting',
           'running',
           'completed',
           'failed',
           'timeout',
           'cancelled',
+          'skipped',
         ]) &&
         date(row.startedAt) &&
         Number.isInteger(row.attempts) &&
-        row.attempts > 0 &&
+        row.attempts >= 0 &&
         (row.elapsedMs === null ||
-          (Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0)),
+          (Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0)) &&
+        (row.completedAt === undefined ||
+          row.completedAt === null ||
+          date(row.completedAt)) &&
+        (row.executionMode === undefined ||
+          oneOf(row.executionMode, ['deterministic', 'mock', 'fallback'])) &&
+        (row.inputCount === undefined ||
+          (Number.isInteger(row.inputCount) && row.inputCount >= 0)) &&
+        (row.warnings === undefined ||
+          (Array.isArray(row.warnings) &&
+            row.warnings.every((w) => typeof w === 'string'))),
     )
   }
   for (const row of d.evidence)
@@ -310,12 +354,19 @@ export function validateDb(value: unknown): asserts value is Db {
           'sampleComplaint',
           'sampleCluster',
           'sampleReport',
+          'executionCompleted',
+          'executionPartial',
+          'executionFailed',
+          'executionCancelled',
         ]) &&
         (row.resource?.kind === 'complaint'
           ? complaints.has(row.resource.id)
           : row.resource?.kind === 'cluster'
             ? clusters.has(row.resource.id)
-            : row.resource?.kind === 'report' && reports.has(row.resource.id)),
+            : row.resource?.kind === 'report'
+              ? reports.has(row.resource.id)
+              : row.resource?.kind === 'investigation' &&
+                cases.has(row.resource.id)),
     )
   for (const row of d.audit)
     requireValid(
