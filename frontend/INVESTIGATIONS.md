@@ -48,6 +48,7 @@ Reuses `allows(role, permission)` from `src/services/mock/permissions.ts`:
 - [COMPLAINTS.md](COMPLAINTS.md): complaint detail pages provide **New investigation** (preselected complaint) and link existing investigations to `/investigations/:id`.
 - [INTELLIGENCE.md](INTELLIGENCE.md): cluster detail pages provide **New investigation** (preselected cluster), indicator/cluster pages link related investigations, and graph investigation nodes navigate to `/investigations/:id`.
 - [DASHBOARD.md](DASHBOARD.md): dashboards automatically refresh investigation counts/distributions via database revision subscriptions and link investigation references to `/investigations/:id`.
+- [SPECIALIST_INTELLIGENCE.md](SPECIALIST_INTELLIGENCE.md): the Findings tab links directly to `/investigations/:id/intelligence` and the four specialist workspaces (`website`, `domain`, `payment`, `context`).
 
 ## Verification
 
