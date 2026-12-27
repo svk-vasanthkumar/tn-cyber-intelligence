@@ -94,4 +94,4 @@ npm.cmd run test:agents
 
 - Phase 4.12 specialist intelligence workspaces (`website`, `domain`, `payment`, `context`) are documented in [SPECIALIST_INTELLIGENCE.md](SPECIALIST_INTELLIGENCE.md).
 - Phase 4.13 risk assessment and digital evidence management are documented in [RISK_ASSESSMENT.md](RISK_ASSESSMENT.md) and [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md).
-- Phase 4.14 covers officer review decisions and investigation report generation.
+- Phase 4.14 human-in-the-loop officer review and investigation report generation are documented in [OFFICER_REVIEW.md](OFFICER_REVIEW.md) and [REPORT_GENERATION.md](REPORT_GENERATION.md).
