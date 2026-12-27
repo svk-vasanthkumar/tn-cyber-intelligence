@@ -24,7 +24,11 @@
     "test:reports": "node tests/reports.mjs",
     "test:admin": "node tests/admin.mjs",
     "test:audit": "node tests/audit.mjs",
-    "test:system": "node tests/system.mjs"
+    "test:system": "node tests/system.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "test:resilience": "node tests/resilience.mjs",
+    "test:quality": "node tests/quality.mjs",
+    "verify:frontend": "node tests/verify.mjs"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.1",
