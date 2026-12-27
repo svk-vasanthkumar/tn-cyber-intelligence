@@ -1,6 +1,6 @@
 # Phase 4.9 digital intelligence, correlation and relationship graph
 
-Phase 4.9 replaces the digital intelligence placeholders with a frontend-only workspace backed by the central versioned LocalStorage mock database (`tnci.mock.database`). No requests are made to FastAPI, Ollama or external intelligence services.
+Phase 4.9 replaces the digital intelligence placeholders with a frontend-only workspace backed by the central versioned LocalStorage mock database (`tnci.mock.database`). No requests are made to FastAPI, Ollama or external intelligence services. See [SPECIALIST_INTELLIGENCE.md](SPECIALIST_INTELLIGENCE.md) for Phase 4.12 investigation-scoped specialist analysis workspaces.
 
 ## Route inventory
 
