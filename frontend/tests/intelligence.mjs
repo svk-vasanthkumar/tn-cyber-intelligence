@@ -173,7 +173,7 @@ try {
     .getByRole('dialog')
     .getByRole('button', { name: 'Run correlation now' })
     .click()
-  await page.getByText(/Correlation completed:/).waitFor()
+  await page.getByText(/Correlation completed:/).first().waitFor()
 
   // Cluster detail page + relationships CSV export
   await page.getByRole('link', { name: 'CLU-0', exact: true }).click()
@@ -201,7 +201,7 @@ try {
   await button('Relationship table').click()
   await page.getByRole('region', { name: 'Relationship table' }).waitFor()
   await page.getByRole('button', { name: 'View details' }).first().click()
-  await page.getByText('Explanation').waitFor()
+  await page.getByRole('term').filter({ hasText: 'Explanation' }).waitFor()
 
   // Export graph JSON
   const [graphJson] = await Promise.all([
@@ -218,7 +218,11 @@ try {
 
   // 6. RBAC: Analyst & Reviewer cannot run correlation
   await logout('Demo Ilan')
-  await loginAs('analyst_demo')
+  await page.goto(origin + '/login')
+  await heading('Officer sign-in').waitFor()
+  await button(/analyst_demo/).click()
+  await button('Sign in').click()
+  await heading('Relationship Graph').waitFor()
   await page.goto(origin + '/intelligence/correlation')
   await heading('Correlation Clusters').waitFor()
   assert.equal(
