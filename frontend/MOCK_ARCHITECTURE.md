@@ -50,3 +50,10 @@ The audit service logs mock authentication and business mutations with actor rol
 ## Checks and future work
 
 With Vite on 127.0.0.1:5173, use npm run test:mock for service and settings coverage. npm run test:shell and npm run test:showcase cover the existing application. Web Crypto requires a secure context, including loopback. Large evidence, file uploads, secure credential storage, real authorization, report generation and full workflow execution are deferred. Store large file bytes in the future authorised evidence service or a suitable browser blob store. The mock contains only small synthetic strings.
+
+## Phase 4.15 service modules
+
+- `src/services/mock/officers/` (`validation.ts`, `credentials.ts`, `accountPolicy.ts`): backend-aligned validation, PBKDF2-SHA256 prototype credential derivation, public officer projection stripping hashes/salts, and transacted last-admin/self-protection guards.
+- `src/services/mock/audit/` (`filtering.ts`, `serialization.ts`): IST-aware filtering/summaries, 5,000-row cap, sensitive redaction, formula-safe CSV export, and canonical JSON export.
+- `src/services/mock/system/diagnostics.ts`: browser capability probes (`LocalStorage`, `Web Crypto`, `Web Locks`, storage estimate) and read-only backend target snapshots.
+- `prototype.reset()` calls `cancelAllActiveTimers()` to prevent late execution writes after reset.
