@@ -7,6 +7,7 @@ import { ServiceError } from '../../services/contracts/service'
 import type {
   ExecutionScenario,
   InvestigationDetail,
+  InvestigationIntelligenceOverview,
 } from '../../types/domain/models'
 import { defangIndicator } from '../../services/mock/complaintValidation'
 import { resolveExecutionScenario } from '../../services/mock/workflowDefinition'
@@ -49,6 +50,8 @@ export function InvestigationDetailPage() {
     : '/investigations'
 
   const [detail, setDetail] = useState<InvestigationDetail | null>(null)
+  const [intelOverview, setIntelOverview] =
+    useState<InvestigationIntelligenceOverview | null>(null)
   const [error, setError] = useState<ServiceError | null>(null)
   const [loading, setLoading] = useState(true)
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -59,16 +62,21 @@ export function InvestigationDetailPage() {
 
   useEffect(() => {
     let cancelled = false
-    void services.investigations.detail(investigationId).then(
-      (data) => {
+    void Promise.all([
+      services.investigations.detail(investigationId),
+      services.intelligence.overview(investigationId).catch(() => null),
+    ]).then(
+      ([data, overview]) => {
         if (cancelled) return
         setDetail(data)
+        setIntelOverview(overview)
         setError(null)
         setLoading(false)
       },
       (err: unknown) => {
         if (cancelled) return
         setDetail(null)
+        setIntelOverview(null)
         setError(err instanceof ServiceError ? err : new ServiceError('internal'))
         setLoading(false)
       },
@@ -415,40 +423,81 @@ export function InvestigationDetailPage() {
   )
 
   const findingsPanel = (
-    <Card className="inv-panel">
-      <Alert tone="info">{t('dashboard.preliminaryNotice')}</Alert>
-      {detail.findings.length === 0 ? (
-        <EmptyState title={t('investigations.detail.noFindings')} />
-      ) : (
-        <div
-          className="table-wrap"
-          role="region"
-          aria-label={t('investigations.tabs.findings')}
-          tabIndex={0}
-        >
-          <table className="inv-table">
-            <thead>
-              <tr>
-                <th scope="col">ID</th>
-                <th scope="col">{t('dashboard.tables.summary')}</th>
-                <th scope="col" className="inv-num">
-                  {t('dashboard.tables.evidence')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.findings.map((finding) => (
-                <tr key={finding.id}>
-                  <td className="inv-mono">{finding.id}</td>
-                  <td>{finding.summary}</td>
-                  <td className="inv-num">{finding.evidenceIds.length}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="inv-root">
+      <Card className="inv-panel">
+        <div className="inv-panel-head">
+          <h3>{t('specialists.overviewTitle')}</h3>
+          <Link
+            className="btn outline"
+            to={`/investigations/${encodeURIComponent(inv.id)}/intelligence`}
+          >
+            {t('specialists.openOverview')}
+          </Link>
         </div>
-      )}
-    </Card>
+        {intelOverview && (
+          <dl className="inv-meta-grid">
+            {(['website', 'domain', 'payment', 'context'] as const).map(
+              (agent) => {
+                const slot = intelOverview.slots[agent]
+                return (
+                  <div key={agent} className="inv-meta-item">
+                    <dt>{t('agents.names.' + agent)}</dt>
+                    <dd>
+                      <Link to={slot.route}>
+                        {t('specialists.availability.' + slot.availability)}
+                      </Link>
+                      {slot.observationCount > 0 && (
+                        <div>
+                          <small>
+                            {slot.observationCount}{' '}
+                            {t('specialists.observations').toLowerCase()}
+                          </small>
+                        </div>
+                      )}
+                    </dd>
+                  </div>
+                )
+              },
+            )}
+          </dl>
+        )}
+      </Card>
+
+      <Card className="inv-panel">
+        <Alert tone="info">{t('dashboard.preliminaryNotice')}</Alert>
+        {detail.findings.length === 0 ? (
+          <EmptyState title={t('investigations.detail.noFindings')} />
+        ) : (
+          <div
+            className="table-wrap"
+            role="region"
+            aria-label={t('investigations.tabs.findings')}
+            tabIndex={0}
+          >
+            <table className="inv-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">{t('dashboard.tables.summary')}</th>
+                  <th scope="col" className="inv-num">
+                    {t('dashboard.tables.evidence')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.findings.map((finding) => (
+                  <tr key={finding.id}>
+                    <td className="inv-mono">{finding.id}</td>
+                    <td>{finding.summary}</td>
+                    <td className="inv-num">{finding.evidenceIds.length}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
   )
 
   const riskEvidencePanel = (
