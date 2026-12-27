@@ -1,12 +1,6 @@
-import {
-  ClipboardList,
-  Fingerprint,
-  FolderSearch,
-  ClipboardCheck,
-} from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Card, StatCard, Alert, ErrorState } from '../components/ui/Display'
+import { Card, Alert, ErrorState } from '../components/ui/Display'
 import { Button, Switch } from '../components/ui/Controls'
 import { PageHeader } from '../components/ui/Navigation'
 import {
@@ -14,138 +8,16 @@ import {
   TextSize,
   ThemeSwitcher,
 } from '../components/common/Preferences'
-import { moduleById, modules, type Module } from '../config/navigation'
+import { modules, type Module } from '../config/navigation'
 import { usePreferences } from '../store/preferences'
-
-import { services } from '../services'
-import { useMockQuery } from '../hooks/useMockQuery'
 import { PrototypeData } from '../features/PrototypeData'
 import { useAuth } from '../store/auth'
 import { usePermission } from '../hooks/usePermission'
 import { allows } from '../services/mock/permissions'
+import { DashboardPage } from '../features/dashboard/DashboardPage'
 
 export function Dashboard() {
-  const { t } = useTranslation()
-  const officer = useAuth((state) => state.officer)
-  const { data, error } = useMockQuery(services.dashboard.summary)
-  const quick = [
-    'newComplaint',
-    'bulkImport',
-    'newInvestigation',
-    'reviews',
-    'complaints',
-    'investigations',
-  ]
-    .map(moduleById)
-    .filter((item) => officer && allows(officer.role, item.permission))
-  const cards = [
-    {
-      id: 'complaints',
-      number: data?.totalComplaints ?? '—',
-      icon: ClipboardList,
-    },
-    {
-      id: 'indicators',
-      number: data?.totalIndicators ?? '—',
-      icon: Fingerprint,
-    },
-    {
-      id: 'investigations',
-      number: data?.totalInvestigations ?? '—',
-      icon: FolderSearch,
-    },
-    {
-      id: 'reviews',
-      number: data?.pendingReviews ?? '—',
-      icon: ClipboardCheck,
-    },
-  ]
-  return (
-    <>
-      <PageHeader
-        title={t('shell.dashboard')}
-        description={
-          officer
-            ? t('auth.welcome', {
-                name: officer.name,
-                role: t('auth.roles.' + officer.role),
-              })
-            : undefined
-        }
-      />
-      <Alert>{t('shell.dashboardNotice')}</Alert>
-      {error && <Alert tone="error">{t('mock.errors.unavailable')}</Alert>}
-      <section aria-labelledby="illustrative">
-        <h2 id="illustrative">{t('shell.illustrative')}</h2>
-        <div className="shell-stats">
-          {cards
-            .filter(
-              (card) =>
-                card.id !== 'reviews' ||
-                (officer && allows(officer.role, 'review')),
-            )
-            .map((card) => (
-              <StatCard
-                key={card.id}
-                label={t('shell.' + card.id)}
-                value={card.number}
-                icon={card.icon}
-              />
-            ))}
-        </div>
-      </section>
-      <div className="shell-dashboard-grid">
-        <Card className="shell-panel">
-          <h2>{t('shell.recent')}</h2>
-          <ul className="shell-activity">
-            {data?.recentActivity
-              .filter(
-                (event) =>
-                  event.resourceType !== 'review' ||
-                  (officer && allows(officer.role, 'review')),
-              )
-              .map((event) => (
-                <li key={event.id}>
-                  <span>
-                    {t('mock.activity.' + event.resourceType, {
-                      defaultValue: t('mock.activity.other'),
-                    })}
-                  </span>
-                  {' · '}
-                  <bdi>{event.resourceId}</bdi>
-                </li>
-              ))}
-          </ul>
-        </Card>
-        <Card className="shell-panel">
-          <h2>{t('shell.quick')}</h2>
-          <ul className="shell-activity">
-            {quick.map(({ id, path }) => (
-              <li key={id}>
-                <Link to={path}>{t('shell.' + id)}</Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-      <Card className="shell-panel">
-        <h2>{t('shell.systemInfo')}</h2>
-        <dl className="shell-system">
-          <div>
-            <dt>{t('shell.dataSource')}</dt>
-            <dd>{t('shell.localSamples')}</dd>
-          </div>
-          <div>
-            <dt>{t('shell.integration')}</dt>
-            <dd>{t('shell.offlinePreview')}</dd>
-          </div>
-        </dl>
-        {officer && allows(officer.role, 'administer') && (
-          <Link to="/admin/system">{t('shell.systemStatus')}</Link>
-        )}
-      </Card>
-    </>
-  )
+  return <DashboardPage />
 }
 
 export function ModulePlaceholder({ module }: { module: Module }) {
