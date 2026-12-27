@@ -165,6 +165,34 @@ export function validateDb(value: unknown): asserts value is Db {
         ? complaints.has(row.scope.complaintId)
         : row.scope?.kind === 'cluster' && clusters.has(row.scope.clusterId),
     )
+    if (row.priority !== undefined) {
+      requireValid(oneOf(row.priority, ['standard', 'elevated', 'urgent']))
+    }
+    if (row.title !== undefined) {
+      requireValid(typeof row.title === 'string' && row.title.length <= 160)
+    }
+    if (row.objective !== undefined) {
+      requireValid(
+        typeof row.objective === 'string' && row.objective.length <= 2000,
+      )
+    }
+    if (row.cancellationReason !== undefined) {
+      requireValid(
+        typeof row.cancellationReason === 'string' &&
+          row.cancellationReason.length <= 500,
+      )
+    }
+    if (row.scopeSnapshot !== undefined) {
+      const snap = row.scopeSnapshot
+      requireValid(
+        snap &&
+          date(snap.capturedAt) &&
+          oneOf(snap.sourceKind, ['complaint', 'cluster']) &&
+          text(snap.sourceId) &&
+          Array.isArray(snap.complaintIds) &&
+          Array.isArray(snap.indicatorIds),
+      )
+    }
   }
   const terminal = (id: string) =>
     d.investigations.some(
