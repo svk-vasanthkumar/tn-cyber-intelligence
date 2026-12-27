@@ -2099,5 +2099,74 @@
         "body": "If browser storage becomes full or invalid, review System Status diagnostics or use the administrator-confirmed prototype reset in Settings. Display preferences remain preserved across sign-out."
       }
     }
+  },
+  "connection": {
+    "title": "Backend Connection Status",
+    "description": "Explicit data mode, real FastAPI health connectivity and Phase 5 API integration readiness.",
+    "apiShellSubtitle": "API Mode — Backend Integration Foundation (Phase 5.1)",
+    "apiFooterNote": "API mode isolates real backend requests from the mock prototype. Business authentication and workspaces begin in Phase 5.2.",
+    "configErrorTitle": "Invalid Runtime Configuration",
+    "configErrorHint": "Fix VITE_DATA_MODE, VITE_API_BASE_URL, or timeout variables in your frontend environment and restart Vite.",
+    "statusHeading": "Connectivity overview",
+    "apiModeNotice": "API mode is active. No mock database, synthetic records, or demo sessions are initialized. Real authentication and business modules remain pending Phase 5.2+.",
+    "mockModeNotice": "Mock mode is active. All workflows operate on local synthetic browser data and zero requests are sent to FastAPI.",
+    "checking": "Checking...",
+    "retry": "Retry health check",
+    "dataMode": "Data mode",
+    "apiBaseUrl": "Configured API base URL",
+    "healthEndpoint": "Health endpoint",
+    "timeout": "Health timeout",
+    "reportedStatus": "Backend status",
+    "reportedProject": "Project",
+    "reportedVersion": "Backend version",
+    "reportedDatabase": "Database (reported)",
+    "roundTrip": "HTTP round-trip",
+    "lastSuccessfulCheck": "Last successful check",
+    "notReportedNote": "Ollama availability, AI model state, CPU, RAM, disk usage and server uptime are not reported by /api/v1/health.",
+    "badges": {
+      "reachable": "Reachable",
+      "loading": "Checking",
+      "unreachable": "Unreachable",
+      "mock-only": "Mock mode (simulated)"
+    },
+    "errors": {
+      "unreachable": "Backend service is unreachable. Confirm FastAPI is running on the configured proxy target.",
+      "timeout": "Backend health check timed out.",
+      "cancelled": "Health check was cancelled.",
+      "invalidResponse": "Backend returned an invalid health response schema.",
+      "httpError": "Backend returned an HTTP error during health check."
+    },
+    "capabilitiesTitle": "API capability registry",
+    "capabilitiesDescription": "Actual integration status between frontend service contracts and real FastAPI endpoints.",
+    "colCapability": "Capability",
+    "colStatus": "Integration status",
+    "colBackendPath": "Backend endpoint(s)",
+    "colPhase": "Target phase",
+    "capStatus": {
+      "integrated": "Integrated",
+      "pending": "Pending",
+      "unsupported-by-backend": "Unsupported by backend",
+      "mock-only": "Mock only"
+    },
+    "capabilities": {
+      "health": "Backend health check",
+      "authentication": "Officer authentication",
+      "officers": "Officer management",
+      "complaints": "Complaints",
+      "bulkImport": "CSV / XLSX bulk import",
+      "indicators": "Digital indicators",
+      "correlation": "Correlation & graph",
+      "investigations": "Investigations",
+      "agents": "Agent execution status",
+      "specialists": "Specialist intelligence",
+      "risk": "Risk assessment",
+      "evidence": "Evidence & verification",
+      "reviews": "Officer review",
+      "reports": "Investigation reports",
+      "audit": "Audit logs",
+      "dashboard": "Dashboard aggregates",
+      "notifications": "Notifications",
+      "prototypeControls": "Prototype simulation & reset"
+    }
   }
 }
