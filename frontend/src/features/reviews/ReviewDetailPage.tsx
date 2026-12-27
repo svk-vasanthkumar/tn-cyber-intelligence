@@ -10,7 +10,7 @@ import type {
   ReviewDetailView,
 } from '../../types/domain/models'
 import { useAuth } from '../../store/auth'
-import { Button, Checkbox, Select, TextArea } from '../../components/ui/Controls'
+import { Button, Checkbox, Select, Textarea } from '../../components/ui/Controls'
 import {
   Alert,
   Card,
@@ -295,7 +295,7 @@ export function ReviewDetailPage() {
             <option value="returned">{t('reviewFlow.states.returned')}</option>
             <option value="rejected">{t('reviewFlow.states.rejected')}</option>
           </Select>
-          <TextArea
+          <Textarea
             label={t('reviewFlow.remarksLabel')}
             maxLength={2000}
             value={remarks}
