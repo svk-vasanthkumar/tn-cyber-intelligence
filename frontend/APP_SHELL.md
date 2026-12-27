@@ -63,3 +63,7 @@ npm.cmd run test:showcase
 ```
 
 The shell smoke test covers direct routes, active navigation, breadcrumbs, preferences, the officer menu, notifications, mobile focus and overflow at the six requested widths. It rejects API and external requests and runs axe on representative states. The showcase test enters through /design-system after the root redirect changed.
+
+## Phase 4.15 completed workspaces
+
+All administration (`/admin/officers`, `/admin/officers/new`, `/admin/permissions`, `/admin/officers/:officerId`, `/admin/officers/:officerId/edit`, `/admin/audit`, `/admin/audit/:eventId`, `/admin/system`), personal settings (`/settings`), recipient-scoped notifications (`/notifications`), and searchable bilingual Help Centre (`/help`) routes replace prior placeholders. See [ADMINISTRATION.md](ADMINISTRATION.md), [AUDIT_LOGS.md](AUDIT_LOGS.md), and [SYSTEM_MONITORING.md](SYSTEM_MONITORING.md).
