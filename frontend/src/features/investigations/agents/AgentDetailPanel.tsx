@@ -198,6 +198,17 @@ export function AgentDetailPanel({
         </div>
       )}
 
+      {investigationId && agent === 'report' && execution?.status === 'completed' && (
+        <div className="row">
+          <Link
+            className="btn primary"
+            to={`/reports/generate?investigationId=${encodeURIComponent(investigationId)}`}
+          >
+            {t('reportFlow.openGenerate')}
+          </Link>
+        </div>
+      )}
+
       <small>{t('agents.detail.noExternalNote')}</small>
     </Card>
   )
