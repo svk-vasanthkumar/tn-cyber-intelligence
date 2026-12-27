@@ -14,7 +14,8 @@
     "test:auth": "node tests/auth.mjs",
     "test:dashboard": "node tests/dashboard.mjs",
     "test:complaints": "node tests/complaints.mjs",
-    "test:intelligence": "node tests/intelligence.mjs"
+    "test:intelligence": "node tests/intelligence.mjs",
+    "test:investigations": "node tests/investigations.mjs"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.1",
