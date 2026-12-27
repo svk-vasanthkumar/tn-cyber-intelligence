@@ -1,6 +1,6 @@
 # Phase 4.10 investigation management workspace
 
-Phase 4.10 replaces the investigation placeholders with a frontend-only investigation management workspace backed exclusively by the central versioned LocalStorage mock database (`tnci.mock.database`). New investigations remain **queued** with zero executed agents until Phase 4.11; no AI agent execution, website inspection, DNS/WHOIS lookup, payment check or Ollama call occurs.
+Phase 4.10 replaces the investigation placeholders with a frontend-only investigation management workspace backed exclusively by the central versioned LocalStorage mock database (`tnci.mock.database`). New investigations start **queued** with zero executed agents; Phase 4.11 adds simulated ten-agent execution and live monitoring via [AGENT_EXECUTION.md](AGENT_EXECUTION.md). No real AI inference, website inspection, DNS/WHOIS lookup, payment check or Ollama call occurs.
 
 ## Route inventory
 
