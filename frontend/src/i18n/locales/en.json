@@ -1524,5 +1524,110 @@
         "advance_fee": "Advance-fee payment wording"
       }
     }
+  },
+  "riskAssessments": {
+    "repositoryTitle": "Risk Assessment",
+    "repositorySubtitle": "Provisional review priority repository aligned with backend/app/agents/risk.py weights and 25/50/75 thresholds.",
+    "detailTitle": "Risk Assessment Details",
+    "openDetail": "Open risk assessment",
+    "backToRepository": "Back to risk assessments",
+    "interpretationBanner": "Provisional review priority only. Missing evidence cannot establish safety. Score is not a probability of fraud or an enforcement decision.",
+    "historicalNotice": "Historical seeded assessment: detailed policy version and per-flag provenance were not recorded in this legacy entry.",
+    "stats": {
+      "total": "Total assessments",
+      "highCritical": "High / Critical",
+      "partial": "Partial coverage",
+      "historical": "Historical",
+      "unassessed": "Not assessed"
+    },
+    "filters": {
+      "search": "Search investigation ID or source reference",
+      "level": "Risk level",
+      "allLevels": "All levels",
+      "availability": "Assessment availability",
+      "allAvailability": "All records",
+      "clear": "Clear filters"
+    },
+    "availability": {
+      "not_assessed": "Not assessed",
+      "waiting": "Waiting",
+      "running": "Running",
+      "available": "Available",
+      "partial_inputs": "Partial inputs",
+      "failed": "Failed",
+      "historical_incomplete": "Historical (incomplete)"
+    },
+    "modelVersion": "Policy version",
+    "rawScore": "Raw sum",
+    "finalScore": "Final score (capped 100)",
+    "coverage": "Dimension coverage",
+    "contributions": "Explainable flag contributions",
+    "noContributions": "Zero supported backend risk flags matched for this assessment.",
+    "dimensionsTitle": "Dimension breakdown",
+    "dedupTitle": "Deduplication & cap adjustments",
+    "missingTitle": "Missing dimensions & fields",
+    "policyTitle": "Applied backend risk policy (read-only)",
+    "limitationsTitle": "Assessment limitations"
+  },
+  "evidenceRepo": {
+    "repositoryTitle": "Evidence Repository",
+    "repositorySubtitle": "Synthetic investigation artifacts with real Web Crypto SHA-256 digests and integrity verification.",
+    "detailTitle": "Evidence Details",
+    "integrityTitle": "Evidence Integrity",
+    "openIntegrity": "Integrity workspace",
+    "openEvidence": "Open evidence",
+    "backToRepository": "Back to evidence repository",
+    "prototypeBanner": "Prototype synthetic artifacts stored in this browser only. SHA-256 hashes prove consistency relative to the stored digest, not legal chain of custody.",
+    "stats": {
+      "total": "Total artifacts",
+      "verified": "Verified",
+      "unchecked": "Unchecked",
+      "modified": "Modified / mismatch"
+    },
+    "filters": {
+      "search": "Search evidence ID, filename or investigation",
+      "integrity": "Integrity status",
+      "allIntegrity": "All statuses",
+      "type": "Artifact type",
+      "allTypes": "All types",
+      "clear": "Clear filters"
+    },
+    "actions": {
+      "verify": "Verify integrity",
+      "batchVerify": "Verify visible (max 20)",
+      "download": "Download artifact",
+      "copyHash": "Copy SHA-256",
+      "copiedHash": "SHA-256 digest copied.",
+      "downloadBlocked": "Download blocked: integrity mismatch detected.",
+      "verifyMatch": "SHA-256 digest matched stored metadata.",
+      "verifyMismatch": "Integrity mismatch detected! Stored bytes do not match original digest.",
+      "payloadMissing": "Artifact payload is missing; integrity cannot be verified."
+    },
+    "metadata": {
+      "fileName": "File name",
+      "artifactType": "Artifact type",
+      "sourceAgent": "Source agent",
+      "mimeType": "MIME type",
+      "bytes": "Exact UTF-8 size",
+      "collectedAt": "Collected (IST)",
+      "lastVerified": "Last verified (IST)",
+      "originalHash": "Original SHA-256",
+      "computedHash": "Last computed SHA-256",
+      "runId": "Run ID"
+    },
+    "previewTitle": "Safe plain-text content preview",
+    "truncatedNotice": "Preview truncated to first 8,000 characters; download for full exact bytes.",
+    "payloadMissing": "Payload missing from LocalStorage.",
+    "activityTitle": "Artifact activity history (prototype)",
+    "tamper": {
+      "title": "Disposable Tamper Demonstration (Admin only)",
+      "warning": "Operates strictly on an isolated in-memory demonstration copy. Genuine investigation evidence and stored SHA-256 digests are never modified.",
+      "generate": "Simulate 1-byte modification",
+      "reset": "Reset demonstration copy",
+      "originalLabel": "Original copy SHA-256",
+      "modifiedLabel": "Modified copy SHA-256",
+      "match": "Hashes match — unmodified.",
+      "mismatch": "Mismatch detected — tampering caught by SHA-256."
+    }
   }
 }
