@@ -131,7 +131,9 @@ export interface Services {
     markAll(): Promise<void>
     unread(): Promise<number>
   }
-  dashboard: { summary(): Promise<D.DashboardSummary> }
+  dashboard: {
+    summary(filter?: D.DashboardFilter): Promise<D.DashboardSummary>
+  }
   system: {
     list(): Promise<D.SystemHealth[]>
     localAI(): Promise<D.SystemHealth>
