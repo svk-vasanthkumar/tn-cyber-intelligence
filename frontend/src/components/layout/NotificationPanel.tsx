@@ -7,7 +7,7 @@ import { Drawer } from '../ui/Overlays'
 import { PageHeader } from '../ui/Navigation'
 
 import {
-  noticeRoutes,
+  noticeDestination,
   type NotificationState,
 } from '../../hooks/useNotifications'
 
@@ -50,7 +50,7 @@ function NoticeList({
               <li key={item.id}>
                 <div>
                   <Link
-                    to={noticeRoutes[item.resource.kind]}
+                    to={noticeDestination(item.resource)}
                     onClick={(event) => {
                       if (
                         event.ctrlKey ||
@@ -63,7 +63,7 @@ function NoticeList({
                       void state.mark(item.id).then((ok) => {
                         if (ok) {
                           onFollow?.()
-                          navigate(noticeRoutes[item.resource.kind])
+                          navigate(noticeDestination(item.resource))
                         }
                       })
                     }}
