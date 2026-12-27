@@ -1,6 +1,6 @@
 # TN Cyber Intelligence frontend
 
-Phase 4.3 adds a bilingual officer workspace and prototype navigation around the Phase 4.2 design foundation. Demo content runs locally in the frontend.
+Phase 4.3 adds a bilingual officer workspace and prototype navigation around the Phase 4.2 design foundation. Phase 4.5 centralises demonstration records in a versioned browser database and adds asynchronous mock services. See [MOCK_ARCHITECTURE.md](MOCK_ARCHITECTURE.md) and [API_MAPPING.md](API_MAPPING.md).
 
 From this directory, use Node 22.18 or a compatible version and npm.
 
