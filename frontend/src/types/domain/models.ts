@@ -207,6 +207,8 @@ export interface Notification {
   label: 'sampleComplaint' | 'sampleCluster' | 'sampleReport'
   resource: { kind: 'complaint' | 'cluster' | 'report'; id: Id }
   read: boolean
+  recipientId?: Id
+  readBy?: Id[]
   createdAt: IsoDate
 }
 export interface SystemHealth {
