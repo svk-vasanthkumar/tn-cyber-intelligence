@@ -17,13 +17,34 @@ import {
 import { moduleById, modules, type Module } from '../config/navigation'
 import { usePreferences } from '../store/preferences'
 
+import { services } from '../services'
+import { useMockQuery } from '../hooks/useMockQuery'
+import { PrototypeData } from '../features/PrototypeData'
+
 export function Dashboard() {
   const { t } = useTranslation()
+  const { data, error } = useMockQuery(services.dashboard.summary)
   const cards = [
-    { id: 'complaints', number: 24, icon: ClipboardList },
-    { id: 'indicators', number: 68, icon: Fingerprint },
-    { id: 'investigations', number: 8, icon: FolderSearch },
-    { id: 'reviews', number: 3, icon: ClipboardCheck },
+    {
+      id: 'complaints',
+      number: data?.totalComplaints ?? '—',
+      icon: ClipboardList,
+    },
+    {
+      id: 'indicators',
+      number: data?.totalIndicators ?? '—',
+      icon: Fingerprint,
+    },
+    {
+      id: 'investigations',
+      number: data?.totalInvestigations ?? '—',
+      icon: FolderSearch,
+    },
+    {
+      id: 'reviews',
+      number: data?.pendingReviews ?? '—',
+      icon: ClipboardCheck,
+    },
   ]
   return (
     <>
@@ -32,6 +53,7 @@ export function Dashboard() {
         description={t('shell.dashboardDescription')}
       />
       <Alert>{t('shell.dashboardNotice')}</Alert>
+      {error && <Alert tone="error">{t('mock.errors.unavailable')}</Alert>}
       <section aria-labelledby="illustrative">
         <h2 id="illustrative">{t('shell.illustrative')}</h2>
         <div className="shell-stats">
@@ -49,13 +71,15 @@ export function Dashboard() {
         <Card className="shell-panel">
           <h2>{t('shell.recent')}</h2>
           <ul className="shell-activity">
-            {[
-              ['sampleComplaint', 'complaints'],
-              ['sampleCluster', 'clusters'],
-              ['sampleReport', 'reports'],
-            ].map(([label, id]) => (
-              <li key={id}>
-                <Link to={moduleById(id).path}>{t('shell.' + label)}</Link>
+            {data?.recentActivity.map((event) => (
+              <li key={event.id}>
+                <span>
+                  {t('mock.activity.' + event.resourceType, {
+                    defaultValue: t('mock.activity.other'),
+                  })}
+                </span>
+                {' · '}
+                <bdi>{event.resourceId}</bdi>
               </li>
             ))}
           </ul>
@@ -177,6 +201,7 @@ export function SettingsPage() {
           />
         </Card>
       </section>
+      <PrototypeData />
     </>
   )
 }
