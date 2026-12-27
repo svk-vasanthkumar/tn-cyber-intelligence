@@ -24,6 +24,9 @@ import { IndicatorListPage } from '../features/intelligence/indicators/Indicator
 import { IndicatorDetailPage } from '../features/intelligence/indicators/IndicatorDetailPage'
 import { CorrelationPage } from '../features/intelligence/correlation/CorrelationPage'
 import { ClusterDetailPage } from '../features/intelligence/correlation/ClusterDetailPage'
+import { InvestigationListPage } from '../features/investigations/InvestigationListPage'
+import { InvestigationCreatePage } from '../features/investigations/InvestigationCreatePage'
+import { InvestigationDetailPage } from '../features/investigations/InvestigationDetailPage'
 import { lazy, Suspense } from 'react'
 import { LoadingSpinner } from '../components/ui/Controls'
 
@@ -41,6 +44,7 @@ const complaintsModule = moduleById('complaints')
 const newComplaintModule = moduleById('newComplaint')
 const indicatorsModule = moduleById('indicators')
 const clustersModule = moduleById('clusters')
+const investigationsModule = moduleById('investigations')
 
 const router = createBrowserRouter([
   {
@@ -98,6 +102,10 @@ const router = createBrowserRouter([
                       <Suspense fallback={<LoadingSpinner />}>
                         <LazyRelationshipGraphPage />
                       </Suspense>
+                    ) : module.id === 'investigations' ? (
+                      <InvestigationListPage />
+                    ) : module.id === 'newInvestigation' ? (
+                      <InvestigationCreatePage />
                     ) : module.id === 'settings' ? (
                       <SettingsPage />
                     ) : (
@@ -151,6 +159,18 @@ const router = createBrowserRouter([
                 element: (
                   <RequirePermission module={clustersModule}>
                     <ClusterDetailPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/investigations/:investigationId',
+                handle: {
+                  label: 'investigations.detailTitle',
+                  module: { ...investigationsModule, parentId: 'investigations' },
+                },
+                element: (
+                  <RequirePermission module={investigationsModule}>
+                    <InvestigationDetailPage />
                   </RequirePermission>
                 ),
               },
