@@ -250,6 +250,113 @@ export interface Db {
   notifications: Notification[]
   system: SystemHealth[]
 }
+export type DashboardDatePreset =
+  'all' | 'today' | '7d' | '30d' | '90d' | 'custom'
+export interface DashboardFilter {
+  datePreset?: DashboardDatePreset
+  fromDate?: string
+  toDate?: string
+  district?: string
+  category?: ComplaintCategory | 'unclassified' | ''
+  investigationStatus?: InvestigationStatus | ''
+}
+export interface NormalizedDashboardFilter {
+  datePreset: DashboardDatePreset
+  fromDate: string | null
+  toDate: string | null
+  district: string | null
+  category: ComplaintCategory | 'unclassified' | null
+  investigationStatus: InvestigationStatus | null
+}
+export interface IndicatorFrequency {
+  id: Id
+  type: IndicatorType
+  normalized: string
+  occurrenceCount: number
+  complaintCount: number
+}
+export interface ClusterSummary {
+  id: Id
+  complaintCount: number
+  indicatorCount: number
+}
+export interface InvestigationSummaryItem {
+  id: Id
+  scope: InvestigationScope
+  status: InvestigationStatus
+  investigatorId: Id
+  riskLevel: RiskLevel | null
+  riskScore: number | null
+  reviewed: boolean
+  evidenceCount: number
+  completedAgents: number
+  totalAgents: number
+  createdAt: IsoDate
+  updatedAt: IsoDate
+}
+export interface AttentionItem {
+  kind: 'complaint_pending' | 'investigation_partial' | 'evidence_modified'
+  id: Id
+  label: string
+  reference: string
+  status: string
+  createdAt: IsoDate
+}
+export interface ReviewQueueItem {
+  investigationId: Id
+  scope: InvestigationScope
+  status: InvestigationStatus
+  investigatorId: Id
+  riskLevel: RiskLevel | null
+  riskScore: number | null
+  evidenceCount: number
+  evidenceModifiedCount: number
+  evidenceUncheckedCount: number
+  createdAt: IsoDate
+}
+export interface ReviewSummaryItem {
+  id: Id
+  investigationId: Id
+  reviewerId: Id
+  decision: ReviewDecision
+  createdAt: IsoDate
+}
+export interface FindingSummaryItem {
+  id: Id
+  investigationId: Id
+  summary: string
+  source: 'synthetic'
+  evidenceCount: number
+  riskLevel: RiskLevel | null
+  riskScore: number | null
+  createdAt: IsoDate
+}
+export interface AdminDashboardStats {
+  totalOfficers: number
+  activeOfficers: number
+  disabledOfficers: number
+  officersByRole: Record<string, number>
+  auditEventCount: number
+  auditByOutcome: Record<string, number>
+  auditByAction: Record<string, number>
+  availableServices: number
+  totalServices: number
+  systemServices: SystemHealth[]
+  accountSummary: Officer[]
+  recentAuditEvents: AuditEvent[]
+  prototypeDb: {
+    complaints: number
+    indicators: number
+    occurrences: number
+    clusters: number
+    investigations: number
+    evidence: number
+    reviews: number
+    reports: number
+    audit: number
+    notifications: number
+  }
+}
 export interface DashboardSummary {
   totalComplaints: number
   totalIndicators: number
@@ -263,4 +370,43 @@ export interface DashboardSummary {
   byStatus: Record<string, number>
   byRisk: Record<string, number>
   recentActivity: AuditEvent[]
+  generatedAt: IsoDate
+  timezone: 'Asia/Kolkata'
+  appliedFilter: NormalizedDashboardFilter
+  availableDistricts: string[]
+  availableCategories: string[]
+  complaintsByStatus: Record<string, number>
+  pendingExtractionCount: number
+  assignedComplaints: number | null
+  indicatorOccurrences: number
+  indicatorsByType: Record<string, number>
+  clusterCount: number
+  sharedIndicatorCount: number
+  topIndicators: IndicatorFrequency[]
+  largestClusters: ClusterSummary[]
+  ownedInvestigationsCount: number
+  activeInvestigationsCount: number
+  completedOrPartialCount: number
+  investigationsAwaitingReview: number
+  withRiskAssessmentCount: number
+  highRiskFindingsCount: number
+  byAgentStatus: Record<string, number>
+  ownedInvestigations: InvestigationSummaryItem[]
+  recentComplaints: Complaint[]
+  recentEvidence: EvidenceRecord[]
+  recentFindings: FindingSummaryItem[]
+  casesRequiringAttention: AttentionItem[]
+  evidenceByIntegrity: Record<string, number>
+  evidenceIntegrityWarnings: EvidenceRecord[]
+  eligiblePendingReviews: number
+  highRiskPendingReviews: number
+  totalReviews: number
+  approvedReviews: number
+  returnedReviews: number
+  reviewDecisionDistribution: Record<string, number>
+  pendingReviewByRisk: Record<string, number>
+  reviewActivityByDate: Record<string, number>
+  priorityReviewQueue: ReviewQueueItem[]
+  recentReviews: ReviewSummaryItem[]
+  adminStats: AdminDashboardStats | null
 }
