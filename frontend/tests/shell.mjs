@@ -24,7 +24,7 @@ const routes = [
   ['/settings', 'Settings'],
   ['/help', 'Help and Documentation'],
   ['/notifications', 'Notifications'],
-  ['/access-denied', 'Access denied'],
+  ['/access-denied', '403 — Access Denied'],
   ['/missing', 'Page not found'],
   ['/design-system', 'Design system'],
 ]
@@ -64,6 +64,12 @@ try {
     console.log(label + ' axe violations: 0')
   }
   await page.goto(origin)
+  await heading('Officer sign-in').waitFor()
+  await page
+    .locator('main')
+    .getByRole('button', { name: /admin_demo/ })
+    .click()
+  await button('Sign in').click()
   await heading('Dashboard').waitFor()
   assert.equal(new URL(page.url()).pathname, '/dashboard')
   assert.equal(await page.locator('dialog:visible').count(), 0)
@@ -96,7 +102,7 @@ try {
   await page.getByRole('tooltip', { name: 'Dashboard', exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await button('Expand sidebar').click()
-  await button('Demo Officer').click()
+  await button('Demo Aadhira').click()
   await page.getByRole('menuitem', { name: 'Settings' }).click()
   await heading('Settings').waitFor()
   const main = page.locator('main')
