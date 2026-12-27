@@ -113,8 +113,18 @@ export interface Services {
     graph(clusterId?: D.Id): Promise<D.CorrelationRelationship[]>
   }
   investigations: ReadService<D.Investigation> & {
-    start(scope: D.InvestigationScope, actor: Actor): Promise<D.Investigation>
-    cancel(id: D.Id, actor: Actor): Promise<D.Investigation>
+    overview(): Promise<D.InvestigationOverviewItem[]>
+    detail(id: D.Id): Promise<D.InvestigationDetail>
+    start(
+      scope: D.InvestigationScope,
+      actor: Actor,
+      config?: D.InvestigationConfigInput,
+    ): Promise<D.Investigation>
+    cancel(
+      id: D.Id,
+      actor: Actor,
+      reason?: string,
+    ): Promise<D.Investigation>
   }
   agents: {
     list(investigationId: D.Id): Promise<D.AgentExecution[]>
