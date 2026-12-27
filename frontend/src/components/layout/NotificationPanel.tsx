@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useOutletContext } from 'react-router-dom'
+import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { Button, Switch } from '../ui/Controls'
 import { Alert, Card, EmptyState } from '../ui/Display'
 import { Drawer } from '../ui/Overlays'
@@ -19,6 +19,7 @@ function NoticeList({
   onFollow?: () => void
 }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const [onlyUnread, setOnlyUnread] = useState(false)
   const visible = state.notices.filter((item) => !onlyUnread || !item.read)
   return (
@@ -40,9 +41,7 @@ function NoticeList({
       <small role="status">
         {t('shell.unreadCount', { count: state.unread })}
       </small>
-      {state.error && (
-        <Alert tone="error">{t('mock.errors.unavailable')}</Alert>
-      )}
+      {state.error && <Alert tone="error">{t(state.error)}</Alert>}
       {visible.length ? (
         <ul className="shell-notices">
           {visible.map((item) => {
@@ -52,9 +51,21 @@ function NoticeList({
                 <div>
                   <Link
                     to={noticeRoutes[item.resource.kind]}
-                    onClick={() => {
-                      if (!item.read) void state.mark(item.id)
-                      onFollow?.()
+                    onClick={(event) => {
+                      if (
+                        event.ctrlKey ||
+                        event.metaKey ||
+                        event.shiftKey ||
+                        event.altKey
+                      )
+                        return
+                      event.preventDefault()
+                      void state.mark(item.id).then((ok) => {
+                        if (ok) {
+                          onFollow?.()
+                          navigate(noticeRoutes[item.resource.kind])
+                        }
+                      })
                     }}
                   >
                     {t('shell.' + item.label)}
