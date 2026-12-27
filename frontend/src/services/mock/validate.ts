@@ -1,0 +1,300 @@
+import { agentNames, categories, type Db } from '../../types/domain/models'
+import { ServiceError } from '../contracts/service'
+import { riskLevel } from './seed'
+
+function requireValid(value: unknown): asserts value {
+  if (!value) throw new ServiceError('validation')
+}
+const oneOf = (v: unknown, list: readonly string[]) =>
+  typeof v === 'string' && list.includes(v)
+const text = (v: unknown) => typeof v === 'string' && v.trim().length > 0
+const date = (v: unknown) =>
+  typeof v === 'string' &&
+  Number.isFinite(Date.parse(v)) &&
+  new Date(v).toISOString() === v
+function unique(values: string[]) {
+  requireValid(new Set(values).size === values.length)
+}
+
+const fields = {
+  officers: ['username', 'name', 'role'],
+  complaints: [
+    'reference',
+    'description',
+    'district',
+    'language',
+    'source',
+    'status',
+  ],
+  indicators: ['type', 'normalized'],
+  occurrences: ['indicatorId', 'complaintId', 'value'],
+  clusters: [],
+  investigations: ['status', 'investigatorId'],
+  executions: ['investigationId', 'agent', 'status'],
+  findings: ['executionId', 'summary', 'source'],
+  risk: ['investigationId', 'level'],
+  evidence: [
+    'investigationId',
+    'sourceReference',
+    'contentReference',
+    'kind',
+    'contentType',
+    'sha256',
+    'integrity',
+  ],
+  contents: ['text'],
+  reviews: ['investigationId', 'reviewerId', 'decision', 'comment'],
+  reports: ['investigationId', 'classification', 'summary'],
+  audit: ['action', 'resourceType', 'outcome', 'description'],
+  notifications: ['label'],
+  system: ['status'],
+} satisfies Record<keyof Db, string[]>
+
+export function validateDb(value: unknown): asserts value is Db {
+  requireValid(typeof value === 'object' && value !== null)
+  const record = value as Record<string, unknown>
+  for (const [table, required] of Object.entries(fields)) {
+    const rows = record[table]
+    requireValid(Array.isArray(rows))
+    for (const row of rows) {
+      requireValid(
+        row && text(row.id) && required.every((key) => text(row[key])),
+      )
+      for (const key of ['createdAt', 'updatedAt', 'startedAt', 'collectedAt'])
+        if (key in row) requireValid(date(row[key]))
+    }
+    unique(rows.map((row) => row.id))
+  }
+  const d = value as Db
+  const ids = <K extends keyof Db>(table: K) =>
+    new Set(d[table].map((row) => row.id))
+  const officers = ids('officers'),
+    complaints = ids('complaints'),
+    indicators = ids('indicators')
+  const cases = ids('investigations'),
+    contents = ids('contents'),
+    evidence = ids('evidence')
+  const clusters = ids('clusters'),
+    reports = ids('reports')
+  const relation = new Set(
+    d.occurrences.map((row) => row.complaintId + ':' + row.indicatorId),
+  )
+  requireValid(relation.size === d.occurrences.length)
+  unique(d.complaints.map((row) => row.reference.toLowerCase()))
+  unique(d.officers.map((row) => row.username.toLowerCase()))
+  unique(d.indicators.map((row) => row.type + ':' + row.normalized))
+  for (const row of d.officers)
+    requireValid(
+      typeof row.active === 'boolean' &&
+        oneOf(row.role, [
+          'administrator',
+          'investigator',
+          'reviewer',
+          'analyst',
+        ]),
+    )
+  for (const row of d.complaints)
+    requireValid(
+      date(row.createdAt) &&
+        (row.category === null || oneOf(row.category, categories)) &&
+        oneOf(row.source, ['manual', 'import', 'synthetic']) &&
+        oneOf(row.status, ['pending', 'extracted']) &&
+        oneOf(row.language, ['en', 'ta', 'tanglish']),
+    )
+  for (const row of d.indicators)
+    requireValid(
+      oneOf(row.type, [
+        'url',
+        'domain',
+        'ip_address',
+        'email',
+        'phone',
+        'upi',
+        'ethereum_candidate',
+        'bitcoin_candidate',
+        'social_profile',
+        'messaging_link',
+      ]),
+    )
+  for (const row of d.occurrences)
+    requireValid(
+      complaints.has(row.complaintId) &&
+        indicators.has(row.indicatorId) &&
+        date(row.createdAt),
+    )
+  for (const row of d.clusters) {
+    requireValid(
+      Array.isArray(row.complaintIds) &&
+        Array.isArray(row.indicatorIds) &&
+        row.complaintIds.length >= 2 &&
+        row.indicatorIds.length,
+    )
+    unique(row.complaintIds)
+    unique(row.indicatorIds)
+    requireValid(
+      row.complaintIds.every(
+        (c) =>
+          complaints.has(c) &&
+          row.indicatorIds.every((i) => relation.has(c + ':' + i)),
+      ),
+    )
+  }
+  for (const row of d.investigations) {
+    requireValid(
+      date(row.createdAt) &&
+        date(row.updatedAt) &&
+        officers.has(row.investigatorId) &&
+        oneOf(row.status, [
+          'queued',
+          'running',
+          'completed',
+          'partial',
+          'failed',
+          'cancelled',
+        ]),
+    )
+    requireValid(
+      row.scope?.kind === 'complaint'
+        ? complaints.has(row.scope.complaintId)
+        : row.scope?.kind === 'cluster' && clusters.has(row.scope.clusterId),
+    )
+  }
+  const terminal = (id: string) =>
+    d.investigations.some(
+      (row) =>
+        row.id === id &&
+        (row.status === 'completed' || row.status === 'partial'),
+    )
+  unique(d.executions.map((row) => row.investigationId + ':' + row.agent))
+  for (const row of d.executions) {
+    const parent = d.investigations.find(
+      (item) => item.id === row.investigationId,
+    )
+    requireValid(
+      parent &&
+        parent.status !== 'queued' &&
+        (row.status !== 'running' || parent.status === 'running') &&
+        oneOf(row.agent, agentNames) &&
+        oneOf(row.status, [
+          'running',
+          'completed',
+          'failed',
+          'timeout',
+          'cancelled',
+        ]) &&
+        date(row.startedAt) &&
+        Number.isInteger(row.attempts) &&
+        row.attempts > 0 &&
+        (row.elapsedMs === null ||
+          (Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0)),
+    )
+  }
+  for (const row of d.evidence)
+    requireValid(
+      terminal(row.investigationId) &&
+        contents.has(row.contentReference) &&
+        /^[a-f0-9]{64}$/.test(row.sha256) &&
+        Number.isSafeInteger(row.bytes) &&
+        row.bytes >= 0 &&
+        date(row.collectedAt) &&
+        oneOf(row.kind, ['synthetic_text', 'synthetic_html']) &&
+        oneOf(row.contentType, ['text/plain', 'text/html']) &&
+        oneOf(row.integrity, ['unchecked', 'verified', 'modified']),
+    )
+  const findingCase = new Map<string, string>()
+  for (const row of d.findings) {
+    const execution = d.executions.find((item) => item.id === row.executionId)
+    requireValid(
+      execution &&
+        row.source === 'synthetic' &&
+        Array.isArray(row.evidenceIds) &&
+        row.evidenceIds.every(
+          (id) =>
+            evidence.has(id) &&
+            d.evidence.some(
+              (item) =>
+                item.id === id &&
+                item.investigationId === execution.investigationId,
+            ),
+        ),
+    )
+    findingCase.set(row.id, execution.investigationId)
+  }
+  for (const row of d.risk)
+    requireValid(
+      terminal(row.investigationId) &&
+        date(row.createdAt) &&
+        Number.isFinite(row.score) &&
+        row.score >= 0 &&
+        row.score <= 100 &&
+        row.level === riskLevel(row.score) &&
+        Array.isArray(row.flags) &&
+        row.flags.every(
+          (flag) =>
+            flag &&
+            findingCase.get(flag.findingId) === row.investigationId &&
+            text(flag.reason) &&
+            Number.isFinite(flag.points) &&
+            flag.points >= 0,
+        ),
+    )
+  unique(d.reviews.map((row) => row.investigationId))
+  for (const row of d.reviews)
+    requireValid(
+      terminal(row.investigationId) &&
+        officers.has(row.reviewerId) &&
+        date(row.createdAt) &&
+        oneOf(row.decision, ['approved', 'returned']) &&
+        d.investigations.find((item) => item.id === row.investigationId)
+          ?.investigatorId !== row.reviewerId,
+    )
+  unique(d.reports.map((row) => row.investigationId))
+  for (const row of d.reports)
+    requireValid(
+      terminal(row.investigationId) &&
+        date(row.createdAt) &&
+        (row.reviewId === null
+          ? row.classification === 'preliminary'
+          : row.classification === 'officer-reviewed' &&
+            d.reviews.some(
+              (item) =>
+                item.id === row.reviewId &&
+                item.investigationId === row.investigationId,
+            )),
+    )
+  for (const row of d.notifications)
+    requireValid(
+      typeof row.read === 'boolean' &&
+        date(row.createdAt) &&
+        oneOf(row.label, [
+          'sampleComplaint',
+          'sampleCluster',
+          'sampleReport',
+        ]) &&
+        (row.resource?.kind === 'complaint'
+          ? complaints.has(row.resource.id)
+          : row.resource?.kind === 'cluster'
+            ? clusters.has(row.resource.id)
+            : row.resource?.kind === 'report' && reports.has(row.resource.id)),
+    )
+  for (const row of d.audit)
+    requireValid(
+      date(row.createdAt) &&
+        (row.actorId === null
+          ? row.actorRole === null
+          : officers.has(row.actorId) &&
+            oneOf(row.actorRole, [
+              'administrator',
+              'investigator',
+              'reviewer',
+              'analyst',
+            ])) &&
+        (row.resourceId === null || text(row.resourceId)) &&
+        oneOf(row.outcome, ['success', 'failed', 'denied']),
+    )
+  for (const row of d.system)
+    requireValid(
+      row.simulated === true && oneOf(row.status, ['available', 'unavailable']),
+    )
+  requireValid(cases.size === d.investigations.length)
+}
