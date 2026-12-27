@@ -10,6 +10,7 @@ export interface SessionRecord {
   officerId: Id
   createdAt: number
   lastActivityAt: number
+  accountVersion?: number
 }
 
 export function readSession(): SessionRecord | 'invalid' | null {
@@ -28,15 +29,22 @@ export function readSession(): SessionRecord | 'invalid' | null {
       !Number.isSafeInteger(value.lastActivityAt) ||
       value.createdAt <= 0 ||
       value.createdAt > value.lastActivityAt ||
-      value.lastActivityAt > now
+      value.lastActivityAt > now ||
+      (value.accountVersion !== undefined &&
+        (!Number.isSafeInteger(value.accountVersion) ||
+          value.accountVersion < 0))
     )
       return 'invalid'
-    return {
+    const record: SessionRecord = {
       id: value.id,
       officerId: value.officerId,
       createdAt: value.createdAt,
       lastActivityAt: value.lastActivityAt,
     }
+    if (value.accountVersion !== undefined) {
+      record.accountVersion = value.accountVersion
+    }
+    return record
   } catch {
     return 'invalid'
   }
