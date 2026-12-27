@@ -2,6 +2,8 @@ import { agentNames, categories, type Db } from '../../types/domain/models'
 import { ServiceError } from '../contracts/service'
 import { riskLevel } from './seed'
 import { validateSpecialistResults } from './specialists/validation'
+import { validateRiskExtensions } from './risk/validation'
+import { validateEvidenceExtensions } from './artifacts/validation'
 
 function requireValid(value: unknown): asserts value {
   if (!value) throw new ServiceError('validation')
@@ -231,7 +233,11 @@ export function validateDb(value: unknown): asserts value is Db {
     d.investigations.some(
       (row) =>
         row.id === id &&
-        (row.status === 'completed' || row.status === 'partial'),
+        (row.status === 'completed' ||
+          row.status === 'partial' ||
+          // Phase 4.13 persists risk/evidence atomically as those agents finish inside an active run.
+          (row.status === 'running' && Boolean(row.executionRun)) ||
+          (row.status === 'cancelled' && Boolean(row.executionRun))),
     )
   unique(d.executions.map((row) => row.investigationId + ':' + row.agent))
   for (const row of d.executions) {
@@ -269,7 +275,7 @@ export function validateDb(value: unknown): asserts value is Db {
             row.warnings.every((w) => typeof w === 'string'))),
     )
   }
-  for (const row of d.evidence)
+  for (const row of d.evidence) {
     requireValid(
       terminal(row.investigationId) &&
         contents.has(row.contentReference) &&
@@ -277,10 +283,12 @@ export function validateDb(value: unknown): asserts value is Db {
         Number.isSafeInteger(row.bytes) &&
         row.bytes >= 0 &&
         date(row.collectedAt) &&
-        oneOf(row.kind, ['synthetic_text', 'synthetic_html']) &&
-        oneOf(row.contentType, ['text/plain', 'text/html']) &&
         oneOf(row.integrity, ['unchecked', 'verified', 'modified']),
     )
+    validateEvidenceExtensions(row, () => {
+      throw new ServiceError('validation')
+    })
+  }
   const findingCase = new Map<string, string>()
   for (const row of d.findings) {
     const execution = d.executions.find((item) => item.id === row.executionId)
@@ -300,7 +308,7 @@ export function validateDb(value: unknown): asserts value is Db {
     )
     findingCase.set(row.id, execution.investigationId)
   }
-  for (const row of d.risk)
+  for (const row of d.risk) {
     requireValid(
       terminal(row.investigationId) &&
         date(row.createdAt) &&
@@ -318,6 +326,10 @@ export function validateDb(value: unknown): asserts value is Db {
             flag.points >= 0,
         ),
     )
+    validateRiskExtensions(row, () => {
+      throw new ServiceError('validation')
+    })
+  }
   unique(d.reviews.map((row) => row.investigationId))
   for (const row of d.reviews)
     requireValid(
