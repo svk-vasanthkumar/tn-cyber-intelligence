@@ -1904,23 +1904,172 @@ export const mockServices: Services = {
         handle: indicator(db, key, 'upi'),
         accountVerified: null,
       })),
-    context: (key) =>
-      readOperation('ai', (db, config) => {
-        const row = find(db.investigations, key)
-        if (!availableResults(row))
-          throw new ServiceError('conflict', undefined, key)
-        const fallbackReason =
-          config.scenario === 'ai-timeout'
-            ? 'timeout'
-            : config.scenario === 'ai-unavailable'
-              ? 'model_unavailable'
-              : null
-        return {
-          mode: fallbackReason ? 'fallback' : 'mock',
-          fallbackReason,
-          summary: 'Synthetic contextual summary for ' + key + '.',
-        }
-      }),
+      context: (key) =>
+        readOperation('ai', (db, config) => {
+          const row = find(db.investigations, key)
+          if (!availableResults(row))
+            throw new ServiceError('conflict', undefined, key)
+          const fallbackReason =
+            config.scenario === 'ai-timeout'
+              ? 'timeout'
+              : config.scenario === 'ai-unavailable'
+                ? 'model_unavailable'
+                : null
+          return {
+            mode: fallbackReason ? 'fallback' : 'mock',
+            fallbackReason,
+            summary: 'Synthetic contextual summary for ' + key + '.',
+          }
+        }),
+      overview: (key) =>
+        readOperation('detail', (db) => {
+          const inv = find(db.investigations, key)
+          const owner = db.officers.find((o) => o.id === inv.investigatorId)
+          const sourceReference =
+            inv.scope.kind === 'complaint'
+              ? db.complaints.find(
+                  (c) =>
+                    inv.scope.kind === 'complaint' &&
+                    c.id === inv.scope.complaintId,
+                )?.reference ?? inv.scope.complaintId
+              : inv.scope.clusterId
+          const execs = db.executions.filter((e) => e.investigationId === key)
+          const execIds = new Set(execs.map((e) => e.id))
+          const legacyFindingsCount = db.findings.filter((f) =>
+            execIds.has(f.executionId),
+          ).length
+          const hasHistoricalRisk = db.risk.some((r) => r.investigationId === key)
+          const records = (db.specialistResults ?? []).filter(
+            (r) => r.investigationId === key,
+          )
+          const specialistAgents: D.SpecialistAgent[] = [
+            'website',
+            'domain',
+            'payment',
+            'context',
+          ]
+          const slots = {} as Record<D.SpecialistAgent, D.SpecialistSlotSummary>
+          let totalObservations = 0
+          let totalSources = 0
+          let completedSpecialists = 0
+          let fallbackUsed = false
+
+          for (const agent of specialistAgents) {
+            const exec = execs.find((e) => e.agent === agent) ?? null
+            const rec =
+              records
+                .filter((r) => r.agent === agent)
+                .sort((a, b) => b.analyzedAt.localeCompare(a.analyzedAt))[0] ??
+              null
+            const isLegacyHistorical = Boolean(
+              exec && !rec && exec.status === 'completed' && !inv.executionRun,
+            )
+            let availability: D.SpecialistAvailability = 'not_executed'
+            if (rec) availability = rec.availability
+            else if (!exec) availability = 'not_executed'
+            else if (exec.status === 'waiting') availability = 'waiting'
+            else if (exec.status === 'running') availability = 'running'
+            else if (exec.status === 'skipped') availability = 'skipped'
+            else if (exec.status === 'failed' || exec.status === 'timeout')
+              availability = 'failed'
+            else if (isLegacyHistorical) availability = 'historical_unavailable'
+
+            if (rec) {
+              totalObservations += rec.observationCount
+              totalSources += rec.sourceCount
+              if (rec.availability === 'available' || rec.availability === 'fallback')
+                completedSpecialists++
+              if (rec.analysisMode === 'fallback') fallbackUsed = true
+            }
+            slots[agent] = {
+              agent,
+              availability,
+              executionStatus: exec?.status ?? 'not_run',
+              analysisMode: rec?.analysisMode ?? exec?.executionMode ?? null,
+              fallbackReason: rec?.fallbackReason ?? exec?.fallbackReason ?? null,
+              sourceCount: rec?.sourceCount ?? 0,
+              observationCount: rec?.observationCount ?? 0,
+              analyzedAt: rec?.analyzedAt ?? null,
+              resultId: rec?.id ?? null,
+              isLegacyHistorical,
+              route: `/investigations/${encodeURIComponent(key)}/intelligence/${agent}`,
+            }
+          }
+
+          return {
+            investigation: inv,
+            sourceReference,
+            ownerName: owner?.name ?? inv.investigatorId,
+            slots,
+            totalObservations,
+            totalSources,
+            completedSpecialists,
+            fallbackUsed,
+            hasLegacyFindingsOnly:
+              records.length === 0 && legacyFindingsCount > 0,
+            legacyFindingsCount,
+            hasHistoricalRisk,
+          }
+        }),
+      result: (key, agent) =>
+        readOperation('detail', (db) => {
+          const validAgents: readonly D.SpecialistAgent[] = [
+            'website',
+            'domain',
+            'payment',
+            'context',
+          ]
+          if (!validAgents.includes(agent)) {
+            throw new ServiceError('bad_request')
+          }
+          const inv = find(db.investigations, key)
+          const owner = db.officers.find((o) => o.id === inv.investigatorId)
+          const sourceReference =
+            inv.scope.kind === 'complaint'
+              ? db.complaints.find(
+                  (c) =>
+                    inv.scope.kind === 'complaint' &&
+                    c.id === inv.scope.complaintId,
+                )?.reference ?? inv.scope.complaintId
+              : inv.scope.clusterId
+          const execution =
+            db.executions.find(
+              (e) => e.investigationId === key && e.agent === agent,
+            ) ?? null
+          const record =
+            (db.specialistResults ?? [])
+              .filter((r) => r.investigationId === key && r.agent === agent)
+              .sort((a, b) => b.analyzedAt.localeCompare(a.analyzedAt))[0] ??
+            null
+          const isLegacyHistorical = Boolean(
+            execution &&
+              !record &&
+              execution.status === 'completed' &&
+              !inv.executionRun,
+          )
+          let availability: D.SpecialistAvailability = 'not_executed'
+          if (record) availability = record.availability
+          else if (!execution) availability = 'not_executed'
+          else if (execution.status === 'waiting') availability = 'waiting'
+          else if (execution.status === 'running') availability = 'running'
+          else if (execution.status === 'skipped') availability = 'skipped'
+          else if (
+            execution.status === 'failed' ||
+            execution.status === 'timeout'
+          )
+            availability = 'failed'
+          else if (isLegacyHistorical) availability = 'historical_unavailable'
+          return {
+            investigation: inv,
+            sourceReference,
+            ownerName: owner?.name ?? inv.investigatorId,
+            agent,
+            availability,
+            execution,
+            record,
+            isLegacyHistorical,
+          }
+        }),
   },
   risk: repository((db) => db.risk),
   evidence: {
