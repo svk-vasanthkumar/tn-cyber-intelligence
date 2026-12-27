@@ -10,10 +10,8 @@ import {
 } from '../../../components/ui/Display'
 import { DashboardStatCard } from '../../dashboard/components/DashboardStatCard'
 import { formatIstDateTime } from '../../dashboard/utils/format'
-import {
-  availabilityTone,
-  SpecialistResultHeader,
-} from './components/SpecialistResultHeader'
+import { availabilityTone } from './components/availability'
+import { SpecialistResultHeader } from './components/SpecialistResultHeader'
 import { useIntelligenceOverview } from './hooks/useSpecialistResult'
 import '../../../styles/specialists.css'
 
