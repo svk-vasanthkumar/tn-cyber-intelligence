@@ -101,7 +101,7 @@ export function ImportPreviewStep({
       <Alert tone="info">{t('complaints.import.previewNotice')}</Alert>
       {executeError && <Alert tone="error">{executeError}</Alert>}
 
-      <div className="cmp-import-stats">
+      <dl className="cmp-import-stats">
         <div className="cmp-meta-item">
           <dt>{t('complaints.import.counts.total')}</dt>
           <dd>{formatNumber(counts.total, i18n.language)}</dd>
@@ -128,7 +128,7 @@ export function ImportPreviewStep({
           <dt>{t('complaints.import.counts.blank')}</dt>
           <dd>{formatNumber(blankRowsIgnored, i18n.language)}</dd>
         </div>
-      </div>
+      </dl>
 
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend>{t('complaints.import.modeTitle')}</legend>
