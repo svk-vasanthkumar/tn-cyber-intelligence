@@ -263,7 +263,11 @@ export function ComplaintDetailPage() {
               <tbody>
                 {detail.investigations.map((inv) => (
                   <tr key={inv.id}>
-                    <td className="cmp-mono">{inv.id}</td>
+                    <td className="cmp-mono">
+                      <Link to={`/investigations/${encodeURIComponent(inv.id)}`}>
+                        {inv.id}
+                      </Link>
+                    </td>
                     <td className="cmp-mono">{formatScope(inv.scope)}</td>
                     <td>
                       <span
@@ -352,6 +356,14 @@ export function ComplaintDetailPage() {
           >
             {t('intelligence.correlation.openGraph')}
           </Link>
+          {canMutate && (
+            <Link
+              className="btn outline"
+              to={`/investigations/new?source=complaint&id=${encodeURIComponent(c.id)}`}
+            >
+              {t('investigations.createAction')}
+            </Link>
+          )}
           {canMutate && !editLocked && (
             <Link
               className="btn primary"
