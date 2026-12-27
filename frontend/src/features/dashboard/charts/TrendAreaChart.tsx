@@ -38,7 +38,11 @@ export function TrendAreaChart({
       tableHeaders={[t('dashboard.charts.dateLabel'), t('dashboard.charts.countLabel')]}
       footer={footer}
       renderChart={() => (
-        <div style={{ width: '100%', height: 248 }}>
+        <div
+          style={{ width: '100%', height: 248 }}
+          role="img"
+          aria-label={title}
+        >
           <ResponsiveContainer width="100%" height={248}>
             <AreaChart
               data={data}
