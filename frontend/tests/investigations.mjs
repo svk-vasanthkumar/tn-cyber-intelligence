@@ -60,13 +60,14 @@ try {
   await page.goto(origin + '/investigations')
   await heading('All Investigations').waitFor()
   await page.getByText('Showing 1–10 of 12 investigations').waitFor()
-  await page.getByText('Not assessed').first().waitFor()
+  await page.getByRole('cell', { name: 'Not assessed' }).first().waitFor()
   await axe('Investigations list light')
 
   // Search, filter, sort, pagination
   await page.getByLabel('Execution status').selectOption('completed')
   await page.getByText('Showing 1–8 of 8 investigations').waitFor()
   await button('Clear filters').click()
+  await page.getByText('Showing 1–10 of 12 investigations').waitFor()
   await page.getByLabel('Rows per page').selectOption('25')
   await page.getByText('Showing 1–12 of 12 investigations').waitFor()
 
@@ -152,6 +153,7 @@ try {
     .getByRole('button', { name: 'Confirm cancellation' })
     .click()
   await page.getByText('Investigation cancelled.').first().waitFor()
+  await page.getByRole('tab', { name: 'Overview' }).click()
   await page.getByText('Cancelled in automated test').waitFor()
 
   // 6. Cluster-based preselection & cluster protection verification
@@ -171,7 +173,7 @@ try {
   // Verify cross-link from Complaint Details to Create Investigation
   await page.goto(origin + '/complaints/C-002')
   await heading('TN-DEMO-002').waitFor()
-  await page.getByRole('link', { name: 'New investigation' }).click()
+  await page.getByRole('link', { name: 'New investigation', exact: true }).click()
   await heading('New Investigation').waitFor()
 
   // 7. RBAC: Reviewer & Analyst cannot create or cancel
@@ -180,6 +182,7 @@ try {
   await heading('Officer sign-in').waitFor()
   await button(/analyst_demo/).click()
   await button('Sign in').click()
+  await heading('Dashboard').waitFor()
   await page.goto(origin + '/investigations')
   await heading('All Investigations').waitFor()
   assert.equal(
