@@ -28,6 +28,8 @@ const suites = [
   'test:e2e',
   'test:resilience',
   'test:quality',
+  'test:api-client',
+  'test:api-mode',
 ]
 
 function runCommand(args, label) {
