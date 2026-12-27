@@ -1,0 +1,130 @@
+import type * as D from '../../types/domain/models'
+
+const errors = {
+  bad_request: [400, 'The request is invalid.'],
+  unauthorised: [401, 'The demo sign-in details were not accepted.'],
+  forbidden: [403, 'This demo role cannot perform that action.'],
+  not_found: [404, 'The record could not be found.'],
+  conflict: [409, 'The record conflicts with existing data.'],
+  validation: [422, 'Check the supplied fields.'],
+  internal: [500, 'The mock operation could not be completed.'],
+  unavailable: [503, 'Mock storage or service is unavailable.'],
+  recovery: [503, 'Stored demo data requires an explicit reset or reload.'],
+} as const
+
+export type ErrorCode = keyof typeof errors
+export class ServiceError extends Error {
+  readonly status
+  readonly translationKey
+  constructor(
+    readonly code: ErrorCode,
+    readonly fields?: Readonly<Record<string, string>>,
+    readonly resource?: D.Id,
+  ) {
+    super(errors[code][1])
+    this.name = 'ServiceError'
+    this.status = errors[code][0]
+    this.translationKey = 'mock.errors.' + code
+  }
+}
+export interface Page<T> {
+  items: T[]
+  total: number
+  offset: number
+  limit: number
+}
+export interface Query<T> {
+  search?: string
+  filter?: Partial<T>
+  sort?: { field: keyof T; direction: 'asc' | 'desc' }
+  offset?: number
+  limit?: number
+}
+export interface ReadService<T> {
+  list(query?: Query<T>): Promise<Page<T>>
+  get(id: D.Id): Promise<T>
+}
+export type ComplaintInput = Omit<D.Complaint, 'id' | 'createdAt' | 'status'>
+export type OfficerInput = Omit<D.Officer, 'id'>
+export interface Actor {
+  officerId: D.Id
+}
+export interface DatabaseInfo {
+  version: number
+  source: 'mock'
+  bytes: number
+  recovery: boolean
+  writable: boolean
+  counts: Record<keyof D.Db, number>
+  config: D.MockConfig
+}
+export interface Services {
+  authentication: {
+    verify(username: string, password: string): Promise<D.AuthenticationSession>
+  }
+  officers: ReadService<D.Officer> & {
+    create(input: OfficerInput, actor: Actor): Promise<D.Officer>
+    setActive(id: D.Id, active: boolean, actor: Actor): Promise<D.Officer>
+  }
+  complaints: ReadService<D.Complaint> & {
+    create(input: ComplaintInput, actor: Actor): Promise<D.Complaint>
+    update(id: D.Id, input: ComplaintInput, actor: Actor): Promise<D.Complaint>
+    remove(id: D.Id, actor: Actor): Promise<void>
+  }
+  indicators: ReadService<D.DigitalIndicator> & {
+    occurrences(complaintId: D.Id): Promise<D.IndicatorOccurrence[]>
+  }
+  correlation: ReadService<D.CorrelationCluster> & {
+    graph(clusterId?: D.Id): Promise<D.CorrelationRelationship[]>
+  }
+  investigations: ReadService<D.Investigation> & {
+    start(scope: D.InvestigationScope, actor: Actor): Promise<D.Investigation>
+    cancel(id: D.Id, actor: Actor): Promise<D.Investigation>
+  }
+  agents: {
+    list(investigationId: D.Id): Promise<D.AgentExecution[]>
+    findings(investigationId: D.Id): Promise<D.AgentFinding[]>
+  }
+  intelligence: {
+    website(indicatorId: D.Id): Promise<D.WebsiteIntelligence>
+    domain(indicatorId: D.Id): Promise<D.DomainIntelligence>
+    infrastructure(): Promise<D.InfrastructureIntelligence[]>
+    payment(indicatorId: D.Id): Promise<D.PaymentIntelligence>
+    context(investigationId: D.Id): Promise<D.AIContextualAnalysis>
+  }
+  risk: ReadService<D.RiskAssessment>
+  evidence: ReadService<D.EvidenceRecord> & {
+    verify(id: D.Id, actor: Actor): Promise<D.EvidenceIntegrityResult>
+    download(id: D.Id): Promise<Blob>
+  }
+  reviews: ReadService<D.OfficerReview> & {
+    decide(
+      id: D.Id,
+      decision: D.ReviewDecision,
+      comment: string,
+      actor: Actor,
+    ): Promise<D.OfficerReview>
+  }
+  reports: ReadService<D.InvestigationReport>
+  audit: {
+    list(
+      query: Query<D.AuditEvent> | undefined,
+      actor: Actor,
+    ): Promise<Page<D.AuditEvent>>
+  }
+  notifications: ReadService<D.Notification> & {
+    mark(id: D.Id): Promise<void>
+    markAll(): Promise<void>
+    unread(): Promise<number>
+  }
+  dashboard: { summary(): Promise<D.DashboardSummary> }
+  system: {
+    list(): Promise<D.SystemHealth[]>
+    localAI(): Promise<D.SystemHealth>
+  }
+  prototype: {
+    info(): Promise<DatabaseInfo>
+    configure(config: D.MockConfig): Promise<void>
+    reset(action: 'empty' | 'seed', confirmed: true): Promise<void>
+  }
+}
