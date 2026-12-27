@@ -1,0 +1,98 @@
+# Frontend Verification & Release Readiness Report (Phase 4.16)
+
+**Starting baseline:** `7094f48` (`main`, clean working tree)  
+**Verdict:** **Frontend prototype READY** for demonstration and Phase 5 integration planning (NOT production-ready; server authentication, backend persistence, live AI, and formal WCAG certification remain Phase 5+ work).
+
+## 1. Automated Verification Coverage
+
+Run everything with a single cross-platform command from `frontend/`:
+
+```powershell
+npm.cmd run verify:frontend
+```
+
+`tests/verify.mjs` runs `lint`, `build`, and all **20** verification suites sequentially against an isolated local Vite dev server on `http://127.0.0.1:5173` (cleaning up its child process tree on exit):
+
+1. `test:showcase` — Design system (11 sections, themes, bilingual, 6 widths, 4 axe scans)
+2. `test:shell` — App shell, navigation, breadcrumbs, mobile drawer, all routes (4 axe scans)
+3. `test:mock` — Mock database, SHA-256 tamper detection, persistence, exact seed counts snapshot
+4. `test:auth` — 4-role login, redirects, expiry, RBAC, audit, preferences (5 axe scans)
+5. `test:dashboard` — 4 role dashboards, IST filters, self-review exclusion, chart/table toggles (6 axe scans)
+6. `test:complaints` — CRUD, validation, duplicate guard, CSV/XLSX bulk import, extraction (7 axe scans)
+7. `test:intelligence` — Indicator repo, correlation engine, React Flow graph, exports (7 axe scans)
+8. `test:investigations` — List, 4-step wizard, duplicate active guard, cancellation (5 axe scans)
+9. `test:agents` — 10-agent execution, scenarios, refresh recovery, cancellation (7 axe scans)
+10. `test:specialists` — Website, domain, payment, context fixtures & provenance (8 axe scans)
+11. `test:risk` — Backend-aligned 18-flag weights, `25/50/75` thresholds, caps (5 axe scans)
+12. `test:evidence` — Artifact manifest, Web Crypto SHA-256, tamper demo, downloads (6 axe scans)
+13. `test:reviews` — Queue, self-review prohibition, batch integrity, checklist, decisions (5 axe scans)
+14. `test:reports` — Immutable versioning, PDF 1.4, JSON, print layout (5 axe scans)
+15. `test:admin` — Officer CRUD, PBKDF2-SHA256 hygiene, last-admin, `sessionVersion` invalidation (5 axe scans)
+16. `test:audit` — IST filtering, formula-safe CSV/JSON export, sensitive redaction (3 axe scans)
+17. `test:system` — Simulated health, diagnostics, AI config, workflow, reset safety, help (6 axe scans)
+18. `test:e2e` — Complete 11-stage (A–K) connected multi-role workflow through UI (fresh admin-created investigator & reviewer → complaints EN/TA/Tanglish → extraction → correlation → graph → 10-agent run → specialists → risk → SHA-256 evidence → preliminary PDF/JSON → independent review approval → officer-reviewed report → analyst read-only → admin DB integrity audit + returned/rejected checks)
+19. `test:resilience` — All 6 execution scenarios, all 6 mock API error contracts + recovery, duplicate guards, 120-complaint dataset smoke (`881.4 KiB`), malformed storage fail-closed check
+20. `test:quality` — Full route walk (**43** authenticated routes with valid `h1` headings), 404 & unavailable dynamic IDs, EN light 100% & TA dark 115% across 6 widths (`1920`–`390` px), axe-core scans (**2**), real render timing baseline
+
+**Total axe-core WCAG 2.1 AA scans across all suites:** **90** scans, **0** violations detected.
+
+## 2. Localization Audit
+
+- `en.json` keys: **1,813**
+- `ta.json` keys: **1,813**
+- Missing keys in Tamil: **0**
+- Missing keys in English: **0**
+- Interpolation placeholder mismatches: **0**
+- Native-language Tamil editorial review remains recommended before formal government deployment.
+
+## 3. Security Review & Dependency Audit
+
+- **`npm audit --omit=dev`**: **0 vulnerabilities**.
+- Static scan across `frontend/src/`:
+  - `dangerouslySetInnerHTML`: **0**
+  - `innerHTML` / `outerHTML` / `document.write`: **0**
+  - `eval(` / `new Function`: **0**
+  - `window.open` / `target="_blank"`: **0**
+  - `DOMParser`: **1** inert call (`src/services/mock/specialists/website.ts:28`, never executes scripts or fetches remote resources).
+- Zero plaintext passwords stored for created/reset accounts (`PBKDF2-SHA256`, 120,000 iterations, random 16-byte salt). Public officer projections strip credential metadata. Audit exports redact sensitive keywords and neutralize CSV spreadsheet formulas.
+- Runtime network isolation: **0** unexpected external requests, **0** `/api/` backend requests across all suites.
+
+## 4. Measured Performance Baseline (Local Dev Server)
+
+- Production build (`tsc --noEmit && vite build`): **2.15s** (`3,246` modules)
+- Main bundle: `index-CyK8k32L.js` **1,593.02 kB** (`430.51 kB` gzip) — code-splitting optimization recommended for Phase 7 (major contributors: React, Recharts, Lucide, i18next, bundled EN/TA dictionaries, Noto fonts)
+- Serialized baseline mock database: **220,504 bytes** (~`215.3 KiB`)
+- 120-complaint stress dataset: **~881.4 KiB** (validates cleanly inside `LocalStorage`)
+- Sample navigation timings (`test:quality`, local Vite dev server, ms):
+  - `/login`: `1452 ms`
+  - `/dashboard`: `809 ms`
+  - `/complaints`: `645 ms`
+  - `/investigations/INV-0`: `383 ms`
+  - `/investigations/agents`: `766 ms`
+  - `/intelligence/graph`: `601 ms`
+  - `/evidence`: `831 ms`
+  - `/reports/INV-0-REP`: `713 ms`
+  - `/admin/audit`: `733 ms`
+  - `/admin/system`: `737 ms`
+
+## 5. Defect & Observation Register
+
+| ID | Severity | Area | Observation / Status |
+|---|---|---|---|
+| `DEF-416-01` | P2 | Review lifecycle (`eligibility.ts`) | **By design / Deferred to Phase 5:** Newly completed investigations auto-enter `pending` review state to preserve Phase 4.5–4.13 queue/dashboard compatibility; explicit `Submit for review` triggers on `not_submitted` or `returned` states. Recommend an explicit server `review_status` transition in Phase 5. |
+| `DEF-416-02` | P3 | Direct PDF Tamil export (`pdfExport.ts`) | **Disclosed limitation:** Browser PDF 1.4 export uses built-in ASCII-safe fonts and substitutes a notice token for Tamil runs to prevent corrupted glyphs. Full shaped Tamil Unicode is preserved in JSON export and browser A4 Print-to-PDF (`@fontsource/noto-sans-tamil`). Server-side PDF endpoint in Phase 5 provides shaped Tamil PDF downloads. |
+| `DEF-416-03` | P3 | Main bundle size (`1.59 MB`) | **Deferred to Phase 7:** Uncompressed main chunk exceeds Vite's 500 kB advisory warning; route pages are already lazy-loaded. Manual chunk splitting for Recharts/locales can be evaluated in Phase 7. |
+
+No unresolved **P0** or **P1** frontend defects exist.
+
+## 6. Release Readiness Checklist
+
+- [x] All 47 registered routes (+ `/` redirect) verified (`43` authenticated walked in `quality.mjs` + guest/error routes).
+- [x] Complete 11-stage multi-role E2E workflow passed (`test:e2e`).
+- [x] All 6 execution scenarios, 6 mock API error contracts, malformed storage recovery, and 120-complaint dataset passed (`test:resilience`).
+- [x] Database integrity (`validateDb`), self-review prohibition, last-admin protection, and SHA-256 verification passed.
+- [x] Localization parity (`1,813` / `1,813` keys, `0` diffs) verified.
+- [x] `npm audit --omit=dev` reports `0` vulnerabilities.
+- [x] Zero unexpected page errors, external requests, or `/api/` requests.
+- [x] Zero backend source or database modifications verified.
+- [x] Working tree clean, individual-file Git commits audited, unpushed.
