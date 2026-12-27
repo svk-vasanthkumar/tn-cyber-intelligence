@@ -69,6 +69,31 @@ const LazyContextualAnalysisPage = lazy(async () => ({
     await import('../features/investigations/intelligence/ContextualAnalysisPage')
   ).ContextualAnalysisPage,
 }))
+const LazyRiskRepositoryPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/risk/RiskRepositoryPage')
+  ).RiskRepositoryPage,
+}))
+const LazyRiskAssessmentPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/risk/RiskAssessmentPage')
+  ).RiskAssessmentPage,
+}))
+const LazyEvidenceListPage = lazy(async () => ({
+  default: (await import('../features/artifacts/EvidenceListPage'))
+    .EvidenceListPage,
+}))
+const LazyEvidenceDetailPage = lazy(async () => ({
+  default: (await import('../features/artifacts/EvidenceDetailPage'))
+    .EvidenceDetailPage,
+}))
+const LazyEvidenceIntegrityPage = lazy(async () => ({
+  default: (await import('../features/artifacts/EvidenceIntegrityPage'))
+    .EvidenceIntegrityPage,
+}))
+
+const riskModule = moduleById('riskAssessment')
+const evidenceModule = moduleById('evidence')
 
 const complaintsModule = moduleById('complaints')
 const newComplaintModule = moduleById('newComplaint')
@@ -139,6 +164,14 @@ const router = createBrowserRouter([
                     ) : module.id === 'agents' ? (
                       <Suspense fallback={<LoadingSpinner />}>
                         <LazyAgentMonitorPage />
+                      </Suspense>
+                    ) : module.id === 'riskAssessment' ? (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyRiskRepositoryPage />
+                      </Suspense>
+                    ) : module.id === 'evidence' ? (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyEvidenceListPage />
                       </Suspense>
                     ) : module.id === 'settings' ? (
                       <SettingsPage />
@@ -274,6 +307,48 @@ const router = createBrowserRouter([
                   <RequirePermission module={investigationsModule}>
                     <Suspense fallback={<LoadingSpinner />}>
                       <LazyContextualAnalysisPage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/investigations/:investigationId/risk',
+                handle: {
+                  label: 'riskAssessments.detailTitle',
+                  module: { ...riskModule, parentId: 'investigations' },
+                },
+                element: (
+                  <RequirePermission module={riskModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyRiskAssessmentPage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/evidence/integrity',
+                handle: {
+                  label: 'evidenceRepo.integrityTitle',
+                  module: { ...evidenceModule, parentId: 'evidence' },
+                },
+                element: (
+                  <RequirePermission module={evidenceModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyEvidenceIntegrityPage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/evidence/:evidenceId',
+                handle: {
+                  label: 'evidenceRepo.detailTitle',
+                  module: { ...evidenceModule, parentId: 'evidence' },
+                },
+                element: (
+                  <RequirePermission module={evidenceModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyEvidenceDetailPage />
                     </Suspense>
                   </RequirePermission>
                 ),
