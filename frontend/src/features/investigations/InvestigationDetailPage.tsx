@@ -503,7 +503,15 @@ export function InvestigationDetailPage() {
   const riskEvidencePanel = (
     <div className="inv-root">
       <Card className="inv-panel">
-        <h3>{t('investigations.detail.riskStatus')}</h3>
+        <div className="inv-panel-head">
+          <h3>{t('investigations.detail.riskStatus')}</h3>
+          <Link
+            className="btn outline"
+            to={`/investigations/${encodeURIComponent(inv.id)}/risk`}
+          >
+            {t('riskAssessments.openDetail')}
+          </Link>
+        </div>
         {!detail.risk ? (
           <EmptyState title={t('investigations.detail.noRisk')} />
         ) : (
@@ -529,7 +537,12 @@ export function InvestigationDetailPage() {
       <Card className="inv-panel">
         <div className="inv-panel-head">
           <h3>{t('shell.evidence')}</h3>
-          <Link to="/evidence">{t('dashboard.openModule')}</Link>
+          <Link
+            className="btn outline"
+            to={`/evidence?investigationId=${encodeURIComponent(inv.id)}`}
+          >
+            {t('evidenceRepo.openEvidence')}
+          </Link>
         </div>
         {detail.evidence.length === 0 ? (
           <EmptyState title={t('investigations.detail.noEvidence')} />
@@ -551,7 +564,11 @@ export function InvestigationDetailPage() {
               <tbody>
                 {detail.evidence.map((ev) => (
                   <tr key={ev.id}>
-                    <td className="inv-mono">{ev.id}</td>
+                    <td className="inv-mono">
+                      <Link to={`/evidence/${encodeURIComponent(ev.id)}`}>
+                        {ev.id}
+                      </Link>
+                    </td>
                     <td>
                       <span
                         className="inv-badge"
