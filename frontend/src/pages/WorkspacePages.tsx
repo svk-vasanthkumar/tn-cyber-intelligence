@@ -20,10 +20,24 @@ import { usePreferences } from '../store/preferences'
 import { services } from '../services'
 import { useMockQuery } from '../hooks/useMockQuery'
 import { PrototypeData } from '../features/PrototypeData'
+import { useAuth } from '../store/auth'
+import { usePermission } from '../hooks/usePermission'
+import { allows } from '../services/mock/permissions'
 
 export function Dashboard() {
   const { t } = useTranslation()
+  const officer = useAuth((state) => state.officer)
   const { data, error } = useMockQuery(services.dashboard.summary)
+  const quick = [
+    'newComplaint',
+    'bulkImport',
+    'newInvestigation',
+    'reviews',
+    'complaints',
+    'investigations',
+  ]
+    .map(moduleById)
+    .filter((item) => officer && allows(officer.role, item.permission))
   const cards = [
     {
       id: 'complaints',
@@ -50,50 +64,67 @@ export function Dashboard() {
     <>
       <PageHeader
         title={t('shell.dashboard')}
-        description={t('shell.dashboardDescription')}
+        description={
+          officer
+            ? t('auth.welcome', {
+                name: officer.name,
+                role: t('auth.roles.' + officer.role),
+              })
+            : undefined
+        }
       />
       <Alert>{t('shell.dashboardNotice')}</Alert>
       {error && <Alert tone="error">{t('mock.errors.unavailable')}</Alert>}
       <section aria-labelledby="illustrative">
         <h2 id="illustrative">{t('shell.illustrative')}</h2>
         <div className="shell-stats">
-          {cards.map((card) => (
-            <StatCard
-              key={card.id}
-              label={t('shell.' + card.id)}
-              value={card.number}
-              icon={card.icon}
-            />
-          ))}
+          {cards
+            .filter(
+              (card) =>
+                card.id !== 'reviews' ||
+                (officer && allows(officer.role, 'review')),
+            )
+            .map((card) => (
+              <StatCard
+                key={card.id}
+                label={t('shell.' + card.id)}
+                value={card.number}
+                icon={card.icon}
+              />
+            ))}
         </div>
       </section>
       <div className="shell-dashboard-grid">
         <Card className="shell-panel">
           <h2>{t('shell.recent')}</h2>
           <ul className="shell-activity">
-            {data?.recentActivity.map((event) => (
-              <li key={event.id}>
-                <span>
-                  {t('mock.activity.' + event.resourceType, {
-                    defaultValue: t('mock.activity.other'),
-                  })}
-                </span>
-                {' · '}
-                <bdi>{event.resourceId}</bdi>
-              </li>
-            ))}
+            {data?.recentActivity
+              .filter(
+                (event) =>
+                  event.resourceType !== 'review' ||
+                  (officer && allows(officer.role, 'review')),
+              )
+              .map((event) => (
+                <li key={event.id}>
+                  <span>
+                    {t('mock.activity.' + event.resourceType, {
+                      defaultValue: t('mock.activity.other'),
+                    })}
+                  </span>
+                  {' · '}
+                  <bdi>{event.resourceId}</bdi>
+                </li>
+              ))}
           </ul>
         </Card>
         <Card className="shell-panel">
           <h2>{t('shell.quick')}</h2>
           <ul className="shell-activity">
-            {['newComplaint', 'bulkImport', 'newInvestigation', 'reviews'].map(
-              (id) => (
-                <li key={id}>
-                  <Link to={moduleById(id).path}>{t('shell.' + id)}</Link>
-                </li>
-              ),
-            )}
+            {quick.map(({ id, path }) => (
+              <li key={id}>
+                <Link to={path}>{t('shell.' + id)}</Link>
+              </li>
+            ))}
           </ul>
         </Card>
       </div>
@@ -109,7 +140,9 @@ export function Dashboard() {
             <dd>{t('shell.offlinePreview')}</dd>
           </div>
         </dl>
-        <Link to="/admin/system">{t('shell.systemStatus')}</Link>
+        {officer && allows(officer.role, 'administer') && (
+          <Link to="/admin/system">{t('shell.systemStatus')}</Link>
+        )}
       </Card>
     </>
   )
@@ -117,8 +150,13 @@ export function Dashboard() {
 
 export function ModulePlaceholder({ module }: { module: Module }) {
   const { t } = useTranslation()
+  const officer = useAuth((state) => state.officer)
   const related = modules.filter(
-    (item) => item.group === module.group && item.id !== module.id,
+    (item) =>
+      item.group === module.group &&
+      item.id !== module.id &&
+      officer &&
+      allows(officer.role, item.permission),
   )
   return (
     <>
@@ -158,6 +196,8 @@ export function ModulePlaceholder({ module }: { module: Module }) {
 export function SettingsPage() {
   const { t } = useTranslation()
   const { reduced, sidebarCollapsed, update } = usePreferences()
+  const administer = usePermission('administer')
+  const expire = useAuth((state) => state.expire)
   return (
     <>
       <PageHeader
@@ -201,16 +241,32 @@ export function SettingsPage() {
           />
         </Card>
       </section>
-      <PrototypeData />
+      <Card className="shell-panel">
+        <h2>{t('auth.session')}</h2>
+        <p>{t('auth.expireHint')}</p>
+        <div>
+          <Button tone="outline" onClick={expire}>
+            {t('auth.expireNow')}
+          </Button>
+        </div>
+      </Card>
+      {administer && <PrototypeData />}
     </>
   )
 }
 
-function RouteError({ denied = false }: { denied?: boolean }) {
+function RouteError({
+  denied = false,
+  module,
+}: {
+  denied?: boolean
+  module?: Module
+}) {
   const { t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
-  const title = t(denied ? 'shell.accessDenied' : 'shell.notFound')
+  const officer = useAuth((state) => state.officer)
+  const title = t(denied ? 'auth.accessDenied' : 'shell.notFound')
   return (
     <>
       <PageHeader title={title} />
@@ -219,11 +275,24 @@ function RouteError({ denied = false }: { denied?: boolean }) {
           title={denied ? t('shell.environment') : '404'}
           denied={denied}
         >
-          <p>{t(denied ? 'shell.accessBody' : 'shell.notFoundBody')}</p>
+          <p>{t(denied ? 'auth.deniedBody' : 'shell.notFoundBody')}</p>
+          {denied && officer && (
+            <p>
+              {t('auth.currentRole', { role: t('auth.roles.' + officer.role) })}
+            </p>
+          )}
+          {denied && module && (
+            <p>{t('auth.requested', { module: t('shell.' + module.id) })}</p>
+          )}
           <div className="row">
             <Link className="btn primary" to="/dashboard">
               {t('shell.returnDashboard')}
             </Link>
+            {denied && (
+              <Link className="btn outline" to="/help">
+                {t('shell.help')}
+              </Link>
+            )}
             {!denied && location.key !== 'default' && (
               <Button tone="outline" onClick={() => navigate(-1)}>
                 {t('shell.back')}
@@ -236,8 +305,8 @@ function RouteError({ denied = false }: { denied?: boolean }) {
   )
 }
 
-export function AccessDeniedPage() {
-  return <RouteError denied />
+export function AccessDeniedPage({ module }: { module?: Module }) {
+  return <RouteError denied module={module} />
 }
 export function NotFoundPage() {
   return <RouteError />
