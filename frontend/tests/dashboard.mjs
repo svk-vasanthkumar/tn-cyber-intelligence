@@ -92,13 +92,16 @@ try {
     .getByRole('region', { name: 'Investigation Status Distribution' })
     .getByRole('button', { name: /Completed/i })
     .click()
-  await page.getByLabel('Investigation status').waitFor()
+  await page.getByLabel('Investigation status', { exact: true }).waitFor()
   assert.equal(
-    await page.getByLabel('Investigation status').inputValue(),
+    await page.getByLabel('Investigation status', { exact: true }).inputValue(),
     'completed',
   )
-  await button('Clear filters').click()
-  assert.equal(await page.getByLabel('Investigation status').inputValue(), '')
+  await button('Clear filters').first().click()
+  assert.equal(
+    await page.getByLabel('Investigation status', { exact: true }).inputValue(),
+    '',
+  )
 
   // Verify custom date range validation rejects inverted range
   await page.getByLabel('Date range (IST)').selectOption('custom')
@@ -167,8 +170,8 @@ try {
   await page.getByText(/Last refreshed:/).waitFor()
 
   // Verify empty filtered result UI
-  await page.getByLabel('District').selectOption('Chennai')
-  await page.getByLabel('Investigation status').selectOption('failed')
+  await page.getByLabel('District', { exact: true }).selectOption('Chennai')
+  await page.getByLabel('Investigation status', { exact: true }).selectOption('failed')
   await page.getByText('No matching records for the current filters.').waitFor()
   await button('Clear filters').first().click()
 
