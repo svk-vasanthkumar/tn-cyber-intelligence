@@ -251,7 +251,7 @@ export function AnalystDashboard({
                 <EmptyState title={t('dashboard.noRecords')} />
               </div>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="dash-table">
                   <thead>
                     <tr>
@@ -296,7 +296,7 @@ export function AnalystDashboard({
                 <EmptyState title={t('dashboard.noRecords')} />
               </div>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="dash-table">
                   <thead>
                     <tr>
@@ -339,7 +339,7 @@ export function AnalystDashboard({
                 <EmptyState title={t('dashboard.noRecords')} />
               </div>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="dash-table">
                   <thead>
                     <tr>
@@ -380,7 +380,7 @@ export function AnalystDashboard({
                 <EmptyState title={t('dashboard.noRecords')} />
               </div>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="dash-table">
                   <thead>
                     <tr>
@@ -418,7 +418,7 @@ export function AnalystDashboard({
                 <EmptyState title={t('dashboard.noRecords')} />
               </div>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="dash-table">
                   <thead>
                     <tr>
