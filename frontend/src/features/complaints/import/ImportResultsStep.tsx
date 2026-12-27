@@ -46,7 +46,7 @@ export function ImportResultsStep({
 
       <Alert tone={bannerTone}>{t(bannerKey)}</Alert>
 
-      <div className="cmp-import-stats">
+      <dl className="cmp-import-stats">
         <div className="cmp-meta-item">
           <dt>{t('complaints.import.counts.total')}</dt>
           <dd>{formatNumber(result.totalProcessed, i18n.language)}</dd>
@@ -69,7 +69,7 @@ export function ImportResultsStep({
             {formatNumber(result.invalidCount, i18n.language)}
           </dd>
         </div>
-      </div>
+      </dl>
 
       <small>{t('complaints.import.historyLimitNote')}</small>
 
