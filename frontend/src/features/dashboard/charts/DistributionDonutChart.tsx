@@ -48,7 +48,7 @@ export function DistributionDonutChart({
       showPercent
       renderChart={() => (
         <div className="dash-donut-layout">
-          <div className="dash-donut-wrap">
+          <div className="dash-donut-wrap" role="img" aria-label={title}>
             <ResponsiveContainer width="100%" height={224}>
               <PieChart>
                 <Pie
