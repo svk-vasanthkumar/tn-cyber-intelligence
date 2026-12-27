@@ -1375,5 +1375,154 @@
       "model_unavailable": "Local AI model unavailable (simulated)",
       "timeout": "Local AI inference timed out (simulated)"
     }
+  },
+  "specialists": {
+    "overviewTitle": "Specialist Intelligence",
+    "openOverview": "Open specialist intelligence",
+    "openWorkspace": "Open specialist analysis",
+    "backToInvestigation": "Back to investigation",
+    "backToOverview": "Back to intelligence overview",
+    "prototypeBanner": "Offline synthetic specialist analysis only. No live websites, DNS/WHOIS/RDAP servers, TLS checks, payment systems, blockchain lookups or Ollama endpoints are contacted.",
+    "preliminaryBadge": "Preliminary — unverified",
+    "syntheticBadge": "Synthetic data",
+    "targetLabel": "Target",
+    "observations": "Observations",
+    "sources": "Sources",
+    "limitationsTitle": "Analysis limitations",
+    "provenanceTitle": "Source provenance",
+    "noObservations": "No observations were detected for this analysis.",
+    "legacyNotice": "This historical investigation predates Phase 4.12 structured specialist records. Historical summaries remain preserved without retroactive reprocessing.",
+    "availability": {
+      "not_executed": "Not executed",
+      "waiting": "Waiting",
+      "running": "Running",
+      "available": "Available",
+      "fallback": "Available (fallback)",
+      "skipped": "Skipped",
+      "failed": "Failed",
+      "insufficient": "Insufficient info",
+      "historical_unavailable": "Historical result unavailable"
+    },
+    "states": {
+      "not_executed": "This specialist agent has not executed yet.",
+      "waiting": "This specialist agent is waiting in the workflow queue.",
+      "running": "This specialist agent is currently running.",
+      "skipped": "This specialist agent was skipped based on the investigation scope.",
+      "failed": "This specialist agent failed during execution.",
+      "insufficient": "Insufficient source information was available to produce detailed observations.",
+      "historical_unavailable": "Structured Phase 4.12 specialist output is unavailable for this legacy seeded investigation."
+    },
+    "provenance": {
+      "sourceType": "Source type",
+      "sourceId": "Source ID",
+      "fixtureId": "Fixture ID",
+      "runId": "Run ID",
+      "method": "Analysis method",
+      "analyzedAt": "Analyzed (IST)",
+      "complaints": "Complaints",
+      "indicators": "Indicators",
+      "note": "Provenance metadata records synthetic inputs only and is not a legally certified chain of custody."
+    },
+    "website": {
+      "title": "Website Intelligence",
+      "subtitle": "Offline inspection of supplied synthetic HTML snapshots (never rendered or executed).",
+      "url": "Defanged URL",
+      "host": "Host",
+      "scheme": "Transport",
+      "tls": "TLS verification",
+      "tlsUnverified": "Not verified (offline)",
+      "pageTitle": "Page title",
+      "lang": "Document language",
+      "htmlLength": "HTML size",
+      "htmlHash": "HTML SHA-256 (fixture)",
+      "formsTitle": "Form inspection",
+      "noForms": "No HTML forms detected in this fixture.",
+      "externalRefs": "External destination references",
+      "redirects": "Redirect indicators",
+      "sourceTitle": "Escaped HTML fixture source (plain text)",
+      "noFixture": "No offline synthetic HTML fixture is registered for this target URL."
+    },
+    "domain": {
+      "title": "Domain & Infrastructure Intelligence",
+      "subtitle": "Synthetic RDAP, DNS and TLS fixtures using RFC 5737 documentation IP ranges.",
+      "host": "Defanged host",
+      "parent": "Parent domain estimate",
+      "subdomain": "Subdomain",
+      "registrar": "Registrar",
+      "registered": "Registration date (IST)",
+      "expires": "Expiration date (IST)",
+      "age": "Domain age",
+      "ageUnavailable": "Unavailable (missing verified registration date)",
+      "asn": "ASN (synthetic)",
+      "hosting": "Hosting label (synthetic)",
+      "dnsTitle": "DNS records (synthetic fixture)",
+      "tlsTitle": "TLS certificate metadata (synthetic)",
+      "tlsUnavailable": "No synthetic TLS metadata available.",
+      "infraTitle": "Shared infrastructure relationships",
+      "infraEmpty": "No shared IPs, nameservers, aliases or ASNs across targets in this scope."
+    },
+    "payment": {
+      "title": "Payment Intelligence",
+      "subtitle": "Syntax-only analysis of synthetic UPI handles and cryptocurrency address candidates.",
+      "disclaimer": "Payment ownership and transaction activity have not been verified. No banking, UPI or blockchain lookups were executed.",
+      "filterType": "Identifier type",
+      "allTypes": "All payment types",
+      "count": "Payment identifiers",
+      "uris": "UPI URIs detected",
+      "shared": "Shared handles",
+      "accountVerified": "Account verified",
+      "unverified": "No (offline only)",
+      "keywordsTitle": "Payment keywords",
+      "empty": "No payment identifiers matched the current filter."
+    },
+    "context": {
+      "title": "Contextual AI Analysis",
+      "subtitle": "Original narrative comparison with offline structured mock or deterministic fallback output.",
+      "selectComplaint": "Complaint",
+      "originalTitle": "Original complaint narrative (verbatim)",
+      "analysisTitle": "Structured contextual analysis",
+      "mode": "Analysis mode",
+      "category": "Preliminary category",
+      "language": "Language hint",
+      "model": "Model label",
+      "patterns": "Contextual pattern flags",
+      "actions": "Requested victim actions",
+      "channels": "Mentioned channels",
+      "mechanisms": "Payment mechanisms",
+      "excerpts": "Supporting excerpts",
+      "missing": "Missing information / fallback limits",
+      "fallbackNotice": "Deterministic fallback mode was used. Extended semantic fields are omitted to reflect actual fallback capability.",
+      "noPatterns": "No pattern flags detected.",
+      "aggregateTitle": "Aggregate scope patterns"
+    },
+    "flags": {
+      "website": {
+        "password_field": "Password input field detected",
+        "payment_form": "Payment or card field detected",
+        "external_action": "External form action destination",
+        "redirect_hint": "Static redirect hint pattern",
+        "http_only": "Unencrypted HTTP scheme",
+        "url_keywords": "Notable URL keywords",
+        "html_unavailable": "Offline HTML fixture unavailable"
+      },
+      "domain": {
+        "recent_registration": "Recent synthetic registration (< 30 days)",
+        "missing_registration": "Registration date unavailable",
+        "tls_unavailable": "Synthetic TLS metadata unavailable",
+        "punycode": "Punycode hostname label",
+        "deep_host": "Deep subdomain hierarchy"
+      },
+      "payment": {
+        "shared_payment": "Payment identifier shared across complaints",
+        "advance_fee": "Advance-fee wording observed",
+        "crypto_candidate": "Cryptocurrency syntax candidate",
+        "invalid_payment_uri": "Malformed UPI payment URI"
+      },
+      "context": {
+        "urgency": "Urgency wording observed",
+        "credential_request": "Credential or OTP request wording",
+        "advance_fee": "Advance-fee payment wording"
+      }
+    }
   }
 }
