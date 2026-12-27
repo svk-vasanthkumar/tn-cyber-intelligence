@@ -3,6 +3,7 @@ import type * as D from '../../types/domain/models'
 const errors = {
   bad_request: [400, 'The request is invalid.'],
   unauthorised: [401, 'The demo sign-in details were not accepted.'],
+  disabled: [403, 'This demonstration account is disabled.'],
   forbidden: [403, 'This demo role cannot perform that action.'],
   not_found: [404, 'The record could not be found.'],
   conflict: [409, 'The record conflicts with existing data.'],
@@ -58,9 +59,22 @@ export interface DatabaseInfo {
   counts: Record<keyof D.Db, number>
   config: D.MockConfig
 }
+export type AuthEvent =
+  'logout' | 'switch-account' | 'expired' | 'invalid-session' | 'route-denied'
 export interface Services {
   authentication: {
-    verify(username: string, password: string): Promise<D.AuthenticationSession>
+    current(): Promise<D.Officer>
+    record(event: AuthEvent, route?: string): Promise<void>
+    demoAccounts(): readonly {
+      username: string
+      role: D.OfficerRole
+      password: string
+    }[]
+    verify(
+      username: string,
+      password: string,
+      recovery?: boolean,
+    ): Promise<D.AuthenticationSession>
   }
   officers: ReadService<D.Officer> & {
     create(input: OfficerInput, actor: Actor): Promise<D.Officer>
