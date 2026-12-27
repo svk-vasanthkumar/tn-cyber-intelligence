@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:showcase": "node tests/showcase.mjs",
-    "test:shell": "node tests/shell.mjs"
+    "test:shell": "node tests/shell.mjs",
+    "test:mock": "node tests/mock.mjs"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.1",
