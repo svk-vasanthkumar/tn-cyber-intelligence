@@ -17,6 +17,7 @@ import {
 } from '../common/Preferences'
 import { IconButton } from '../ui/Controls'
 import { DropdownMenu, Tooltip } from '../ui/Overlays'
+import { useAuth } from '../../store/auth'
 import { GovernmentIdentity } from './GovernmentIdentity'
 
 export function SkipToContent() {
@@ -48,24 +49,29 @@ export function UtilityBar() {
 export function OfficerProfileMenu() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { officer, logout } = useAuth()
+  if (!officer) return null
   return (
     <div className="shell-officer">
       <DropdownMenu
-        label={t('shell.demoOfficer')}
+        label={officer.name}
         trigger={
           <>
             <UserRound />
-            <span>{t('shell.demoOfficer')}</span>
+            <span>{officer.name}</span>
             <ChevronDown />
           </>
         }
         items={[
           { label: t('shell.settings'), action: () => navigate('/settings') },
           { label: t('shell.help'), action: () => navigate('/help') },
+          { label: t('auth.switchAccount'), action: () => logout(true) },
+          { label: t('auth.signOut'), action: () => logout() },
         ]}
       />
       <small>
-        {t('shell.demoRole')} · {t('shell.accountId')} <bdi>TN-DEMO-001</bdi>
+        {t('auth.roles.' + officer.role)} · <bdi>{officer.username}</bdi> ·{' '}
+        <bdi>{officer.id}</bdi> · {t('auth.active')}
       </small>
     </div>
   )
