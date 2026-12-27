@@ -44,6 +44,31 @@ const LazyAgentMonitorPage = lazy(async () => ({
     await import('../features/investigations/agents/AgentMonitorPage')
   ).AgentMonitorPage,
 }))
+const LazyIntelligenceOverviewPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/intelligence/IntelligenceOverviewPage')
+  ).IntelligenceOverviewPage,
+}))
+const LazyWebsiteIntelligencePage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/intelligence/WebsiteIntelligencePage')
+  ).WebsiteIntelligencePage,
+}))
+const LazyDomainIntelligencePage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/intelligence/DomainIntelligencePage')
+  ).DomainIntelligencePage,
+}))
+const LazyPaymentIntelligencePage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/intelligence/PaymentIntelligencePage')
+  ).PaymentIntelligencePage,
+}))
+const LazyContextualAnalysisPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/intelligence/ContextualAnalysisPage')
+  ).ContextualAnalysisPage,
+}))
 
 const complaintsModule = moduleById('complaints')
 const newComplaintModule = moduleById('newComplaint')
@@ -180,6 +205,76 @@ const router = createBrowserRouter([
                 element: (
                   <RequirePermission module={investigationsModule}>
                     <InvestigationDetailPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/investigations/:investigationId/intelligence',
+                handle: {
+                  label: 'specialists.overviewTitle',
+                  module: { ...investigationsModule, parentId: 'investigations' },
+                },
+                element: (
+                  <RequirePermission module={investigationsModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyIntelligenceOverviewPage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/investigations/:investigationId/intelligence/website',
+                handle: {
+                  label: 'specialists.website.title',
+                  module: { ...investigationsModule, parentId: 'investigations' },
+                },
+                element: (
+                  <RequirePermission module={investigationsModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyWebsiteIntelligencePage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/investigations/:investigationId/intelligence/domain',
+                handle: {
+                  label: 'specialists.domain.title',
+                  module: { ...investigationsModule, parentId: 'investigations' },
+                },
+                element: (
+                  <RequirePermission module={investigationsModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyDomainIntelligencePage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/investigations/:investigationId/intelligence/payment',
+                handle: {
+                  label: 'specialists.payment.title',
+                  module: { ...investigationsModule, parentId: 'investigations' },
+                },
+                element: (
+                  <RequirePermission module={investigationsModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyPaymentIntelligencePage />
+                    </Suspense>
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: '/investigations/:investigationId/intelligence/context',
+                handle: {
+                  label: 'specialists.context.title',
+                  module: { ...investigationsModule, parentId: 'investigations' },
+                },
+                element: (
+                  <RequirePermission module={investigationsModule}>
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <LazyContextualAnalysisPage />
+                    </Suspense>
                   </RequirePermission>
                 ),
               },
