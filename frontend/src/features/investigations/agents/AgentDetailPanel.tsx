@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { AgentExecution, AgentName } from '../../../types/domain/models'
 import { WORKFLOW_AGENT_MAP } from '../../../services/mock/workflowDefinition'
@@ -8,12 +9,21 @@ import {
   statusTone,
 } from '../../dashboard/utils/format'
 
+const specialistAgents = new Set<AgentName>([
+  'website',
+  'domain',
+  'payment',
+  'context',
+])
+
 export function AgentDetailPanel({
   agent,
   execution,
+  investigationId,
 }: {
   agent: AgentName | null
   execution: AgentExecution | undefined
+  investigationId?: string
 }) {
   const { t, i18n } = useTranslation()
 
@@ -141,12 +151,30 @@ export function AgentDetailPanel({
         </div>
       )}
 
-      {(execution?.deferredNotice || def.deferredPhase) && (
-        <Alert tone="info">
-          <strong>{t('agents.detail.deferredNotice')}:</strong>{' '}
-          {execution?.deferredNotice ?? `Phase ${def.deferredPhase}`}
-        </Alert>
-      )}
+      {(execution?.deferredNotice || def.deferredPhase) &&
+        !(
+          investigationId &&
+          specialistAgents.has(agent) &&
+          execution?.status === 'completed'
+        ) && (
+          <Alert tone="info">
+            <strong>{t('agents.detail.deferredNotice')}:</strong>{' '}
+            {execution?.deferredNotice ?? `Phase ${def.deferredPhase}`}
+          </Alert>
+        )}
+
+      {investigationId &&
+        specialistAgents.has(agent) &&
+        execution?.status === 'completed' && (
+          <div className="row">
+            <Link
+              className="btn primary"
+              to={`/investigations/${encodeURIComponent(investigationId)}/intelligence/${agent}`}
+            >
+              {t('specialists.openWorkspace')}
+            </Link>
+          </div>
+        )}
 
       <small>{t('agents.detail.noExternalNote')}</small>
     </Card>
