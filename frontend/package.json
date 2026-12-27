@@ -21,7 +21,10 @@
     "test:risk": "node tests/risk.mjs",
     "test:evidence": "node tests/evidence.mjs",
     "test:reviews": "node tests/reviews.mjs",
-    "test:reports": "node tests/reports.mjs"
+    "test:reports": "node tests/reports.mjs",
+    "test:admin": "node tests/admin.mjs",
+    "test:audit": "node tests/audit.mjs",
+    "test:system": "node tests/system.mjs"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.1",
