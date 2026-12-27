@@ -62,7 +62,7 @@ export function CategoryBarChart({
       onClearSelection={onClearSelection}
       showPercent
       renderChart={() => (
-        <div style={{ width: '100%', height }}>
+        <div style={{ width: '100%', height }} role="img" aria-label={title}>
           <ResponsiveContainer width="100%" height={height}>
             {horizontal ? (
               <BarChart
