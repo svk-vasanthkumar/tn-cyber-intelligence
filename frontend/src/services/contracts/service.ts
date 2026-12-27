@@ -50,6 +50,16 @@ export type OfficerInput = Omit<D.Officer, 'id'>
 export interface Actor {
   officerId: D.Id
 }
+export interface SpecialistResultResponse {
+  investigation: D.Investigation
+  sourceReference: string
+  ownerName: string
+  agent: D.SpecialistAgent
+  availability: D.SpecialistAvailability
+  execution: D.AgentExecution | null
+  record: D.SpecialistResultRecord | null
+  isLegacyHistorical: boolean
+}
 export interface DatabaseInfo {
   version: number
   source: 'mock'
@@ -148,6 +158,11 @@ export interface Services {
     infrastructure(): Promise<D.InfrastructureIntelligence[]>
     payment(indicatorId: D.Id): Promise<D.PaymentIntelligence>
     context(investigationId: D.Id): Promise<D.AIContextualAnalysis>
+    overview(investigationId: D.Id): Promise<D.InvestigationIntelligenceOverview>
+    result(
+      investigationId: D.Id,
+      agent: D.SpecialistAgent,
+    ): Promise<SpecialistResultResponse>
   }
   risk: ReadService<D.RiskAssessment>
   evidence: ReadService<D.EvidenceRecord> & {
