@@ -265,6 +265,11 @@ export function validateDb(value: unknown): asserts value is Db {
   for (const row of d.notifications)
     requireValid(
       typeof row.read === 'boolean' &&
+        (row.recipientId === undefined || officers.has(row.recipientId)) &&
+        (row.readBy === undefined ||
+          (Array.isArray(row.readBy) &&
+            row.readBy.every((id) => officers.has(id)) &&
+            new Set(row.readBy).size === row.readBy.length)) &&
         date(row.createdAt) &&
         oneOf(row.label, [
           'sampleComplaint',
