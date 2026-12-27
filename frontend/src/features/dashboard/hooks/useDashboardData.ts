@@ -38,6 +38,7 @@ export function useDashboardData(
 ) {
   const revision = useSyncExternalStore(subscribe, getRevision)
   const sessionKey = `${officerId ?? ''}:${officerRole ?? ''}`
+  const [trackedSession, setTrackedSession] = useState(sessionKey)
   const [filter, setFilterState] = useState<DashboardFilter>(
     defaultDashboardFilter,
   )
@@ -46,33 +47,18 @@ export function useDashboardData(
     emptyState(sessionKey),
   )
   const requestSeq = useRef(0)
-  const previousSession = useRef(sessionKey)
+
+  // Reset filters when officer or role changes so previous session context never carries over
+  if (trackedSession !== sessionKey) {
+    setTrackedSession(sessionKey)
+    setFilterState(defaultDashboardFilter())
+    setRefreshTick(0)
+  }
 
   useEffect(() => {
-    if (previousSession.current !== sessionKey) {
-      previousSession.current = sessionKey
-      requestSeq.current++
-      setFilterState(defaultDashboardFilter())
-    }
-  }, [sessionKey])
-
-  useEffect(() => {
-    if (!officerId || !officerRole) {
-      setState(emptyState(sessionKey))
-      return
-    }
+    if (!officerId || !officerRole) return
     const currentSeq = ++requestSeq.current
     const isManual = refreshTick > 0
-    setState((prev) =>
-      prev.sessionKey !== sessionKey
-        ? emptyState(sessionKey)
-        : {
-            ...prev,
-            loading: prev.data === null,
-            refreshing: prev.data !== null && isManual,
-            error: prev.data === null ? null : prev.error,
-          },
-    )
 
     void services.dashboard.summary(filter).then(
       (summary) => {
@@ -95,17 +81,23 @@ export function useDashboardData(
           const sameSession = prev.sessionKey === sessionKey
           return {
             sessionKey,
-            data: sameSession && !isManual ? null : sameSession ? prev.data : null,
+            data: sameSession && isManual ? prev.data : null,
             error: failure,
             loading: false,
             refreshing: false,
-            refreshFailed: sameSession && prev.data !== null,
+            refreshFailed: sameSession && isManual && prev.data !== null,
             lastRefreshedAt:
-              sameSession && prev.data !== null ? prev.lastRefreshedAt : null,
+              sameSession && isManual && prev.data !== null
+                ? prev.lastRefreshedAt
+                : null,
           }
         })
       },
     )
+    return () => {
+      // Invalidates this request if dependencies change before it settles
+      if (requestSeq.current === currentSeq) requestSeq.current++
+    }
   }, [sessionKey, officerId, officerRole, filter, revision, refreshTick])
 
   const setFilter = useCallback((next: DashboardFilter) => {
@@ -121,8 +113,13 @@ export function useDashboardData(
   }, [])
 
   const refresh = useCallback(() => {
+    setState((prev) =>
+      prev.sessionKey === sessionKey && prev.data !== null
+        ? { ...prev, refreshing: true }
+        : emptyState(sessionKey),
+    )
     setRefreshTick((tick) => tick + 1)
-  }, [])
+  }, [sessionKey])
 
   // Never surface data belonging to a previous officer session
   const safeState =
