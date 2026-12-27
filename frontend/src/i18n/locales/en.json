@@ -216,6 +216,10 @@
     "sampleComplaint": "Synthetic complaint queued for review",
     "sampleCluster": "Shared indicator group identified in sample records",
     "sampleReport": "Illustrative investigation report prepared",
+    "executionCompleted": "Simulated investigation completed",
+    "executionPartial": "Simulated investigation completed partially",
+    "executionFailed": "Simulated investigation failed",
+    "executionCancelled": "Simulated investigation cancelled",
     "intended": "Intended functionality",
     "planned": "Planned module",
     "later": "Business functionality will be implemented in a subsequent phase.",
@@ -280,7 +284,10 @@
       "duplicate": "Duplicate record",
       "internal": "Internal error",
       "ai-unavailable": "AI model unavailable",
-      "ai-timeout": "AI timeout with fallback"
+      "ai-timeout": "AI timeout with fallback",
+      "recoverable-failure": "Recoverable agent failure (partial)",
+      "terminal-failure": "Terminal required-agent failure",
+      "insufficient-source": "Insufficient source information"
     },
     "entities": {
       "officers": "Officers",
@@ -565,6 +572,8 @@
       "failed": "Failed",
       "cancelled": "Cancelled",
       "timeout": "Timeout",
+      "waiting": "Waiting",
+      "skipped": "Skipped",
       "pending": "Pending extraction",
       "extracted": "Extracted",
       "approved": "Approved",
@@ -1080,7 +1089,7 @@
     }
   },
   "investigations": {
-    "prototypeBanner": "Local prototype investigation management. New investigations remain queued until Phase 4.11; no new AI agent execution or external analysis occurs.",
+    "prototypeBanner": "Local prototype investigation management. Eligible queued investigations can run the simulated ten-agent workflow; no real AI or external analysis occurs.",
     "createAction": "New investigation",
     "detailTitle": "Investigation Details",
     "backToList": "Back to investigations",
@@ -1205,15 +1214,166 @@
       "reportNone": "Not generated yet",
       "reviewNone": "Not reviewed yet",
       "snapshotDiffNote": "Historical scope snapshot captured {{captured}} indicators; current source links {{current}} indicators.",
-      "queuedAgentsNote": "Zero agents have executed yet. Ten-agent workflow execution is introduced in Phase 4.11.",
+      "queuedAgentsNote": "Zero agents have executed yet. Start the simulated ten-agent workflow to inspect live execution.",
       "noFindings": "No analysis findings are available yet.",
       "noRisk": "No preliminary risk assessment recorded yet.",
       "noEvidence": "No evidence records linked to this investigation yet.",
       "noReview": "No officer review decision recorded yet. Review workflows belong to a later phase.",
       "noReport": "No investigation report generated yet.",
-      "deferredNote": "Detailed agent execution, specialist enrichment, risk scoring, evidence verification, review decisions and report exports belong to subsequent phases."
+      "deferredNote": "Detailed specialist enrichment, risk scoring, evidence verification, review decisions and report exports belong to subsequent phases."
     },
     "empty": "No investigations match the current filters.",
     "zero": "No investigations stored yet."
+  },
+  "agents": {
+    "prototypeBanner": "Simulated ten-agent workflow mirroring the verified backend LangGraph sequence. No real AI inference (Ollama), live website access, DNS/WHOIS lookup or payment verification occurs.",
+    "startAction": "Start investigation",
+    "openMonitor": "Open execution monitor",
+    "backToInvestigation": "Back to investigation",
+    "refresh": "Refresh",
+    "selectInvestigation": "Select investigation",
+    "noInvestigations": "No investigations are available to monitor yet.",
+    "notFoundTitle": "Execution record not found",
+    "notFoundBody": "No investigation matches the requested monitor identifier.",
+    "legacyRunningNotice": "This seeded running investigation predates coordinator execution tracking. It remains read-only except for permitted cancellation.",
+    "readOnlyNotice": "Read-only monitoring. Only the owning investigator or an administrator may start or cancel executions.",
+    "fallbackBadge": "Fallback used",
+    "simulatedBadge": "Simulated",
+    "requiredBadge": "Required",
+    "conditionalBadge": "Conditional",
+    "notRunYet": "Not executed yet",
+    "processedProgress": "Processing progress (terminal states)",
+    "successProgress": "Completion progress (succeeded)",
+    "processedCaption": "{{done}} of {{total}} processed",
+    "successCaption": "{{ok}} of {{total}} succeeded",
+    "runId": "Run ID",
+    "workflowVersion": "Workflow version",
+    "scenario": "Execution scenario",
+    "startedAt": "Started (IST)",
+    "lastTransition": "Last updated (IST)",
+    "completedAt": "Completed (IST)",
+    "elapsed": "Elapsed (simulated)",
+    "summary": {
+      "total": "Total agents",
+      "waiting": "Waiting",
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed / Timeout",
+      "skipped": "Skipped",
+      "fallback": "Fallback used",
+      "cancelled": "Cancelled"
+    },
+    "views": {
+      "pipeline": "Agent pipeline",
+      "graph": "Workflow graph",
+      "timeline": "Execution timeline",
+      "table": "Accessible table"
+    },
+    "pipeline": {
+      "title": "Ten-agent execution sequence",
+      "inspect": "Inspect details",
+      "dependencies": "Dependencies"
+    },
+    "graph": {
+      "title": "LangGraph conditional workflow",
+      "subtitle": "Sequential conditional edges verified against backend/app/services/workflow.py (no parallel branches).",
+      "fit": "Fit view",
+      "legend": "Status legend",
+      "tableAlt": "Show accessible table"
+    },
+    "detail": {
+      "title": "Agent Execution Details",
+      "selectHint": "Select any agent in the pipeline, workflow graph or table to inspect its execution metadata and safe summary.",
+      "agentId": "Backend agent ID",
+      "status": "Execution status",
+      "executionMode": "Execution mode",
+      "attempts": "Attempts",
+      "startedAt": "Started (IST)",
+      "completedAt": "Completed (IST)",
+      "elapsed": "Duration (simulated)",
+      "inputCount": "Input records",
+      "outputCategory": "Output category",
+      "fallbackReason": "Fallback reason",
+      "skipReason": "Skip reason",
+      "errorMessage": "Error summary",
+      "warnings": "Warnings",
+      "summaryLabel": "Safe execution summary",
+      "deferredNotice": "Deferred capability",
+      "backendRef": "Backend reference",
+      "noExternalNote": "Outputs are deterministic offline summaries. No external sites, DNS, payment systems or Ollama endpoints are called."
+    },
+    "timeline": {
+      "title": "Execution event timeline (IST)",
+      "filterCategory": "Event category",
+      "filterAgent": "Agent",
+      "allCategories": "All events",
+      "allAgents": "All agents",
+      "empty": "No execution events match the selected filters.",
+      "categories": {
+        "lifecycle": "Lifecycle",
+        "agent": "Agent",
+        "fallback": "Fallback",
+        "error": "Error",
+        "skip": "Skipped",
+        "cancel": "Cancelled"
+      }
+    },
+    "dialog": {
+      "title": "Start simulated investigation?",
+      "description": "This is a simulated investigation. No real AI inference, website access, external intelligence collection or payment verification will occur.",
+      "reference": "Investigation",
+      "source": "Source reference",
+      "complaints": "Linked complaints",
+      "indicators": "Available indicators",
+      "owner": "Owner",
+      "agentCount": "Workflow agents",
+      "scenario": "Simulation scenario",
+      "mode": "Execution mode",
+      "offlineMode": "Offline browser simulation (Phase 4.11)",
+      "adminScenarioNote": "Administrator prototype override for this run only.",
+      "confirm": "Confirm & start",
+      "starting": "Starting...",
+      "startedToast": "Simulated investigation started."
+    },
+    "names": {
+      "complaint": "Complaint Intake",
+      "indicators": "Indicator Extraction",
+      "correlation": "Cross-Complaint Correlation",
+      "website": "Website Inspection",
+      "domain": "Domain Enrichment",
+      "payment": "Payment Analysis",
+      "context": "Contextual AI Analysis",
+      "risk": "Risk Assessment",
+      "evidence": "Evidence Collection",
+      "report": "Report Synthesis"
+    },
+    "descriptions": {
+      "complaint": "Validates the read-only complaint scope snapshot (required).",
+      "indicators": "Reviews canonical indicators and occurrences (required).",
+      "correlation": "Checks shared indicators and existing clusters (read-only).",
+      "website": "Conditional on URL indicators; fixture inspection deferred to Phase 4.12.",
+      "domain": "Conditional on domain/IP indicators; enrichment deferred to Phase 4.12.",
+      "payment": "Conditional on UPI/crypto/keywords; analysis deferred to Phase 4.12.",
+      "context": "Supports deterministic fallback when local AI is unavailable or times out.",
+      "risk": "Checks signal readiness; weighted scoring deferred to Phase 4.13.",
+      "evidence": "Prepares manifest preview; artifact integrity deferred to Phase 4.13.",
+      "report": "Summarizes readiness; review & report generation deferred to Phase 4.14."
+    },
+    "modes": {
+      "deterministic": "Deterministic",
+      "mock": "Offline mock",
+      "fallback": "Deterministic fallback"
+    },
+    "skipReasons": {
+      "no_url_indicators": "No URL indicators in scope",
+      "no_host_indicators": "No domain or IP indicators in scope",
+      "no_payment_signals": "No payment indicators or keywords in scope",
+      "prerequisite_failed": "Required prerequisite failed",
+      "insufficient_source_data": "Insufficient source information"
+    },
+    "fallbackReasons": {
+      "model_unavailable": "Local AI model unavailable (simulated)",
+      "timeout": "Local AI inference timed out (simulated)"
+    }
   }
 }
