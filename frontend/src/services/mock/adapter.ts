@@ -16,6 +16,13 @@ import { allows } from './permissions'
 import { simulate } from './scenarios'
 import { sha256 } from './digest'
 import { buildDashboardSummary } from './dashboard'
+import {
+  COMPLAINT_LIMITS,
+  isValidIsoOrDateInput,
+  normalizeDistrict,
+  validateComplaintFields,
+} from './complaintValidation'
+import { extractIndicatorsDeterministic } from './extraction'
 
 const now = () => new Date().toISOString()
 const id = () => crypto.randomUUID()
@@ -133,6 +140,7 @@ function log(
   resourceType: string,
   resourceId: D.Id | null,
   outcome: D.AuditEvent['outcome'],
+  safeDescription?: string,
 ) {
   db.audit.push({
     id: id(),
@@ -143,9 +151,10 @@ function log(
     resourceId,
     outcome,
     description:
-      outcome === 'success'
+      safeDescription ??
+      (outcome === 'success'
         ? 'Mock operation completed.'
-        : 'Mock operation rejected.',
+        : 'Mock operation rejected.'),
     createdAt: now(),
   })
 }
@@ -202,37 +211,57 @@ async function mutate<T extends { id: D.Id } | void>(
   }
 }
 function complaint(input: ComplaintInput): ComplaintInput {
-  const fields: Record<string, string> = {}
-  const reference =
-    typeof input.reference === 'string' ? input.reference.trim() : ''
-  if (!reference || reference.length > 100) fields.reference = 'invalid'
-  if (
-    typeof input.description !== 'string' ||
-    input.description.trim().length < 10 ||
-    input.description.length > 50000
-  )
-    fields.description = 'invalid'
-  if (
-    typeof input.district !== 'string' ||
-    !input.district.trim() ||
-    input.district.length > 100
-  )
-    fields.district = 'invalid'
-  if (input.category !== null && !D.categories.includes(input.category))
-    fields.category = 'invalid'
-  if (!['manual', 'synthetic', 'import'].includes(input.source))
-    fields.source = 'invalid'
-  if (!['en', 'ta', 'tanglish'].includes(input.language))
-    fields.language = 'invalid'
+  const fields = validateComplaintFields(input)
   if (Object.keys(fields).length) throw new ServiceError('validation', fields)
   return {
-    reference,
+    reference: input.reference.trim(),
     description: input.description,
-    district: input.district.trim(),
+    district: normalizeDistrict(input.district) ?? input.district.trim(),
     category: input.category,
     source: input.source,
     language: input.language,
   }
+}
+function complaintEditLock(
+  db: D.Db,
+  complaintId: D.Id,
+): D.ComplaintEditLockReason {
+  const directInvestigations = db.investigations.filter(
+    (row) =>
+      row.scope.kind === 'complaint' && row.scope.complaintId === complaintId,
+  )
+  const clusterIds = new Set(
+    db.clusters
+      .filter((cluster) => cluster.complaintIds.includes(complaintId))
+      .map((cluster) => cluster.id),
+  )
+  const relatedInvestigations = [
+    ...directInvestigations,
+    ...db.investigations.filter(
+      (row) => row.scope.kind === 'cluster' && clusterIds.has(row.scope.clusterId),
+    ),
+  ]
+  const terminal = relatedInvestigations.filter(
+    (row) => row.status === 'completed' || row.status === 'partial',
+  )
+  if (terminal.length > 0) {
+    const terminalIds = new Set(terminal.map((row) => row.id))
+    const hasReviewOrVerifiedEvidence =
+      db.reviews.some((row) => terminalIds.has(row.investigationId)) ||
+      db.evidence.some(
+        (row) =>
+          terminalIds.has(row.investigationId) && row.integrity === 'verified',
+      )
+    if (hasReviewOrVerifiedEvidence) return 'reviewed_evidence'
+    return 'completed_investigation'
+  }
+  const hasOccurrences = db.occurrences.some(
+    (row) => row.complaintId === complaintId,
+  )
+  if (hasOccurrences || relatedInvestigations.length > 0) {
+    return 'linked_records'
+  }
+  return null
 }
 function duplicateReference(db: D.Db, reference: string, except?: string) {
   if (
@@ -393,13 +422,109 @@ export const mockServices: Services = {
   },
   complaints: {
     ...repository((db) => db.complaints),
+    overview: () =>
+      readOperation('read', (db) => {
+        const occCount = new Map<string, number>()
+        for (const occ of db.occurrences) {
+          occCount.set(occ.complaintId, (occCount.get(occ.complaintId) ?? 0) + 1)
+        }
+        const invCount = new Map<string, number>()
+        for (const inv of db.investigations) {
+          if (inv.scope.kind === 'complaint') {
+            invCount.set(
+              inv.scope.complaintId,
+              (invCount.get(inv.scope.complaintId) ?? 0) + 1,
+            )
+          }
+        }
+        const clusterCount = new Map<string, number>()
+        for (const cluster of db.clusters) {
+          for (const cid of cluster.complaintIds) {
+            clusterCount.set(cid, (clusterCount.get(cid) ?? 0) + 1)
+          }
+        }
+        return db.complaints.map((complaint) => ({
+          complaint,
+          indicatorCount: occCount.get(complaint.id) ?? 0,
+          investigationCount: invCount.get(complaint.id) ?? 0,
+          clusterCount: clusterCount.get(complaint.id) ?? 0,
+        }))
+      }),
+    detail: (key) =>
+      readOperation('detail', (db, _, officer) => {
+        const record = find(db.complaints, key)
+        const indicatorById = new Map(db.indicators.map((item) => [item.id, item]))
+        const occByIndicator = new Map<
+          string,
+          { total: number; complaints: Set<string> }
+        >()
+        for (const occ of db.occurrences) {
+          const entry = occByIndicator.get(occ.indicatorId) ?? {
+            total: 0,
+            complaints: new Set<string>(),
+          }
+          entry.total++
+          entry.complaints.add(occ.complaintId)
+          occByIndicator.set(occ.indicatorId, entry)
+        }
+        const indicators: D.IndicatorOccurrenceWithMeta[] = db.occurrences
+          .filter((occ) => occ.complaintId === key)
+          .map((occurrence) => {
+            const indicator = indicatorById.get(occurrence.indicatorId)
+            if (!indicator) return null
+            const stats = occByIndicator.get(occurrence.indicatorId)
+            return {
+              occurrence,
+              indicator,
+              totalOccurrences: stats?.total ?? 1,
+              complaintCount: stats?.complaints.size ?? 1,
+            }
+          })
+          .filter((item): item is D.IndicatorOccurrenceWithMeta => item !== null)
+        const clusters = db.clusters.filter((cluster) =>
+          cluster.complaintIds.includes(key),
+        )
+        const clusterIds = new Set(clusters.map((cluster) => cluster.id))
+        const investigations = db.investigations
+          .filter(
+            (inv) =>
+              (inv.scope.kind === 'complaint' && inv.scope.complaintId === key) ||
+              (inv.scope.kind === 'cluster' && clusterIds.has(inv.scope.clusterId)),
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        const invIds = new Set(investigations.map((inv) => inv.id))
+        const evidence = db.evidence.filter((ev) => invIds.has(ev.investigationId))
+        const isAdmin = allows(officer.role, 'administer')
+        const activity = db.audit
+          .filter(
+            (row) =>
+              row.resourceType === 'complaint' &&
+              row.resourceId === key &&
+              (isAdmin || row.outcome === 'success'),
+          )
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        const editBlockedReason = complaintEditLock(db, key)
+        const narrativeLocked =
+          db.occurrences.some((occ) => occ.complaintId === key) ||
+          investigations.length > 0
+        return {
+          complaint: record,
+          indicators,
+          clusters,
+          investigations,
+          evidence,
+          activity,
+          narrativeLocked,
+          editBlockedReason,
+        }
+      }),
     create: (input, actor) =>
       mutate(actor, 'investigate', 'create', 'complaint', null, (db) => {
         const data = complaint(input)
         duplicateReference(db, data.reference)
         const item: D.Complaint = {
           ...data,
-          id: id(),
+          id: 'C-' + id().slice(0, 8).toUpperCase(),
           status: 'pending',
           createdAt: now(),
         }
@@ -409,6 +534,13 @@ export const mockServices: Services = {
     update: (key, input, actor) =>
       mutate(actor, 'investigate', 'update', 'complaint', key, (db) => {
         const record = find(db.complaints, key)
+        const lockReason = complaintEditLock(db, key)
+        if (
+          lockReason === 'reviewed_evidence' ||
+          lockReason === 'completed_investigation'
+        ) {
+          throw new ServiceError('conflict', { status: lockReason }, key)
+        }
         const data = complaint(input)
         duplicateReference(db, data.reference, key)
         if (
@@ -418,11 +550,311 @@ export const mockServices: Services = {
               (row) =>
                 row.scope.kind === 'complaint' && row.scope.complaintId === key,
             ))
-        )
-          throw new ServiceError('conflict', undefined, key)
+        ) {
+          throw new ServiceError('conflict', { description: 'locked' }, key)
+        }
         Object.assign(record, data)
         return record
       }),
+    bulkImport: async (rows, mode, actor) => {
+      if (
+        !Array.isArray(rows) ||
+        rows.length === 0 ||
+        rows.length > COMPLAINT_LIMITS.maxImportRows ||
+        (mode !== 'valid_only' && mode !== 'strict')
+      ) {
+        throw new ServiceError('validation')
+      }
+      try {
+        await simulate(
+          await read((db, config) => {
+            identify(db, actor, 'investigate')
+            return config
+          }, true),
+          'write',
+        )
+        return await transact((db) => {
+          const officer = identify(db, actor, 'investigate')
+          const existingRefs = new Set(
+            db.complaints.map((item) => item.reference.toLowerCase()),
+          )
+          const batchRefs = new Set<string>()
+          const accepted: D.Complaint[] = []
+          const results: D.BulkImportRowResult[] = []
+          let duplicateCount = 0
+          let invalidCount = 0
+
+          for (const row of rows) {
+            const ref =
+              typeof row.reference === 'string' ? row.reference.trim() : ''
+            const fields = validateComplaintFields({
+              reference: ref,
+              description: row.description,
+              district: row.district,
+              category: row.category,
+              source: row.source,
+              language: row.language,
+              createdAt: row.createdAt,
+            })
+            if (Object.keys(fields).length > 0) {
+              invalidCount++
+              results.push({
+                rowNumber: row.rowNumber,
+                reference: ref,
+                outcome: 'invalid',
+                reason: Object.entries(fields)
+                  .map(([field, code]) => `${field}:${code}`)
+                  .join(', '),
+              })
+              continue
+            }
+            const refLower = ref.toLowerCase()
+            if (existingRefs.has(refLower) || batchRefs.has(refLower)) {
+              duplicateCount++
+              results.push({
+                rowNumber: row.rowNumber,
+                reference: ref,
+                outcome: 'duplicate',
+                reason: existingRefs.has(refLower)
+                  ? 'reference:duplicate_existing'
+                  : 'reference:duplicate_batch',
+              })
+              continue
+            }
+            batchRefs.add(refLower)
+            const normalizedDate = row.createdAt
+              ? isValidIsoOrDateInput(row.createdAt)
+              : null
+            const created: D.Complaint = {
+              id: 'C-' + id().slice(0, 8).toUpperCase(),
+              reference: ref,
+              description: row.description,
+              district: normalizeDistrict(row.district) ?? row.district.trim(),
+              category: row.category,
+              source: row.source,
+              language: row.language,
+              status: 'pending',
+              createdAt: normalizedDate ?? now(),
+            }
+            accepted.push(created)
+            results.push({
+              rowNumber: row.rowNumber,
+              reference: ref,
+              outcome: 'imported',
+            })
+          }
+
+          const completedAt = now()
+          if (mode === 'strict' && (duplicateCount > 0 || invalidCount > 0)) {
+            log(
+              db,
+              officer,
+              'bulk-import',
+              'complaint',
+              null,
+              'failed',
+              `Strict import rejected (${rows.length} rows; ${invalidCount} invalid, ${duplicateCount} duplicate).`,
+            )
+            return {
+              mode,
+              totalProcessed: rows.length,
+              importedCount: 0,
+              duplicateCount,
+              invalidCount,
+              skippedCount: duplicateCount + invalidCount,
+              completedAt,
+              persisted: false,
+              outcome: 'rejected' as const,
+              rows: results.map((item) =>
+                item.outcome === 'imported'
+                  ? { ...item, outcome: 'invalid' as const, reason: 'batch:strict_rejected' }
+                  : item,
+              ),
+              importedIds: [],
+            }
+          }
+
+          for (const item of accepted) {
+            db.complaints.push(item)
+          }
+          log(
+            db,
+            officer,
+            'bulk-import',
+            'complaint',
+            null,
+            accepted.length > 0 ? 'success' : 'failed',
+            `Imported ${accepted.length} of ${rows.length} records (${duplicateCount} duplicate, ${invalidCount} invalid).`,
+          )
+          return {
+            mode,
+            totalProcessed: rows.length,
+            importedCount: accepted.length,
+            duplicateCount,
+            invalidCount,
+            skippedCount: duplicateCount + invalidCount,
+            completedAt,
+            persisted: accepted.length > 0,
+            outcome:
+              accepted.length === 0
+                ? ('failed' as const)
+                : duplicateCount > 0 || invalidCount > 0
+                  ? ('partial' as const)
+                  : ('completed' as const),
+            rows: results,
+            importedIds: accepted.map((item) => item.id),
+          }
+        })
+      } catch (error) {
+        const failure = knownError(error)
+        try {
+          await transact((db) =>
+            log(
+              db,
+              db.officers.find((row) => {
+                const session = readSession()
+                return (
+                  session &&
+                  session !== 'invalid' &&
+                  remaining(session) > 0 &&
+                  row.id === session.officerId
+                )
+              }),
+              'bulk-import',
+              'complaint',
+              null,
+              failure.status === 403 ? 'denied' : 'failed',
+              'Bulk import failed before persistence.',
+            ),
+          )
+        } catch {
+          /* Storage errors cannot be recorded reliably in the affected store. */
+        }
+        throw failure
+      }
+    },
+    extract: async (key, actor) => {
+      try {
+        await simulate(
+          await read((db, config) => {
+            identify(db, actor, 'investigate')
+            return config
+          }, true),
+          'write',
+        )
+        return await transact((db) => {
+          const officer = identify(db, actor, 'investigate')
+          const record = find(db.complaints, key)
+          const candidates = extractIndicatorsDeterministic(record.description)
+          const completedAt = now()
+          const indicatorByKey = new Map(
+            db.indicators.map((item) => [item.type + ':' + item.normalized, item]),
+          )
+          const existingOccurrences = new Map(
+            db.occurrences
+              .filter((occ) => occ.complaintId === key)
+              .map((occ) => [occ.indicatorId, occ]),
+          )
+          let newlySaved = 0
+          let duplicates = 0
+          const items: D.ExtractionItem[] = []
+
+          for (const candidate of candidates) {
+            const compositeKey = candidate.type + ':' + candidate.normalized
+            let canonical = indicatorByKey.get(compositeKey)
+            if (!canonical) {
+              canonical = {
+                id: 'IND-' + id().slice(0, 8).toUpperCase(),
+                type: candidate.type,
+                normalized: candidate.normalized,
+              }
+              db.indicators.push(canonical)
+              indicatorByKey.set(compositeKey, canonical)
+            }
+            const existingOcc = existingOccurrences.get(canonical.id)
+            if (existingOcc) {
+              duplicates++
+              items.push({
+                indicatorId: canonical.id,
+                occurrenceId: existingOcc.id,
+                type: canonical.type,
+                value: candidate.value,
+                normalized: canonical.normalized,
+                context: candidate.context,
+                status: 'existing',
+              })
+            } else {
+              const occ: D.IndicatorOccurrence = {
+                id: key + '-' + canonical.id,
+                indicatorId: canonical.id,
+                complaintId: key,
+                value: candidate.value,
+                createdAt: completedAt,
+              }
+              db.occurrences.push(occ)
+              existingOccurrences.set(canonical.id, occ)
+              newlySaved++
+              items.push({
+                indicatorId: canonical.id,
+                occurrenceId: occ.id,
+                type: canonical.type,
+                value: candidate.value,
+                normalized: canonical.normalized,
+                context: candidate.context,
+                status: 'created',
+              })
+            }
+          }
+
+          record.status = 'extracted'
+          log(
+            db,
+            officer,
+            'extract',
+            'complaint',
+            key,
+            'success',
+            `Preliminary extraction completed (${candidates.length} detected, ${newlySaved} saved, ${duplicates} existing).`,
+          )
+          return {
+            complaintId: record.id,
+            reference: record.reference,
+            totalDetected: candidates.length,
+            newlySaved,
+            duplicates,
+            status: 'extracted' as const,
+            completedAt,
+            preliminary: true as const,
+            indicators: items,
+          }
+        })
+      } catch (error) {
+        const failure = knownError(error)
+        try {
+          await transact((db) =>
+            log(
+              db,
+              db.officers.find((row) => {
+                const session = readSession()
+                return (
+                  session &&
+                  session !== 'invalid' &&
+                  remaining(session) > 0 &&
+                  row.id === session.officerId
+                )
+              }),
+              'extract',
+              'complaint',
+              key,
+              failure.status === 403 ? 'denied' : 'failed',
+            ),
+          )
+        } catch {
+          /* Storage errors cannot be recorded reliably in the affected store. */
+        }
+        throw failure
+      }
+    },
     remove: (key, actor) =>
       mutate(actor, 'investigate', 'delete', 'complaint', key, (db) => {
         find(db.complaints, key)
