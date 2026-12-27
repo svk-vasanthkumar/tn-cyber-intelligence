@@ -15,6 +15,15 @@ export const noticeRoutes = {
   complaint: '/complaints',
   cluster: '/intelligence/correlation',
   report: '/reports',
+  investigation: '/investigations',
+}
+export function noticeDestination(resource: {
+  kind: keyof typeof noticeRoutes
+  id: string
+}) {
+  return resource.kind === 'investigation'
+    ? `/investigations/${encodeURIComponent(resource.id)}`
+    : noticeRoutes[resource.kind]
 }
 
 export function useNotifications() {
