@@ -95,9 +95,7 @@ export function ChartCard({
             <EmptyState title={t('dashboard.noChartData')} />
           </div>
         ) : view === 'chart' ? (
-          <div className="dash-chart-body" role="img" aria-label={title}>
-            {renderChart()}
-          </div>
+          <div className="dash-chart-body">{renderChart()}</div>
         ) : (
           <div className="table-wrap">
             <table className="dash-table">
