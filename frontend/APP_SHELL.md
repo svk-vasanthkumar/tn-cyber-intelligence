@@ -41,7 +41,7 @@ Edit src/config/navigation.ts to add a module. It supplies stable IDs, paths, gr
 
 ## Prototype content
 
-The dashboard presents four illustrative figures, synthetic activity, module links and simulated system information. Business pages use ModulePlaceholder and translated descriptions. Settings apply directly through the shared preferences store. The notification drawer and page share in-memory read state. The list supports a read action, a mark-all action, an unread filter and links back to relevant prototype modules. Reloading restores the initial notification sample state.
+The dashboard presents four illustrative figures, synthetic activity, module links and simulated system information. Business pages use ModulePlaceholder and translated descriptions. Settings apply directly through the shared preferences store. The notification drawer and page share the persisted mock notification service. The list supports a read action, a mark-all action, an unread filter and links back to relevant prototype modules. See [MOCK_ARCHITECTURE.md](MOCK_ARCHITECTURE.md).
 
 All data in this phase is local and illustrative. Real sessions, permissions, case data and services are planned for subsequent phases.
 
