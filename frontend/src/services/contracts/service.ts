@@ -164,9 +164,18 @@ export interface Services {
       agent: D.SpecialistAgent,
     ): Promise<SpecialistResultResponse>
   }
-  risk: ReadService<D.RiskAssessment>
+  risk: ReadService<D.RiskAssessment> & {
+    overview(): Promise<D.RiskOverviewItem[]>
+    detail(investigationId: D.Id): Promise<D.InvestigationRiskDetail>
+  }
   evidence: ReadService<D.EvidenceRecord> & {
+    overview(): Promise<D.EvidenceOverviewItem[]>
+    detail(id: D.Id): Promise<D.EvidenceDetailView>
     verify(id: D.Id, actor: Actor): Promise<D.EvidenceIntegrityResult>
+    batchVerify(
+      ids: D.Id[],
+      actor: Actor,
+    ): Promise<D.EvidenceIntegrityResult[]>
     download(id: D.Id): Promise<Blob>
   }
   reviews: ReadService<D.OfficerReview> & {
