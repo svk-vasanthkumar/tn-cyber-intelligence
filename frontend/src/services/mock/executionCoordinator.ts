@@ -684,3 +684,16 @@ export async function recoverActiveExecutions(): Promise<string[]> {
 export function hasRecoveredOnce(): boolean {
   return recoveryStarted
 }
+
+/**
+ * Cancel every pending simulation timer in this tab.
+ * Invoked before prototype database reset to prevent late writes after reset.
+ */
+export function cancelAllActiveTimers(): number {
+  const count = activeRuns.size
+  for (const entry of activeRuns.values()) {
+    clearTimeout(entry.timer)
+  }
+  activeRuns.clear()
+  return count
+}
