@@ -81,8 +81,16 @@ export interface Services {
     setActive(id: D.Id, active: boolean, actor: Actor): Promise<D.Officer>
   }
   complaints: ReadService<D.Complaint> & {
+    overview(): Promise<D.ComplaintOverviewItem[]>
+    detail(id: D.Id): Promise<D.ComplaintDetail>
     create(input: ComplaintInput, actor: Actor): Promise<D.Complaint>
     update(id: D.Id, input: ComplaintInput, actor: Actor): Promise<D.Complaint>
+    bulkImport(
+      rows: D.BulkImportRowInput[],
+      mode: D.BulkImportMode,
+      actor: Actor,
+    ): Promise<D.BulkImportResult>
+    extract(id: D.Id, actor: Actor): Promise<D.ExtractionResult>
     remove(id: D.Id, actor: Actor): Promise<void>
   }
   indicators: ReadService<D.DigitalIndicator> & {
