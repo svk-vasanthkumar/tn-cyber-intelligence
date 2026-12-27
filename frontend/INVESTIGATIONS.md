@@ -50,6 +50,7 @@ Reuses `allows(role, permission)` from `src/services/mock/permissions.ts`:
 - [DASHBOARD.md](DASHBOARD.md): dashboards automatically refresh investigation counts/distributions via database revision subscriptions and link investigation references to `/investigations/:id`.
 - [SPECIALIST_INTELLIGENCE.md](SPECIALIST_INTELLIGENCE.md): the Findings tab links directly to `/investigations/:id/intelligence` and the four specialist workspaces (`website`, `domain`, `payment`, `context`).
 - [RISK_ASSESSMENT.md](RISK_ASSESSMENT.md) and [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md): the Risk & Evidence tab links directly to `/investigations/:id/risk` and `/evidence?investigationId=:id`.
+- [OFFICER_REVIEW.md](OFFICER_REVIEW.md) and [REPORT_GENERATION.md](REPORT_GENERATION.md): eligible completed/partial investigations expose **Submit for review**, review links, and versioned report generation.
 
 ## Verification
 
