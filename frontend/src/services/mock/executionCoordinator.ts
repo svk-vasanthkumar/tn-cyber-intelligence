@@ -9,11 +9,13 @@ import type {
 } from '../../types/domain/models'
 import { ServiceError, type Actor } from '../contracts/service'
 import { read, transact } from './database'
+import { sha256 } from './digest'
 import {
   buildSimulationContext,
   runSimulatedAgent,
   shouldSkipAgent,
 } from './executionHandlers'
+import { resolveWebsiteFixture } from './specialists/fixtures'
 import { INVESTIGATION_LIMITS } from './investigationValidation'
 import { allows } from './permissions'
 import {
@@ -112,6 +114,37 @@ async function advanceExecutionStep(
   expectedAgent: AgentName,
 ): Promise<void> {
   try {
+    // Precompute Web Crypto SHA-256 digests for website HTML fixtures outside the sync transaction.
+    let htmlHashes: Map<string, string> | undefined
+    if (expectedAgent === 'website') {
+      const urls = await read((db) => {
+        const inv = db.investigations.find((item) => item.id === investigationId)
+        if (!inv || inv.status !== 'running') return []
+        const ctx = buildSimulationContext(
+          db,
+          inv,
+          inv.executionRun?.scenario ?? 'normal',
+        )
+        return ctx.indicators
+          .filter((i) => i.type === 'url')
+          .slice(0, 50)
+          .map((i) => i.normalized)
+      })
+      const uniqueFixtures = new Map<string, string>()
+      for (const u of urls) {
+        const fix = resolveWebsiteFixture(u)
+        if (fix && !uniqueFixtures.has(fix.fixtureId)) {
+          uniqueFixtures.set(fix.fixtureId, fix.html)
+        }
+      }
+      if (uniqueFixtures.size > 0) {
+        htmlHashes = new Map()
+        for (const [fixtureId, html] of uniqueFixtures.entries()) {
+          htmlHashes.set(fixtureId, await sha256(html))
+        }
+      }
+    }
+
     const nextSchedule = await transact<{ agent: AgentName; delayMs: number } | null>(
       (db) => {
         const inv = db.investigations.find((item) => item.id === investigationId)
@@ -135,12 +168,29 @@ async function advanceExecutionStep(
         if (!currentExec) return null
 
         const ctx = buildSimulationContext(db, inv, run.scenario)
-        const outcome = runSimulatedAgent(currentExec.agent, ctx)
         const finishedAt = now()
+        const outcome = runSimulatedAgent(currentExec.agent, ctx, {
+          runId,
+          analyzedAt: finishedAt,
+          htmlHashes,
+        })
         const elapsedMs = Math.max(
           0,
           Date.parse(finishedAt) - Date.parse(currentExec.startedAt),
         )
+
+        if (outcome.specialistResult) {
+          db.specialistResults ??= []
+          const exists = db.specialistResults.some(
+            (row) =>
+              row.investigationId === investigationId &&
+              row.agent === outcome.specialistResult!.agent &&
+              row.runId === runId,
+          )
+          if (!exists) {
+            db.specialistResults.push(outcome.specialistResult)
+          }
+        }
 
         currentExec.status = outcome.status
         currentExec.attempts = outcome.attempts
