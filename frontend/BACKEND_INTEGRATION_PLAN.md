@@ -45,3 +45,8 @@ React Pages → Existing Service Contracts (src/services/contracts/service.ts)
 3. **Security transport**: Use server-issued session tokens or HttpOnly cookies; enforce authorization on FastAPI, never trusting client role claims.
 4. **Binary & multipart flows**: Dedicated handlers for CSV/XLSX multipart upload, authenticated evidence Blob download, and shaped server PDF download.
 5. **Preserve officer governance**: Never weaken self-review prohibition or fresh SHA-256 approval verification when connecting to the backend.
+
+## Phase 5.1 Integration Status
+
+- **Completed (Phase 5.1)**: Runtime configuration (`src/config/runtime.ts`), Vite `/api/v1` dev proxy, typed Fetch HTTP client (`src/services/http/client.ts`), error normalization (`errors.ts`), `TokenProvider` foundation (`tokenProvider.ts`), runtime-validated `GET /api/v1/health` DTO/mapper, `API_CAPABILITIES` registry, mode-isolated adapter factory, and `/connection` status workspace. See [API_CLIENT.md](API_CLIENT.md) and [DATA_MODES.md](DATA_MODES.md).
+- **Pending (Phase 5.2+)**: Real login/logout/session restoration (`POST /api/v1/auth/login`, `/logout`), complaints/uploads (5.3), indicators/correlation (5.4), investigations/agents (5.5), specialists/risk (5.6), evidence (5.7), reviews/reports (5.8), audit/dashboard (5.9).
