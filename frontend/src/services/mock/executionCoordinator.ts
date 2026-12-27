@@ -21,6 +21,7 @@ import {
   buildEvidenceArtifacts,
   type PreparedArtifact,
 } from './artifacts/artifactBuilder'
+import { buildReportSnapshot } from './reports/reportBuilder'
 import { INVESTIGATION_LIMITS } from './investigationValidation'
 import { allows } from './permissions'
 import {
@@ -285,6 +286,48 @@ async function advanceExecutionStep(
           }
           currentExec.summary = `Persisted ${storedCount} synthetic evidence artifact(s) (${totalBytes} UTF-8 bytes) with Web Crypto SHA-256 digests.`
           delete currentExec.deferredNotice
+        }
+
+        // Phase 4.14: Persist preliminary unreviewed report snapshot atomically on report stage.
+        if (currentExec.agent === 'report' && outcome.status === 'completed') {
+          const repId = `${investigationId}-REP-${runId}`
+          if (!db.reports.some((r) => r.id === repId)) {
+            const existingVersions = db.reports.filter(
+              (r) => r.investigationId === investigationId,
+            )
+            const version = existingVersions.length + 1
+            const prev = existingVersions.sort(
+              (a, b) => (b.version ?? 1) - (a.version ?? 1),
+            )[0]
+            const { summary, snapshot } = buildReportSnapshot({
+              db,
+              investigation: inv,
+              reportId: repId,
+              version,
+              reportType: 'preliminary',
+              generatedAt: finishedAt,
+              language: 'en',
+              review: null,
+            })
+            db.reports.push({
+              id: repId,
+              investigationId,
+              reviewId: null,
+              classification: 'preliminary',
+              summary,
+              createdAt: finishedAt,
+              version,
+              reportType: 'preliminary',
+              runId,
+              generatedBy: run.initiatedBy,
+              language: 'en',
+              previousReportId: prev?.id ?? null,
+              snapshot,
+              synthetic: true,
+            })
+            currentExec.summary = `Generated preliminary unreviewed report ${repId} (v${version}). Officer verification required.`
+            delete currentExec.deferredNotice
+          }
         }
 
         currentExec.status = outcome.status
