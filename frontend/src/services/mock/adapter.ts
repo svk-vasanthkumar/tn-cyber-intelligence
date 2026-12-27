@@ -10,7 +10,8 @@ import {
   type Services,
 } from '../contracts/service'
 import { databaseInfo, read, reset, transact, validateConfig } from './database'
-import { verifyDemo } from './authentication'
+import { readSession, remaining } from './session'
+import { demoAccounts, verifyDemo } from './authentication'
 import { allows } from './permissions'
 import { simulate } from './scenarios'
 import { sha256 } from './digest'
@@ -70,27 +71,60 @@ function paginate<T extends { id: D.Id }>(
 }
 async function readOperation<T>(
   kind: 'read' | 'detail' | 'ai',
-  action: (db: D.Db, config: D.MockConfig) => T,
+  action: (db: D.Db, config: D.MockConfig, officer: D.Officer) => T,
+  permission: D.Permission = 'read',
 ): Promise<T> {
+  const officerId = await read((db) => currentOfficer(db, permission).id, true)
   await simulate(await read((_, config) => config), kind)
-  return read(action)
+  return read((db, config) => {
+    const officer = identify(db, { officerId }, permission)
+    return action(db, config, officer)
+  }, true)
 }
 function repository<T extends { id: D.Id }>(
-  select: (db: D.Db) => T[],
+  select: (db: D.Db, officer: D.Officer) => T[],
+  permission: D.Permission = 'read',
 ): ReadService<T> {
   return {
-    list: (query) => readOperation('read', (db) => paginate(select(db), query)),
-    get: (key) => readOperation('detail', (db) => find(select(db), key)),
+    list: (query) =>
+      readOperation(
+        'read',
+        (db, _, officer) => paginate(select(db, officer), query),
+        permission,
+      ),
+    get: (key) =>
+      readOperation(
+        'detail',
+        (db, _, officer) => find(select(db, officer), key),
+        permission,
+      ),
   }
 }
-function identify(db: D.Db, actor: Actor, permission: D.Permission) {
+function currentOfficer(db: D.Db, permission: D.Permission = 'read') {
+  const session = readSession()
+  if (!session || session === 'invalid' || remaining(session) <= 0)
+    throw new ServiceError('unauthorised')
   const officer = db.officers.find(
-    (row) => row.id === actor?.officerId && row.active,
+    (row) => row.id === session.officerId && row.active,
   )
   if (!officer) throw new ServiceError('unauthorised')
   if (!allows(officer.role, permission)) throw new ServiceError('forbidden')
+  return {
+    id: officer.id,
+    username: officer.username,
+    name: officer.name,
+    role: officer.role,
+    active: officer.active,
+  }
+}
+
+function identify(db: D.Db, actor: Actor, permission: D.Permission) {
+  const officer = currentOfficer(db)
+  if (officer.id !== actor?.officerId || !allows(officer.role, permission))
+    throw new ServiceError('forbidden')
   return officer
 }
+
 function log(
   db: D.Db,
   actor: D.Officer | undefined,
@@ -126,7 +160,13 @@ async function mutate<T extends { id: D.Id } | void>(
   change: (db: D.Db, officer: D.Officer) => T,
 ): Promise<T> {
   try {
-    await simulate(await read((_, config) => config), 'write')
+    await simulate(
+      await read((db, config) => {
+        identify(db, actor, permission)
+        return config
+      }, true),
+      'write',
+    )
     return await transact((db) => {
       const officer = identify(db, actor, permission)
       const result = change(db, officer)
@@ -139,7 +179,15 @@ async function mutate<T extends { id: D.Id } | void>(
       await transact((db) =>
         log(
           db,
-          db.officers.find((row) => row.id === actor?.officerId),
+          db.officers.find((row) => {
+            const session = readSession()
+            return (
+              session &&
+              session !== 'invalid' &&
+              remaining(session) > 0 &&
+              row.id === session.officerId
+            )
+          }),
           action,
           type,
           resource,
@@ -243,21 +291,61 @@ function indicator(db: D.Db, key: D.Id, type: D.IndicatorType) {
   return item.normalized
 }
 
+function visibleNotification(notice: D.Notification, officer: D.Officer) {
+  return (
+    (!notice.recipientId || notice.recipientId === officer.id) &&
+    allows(officer.role, 'read')
+  )
+}
+function markRead(notice: D.Notification, officerId: D.Id) {
+  if (!notice.read && !notice.readBy?.includes(officerId))
+    notice.readBy = [...(notice.readBy ?? []), officerId]
+}
+
 export const mockServices: Services = {
   authentication: {
-    async verify(username, password) {
+    current: () => read((db) => currentOfficer(db), true),
+    demoAccounts,
+    async record(event, route) {
+      const record = readSession()
+      const officerId =
+        record && record !== 'invalid' ? record.officerId : undefined
+      await transact((db) =>
+        log(
+          db,
+          db.officers.find((row) => row.id === officerId),
+          event,
+          'authentication',
+          event === 'route-denied' &&
+            route &&
+            /^\/[a-z0-9/-]{1,55}$/.test(route)
+            ? route
+            : null,
+          event === 'route-denied'
+            ? 'denied'
+            : event === 'invalid-session'
+              ? 'failed'
+              : 'success',
+        ),
+      )
+    },
+    async verify(username, password, recovery = false) {
       let session: D.AuthenticationSession
       try {
-        await simulate(await read((_, config) => config), 'auth')
-        session = await read((db) => verifyDemo(db, username, password))
+        if (!recovery) await simulate(await read((_, config) => config), 'auth')
+        session = await read((db) => verifyDemo(db, username, password), true)
+        if (recovery && !allows(session.officer.role, 'administer'))
+          throw new ServiceError('forbidden')
       } catch (error) {
         const failure = knownError(error)
         try {
           await transact((db) =>
             log(
               db,
-              undefined,
-              'verify',
+              failure.code === 'disabled'
+                ? db.officers.find((row) => row.id === failure.resource)
+                : undefined,
+              failure.code === 'disabled' ? 'login-disabled' : 'login-failed',
               'authentication',
               null,
               failure.status === 403 ? 'denied' : 'failed',
@@ -269,20 +357,29 @@ export const mockServices: Services = {
         throw failure
       }
       await transact((db) =>
-        log(db, session.officer, 'verify', 'authentication', null, 'success'),
+        log(
+          db,
+          session.officer,
+          recovery ? 'login-recovery' : 'login',
+          'authentication',
+          null,
+          'success',
+        ),
       )
       return session
     },
   },
   officers: {
-    ...repository((db) =>
-      db.officers.map(({ id, username, name, role, active }) => ({
-        id,
-        username,
-        name,
-        role,
-        active,
-      })),
+    ...repository(
+      (db) =>
+        db.officers.map(({ id, username, name, role, active }) => ({
+          id,
+          username,
+          name,
+          role,
+          active,
+        })),
+      'administer',
     ),
     create: (input, actor) =>
       mutate(actor, 'administer', 'create', 'officer', null, (db) => {
@@ -548,7 +645,7 @@ export const mockServices: Services = {
     async decide(key, decision, comment, actor) {
       const assets =
         decision === 'approved'
-          ? await read((db) =>
+          ? await readOperation('read', (db) =>
               db.evidence
                 .filter((item) => item.investigationId === key)
                 .map((item) => evidenceInput(db, item.id)),
@@ -623,36 +720,59 @@ export const mockServices: Services = {
       }),
   },
   notifications: {
-    ...repository((db) => db.notifications),
+    ...repository((db, officer) =>
+      db.notifications
+        .filter((row) => visibleNotification(row, officer))
+        .map((row) => ({
+          ...row,
+          read: row.read || row.readBy?.includes(officer.id) === true,
+          readBy: undefined,
+        })),
+    ),
     mark: async (key) => {
       await simulate(await read((_, config) => config), 'write')
       await transact((db) => {
-        find(db.notifications, key).read = true
+        const officer = currentOfficer(db)
+        const notice = find(
+          db.notifications.filter((row) => visibleNotification(row, officer)),
+          key,
+        )
+        markRead(notice, officer.id)
       })
     },
     markAll: async () => {
       await simulate(await read((_, config) => config), 'write')
       await transact((db) => {
-        for (const row of db.notifications) row.read = true
+        const officer = currentOfficer(db)
+        for (const row of db.notifications)
+          if (visibleNotification(row, officer)) markRead(row, officer.id)
       })
     },
     unread: () =>
       readOperation(
         'read',
-        (db) => db.notifications.filter((row) => !row.read).length,
+        (db, _, officer) =>
+          db.notifications.filter(
+            (row) =>
+              visibleNotification(row, officer) &&
+              !row.read &&
+              !row.readBy?.includes(officer.id),
+          ).length,
       ),
   },
   dashboard: {
     summary: () =>
-      readOperation('read', (db) => ({
+      readOperation('read', (db, _, officer) => ({
         totalComplaints: db.complaints.length,
         totalIndicators: db.indicators.length,
         totalInvestigations: db.investigations.length,
-        pendingReviews: db.investigations.filter(
-          (row) =>
-            availableResults(row) &&
-            !db.reviews.some((review) => review.investigationId === row.id),
-        ).length,
+        pendingReviews: allows(officer.role, 'review')
+          ? db.investigations.filter(
+              (row) =>
+                availableResults(row) &&
+                !db.reviews.some((review) => review.investigationId === row.id),
+            ).length
+          : 0,
         evidenceCount: db.evidence.length,
         reportCount: db.reports.length,
         byCategory: counts(
@@ -663,7 +783,16 @@ export const mockServices: Services = {
         byDate: counts(db.complaints, (row) => row.createdAt.slice(0, 10)),
         byStatus: counts(db.investigations, (row) => row.status),
         byRisk: counts(db.risk, (row) => row.level),
-        recentActivity: [...db.audit]
+        recentActivity: db.audit
+          .filter(
+            (row) =>
+              row.outcome === 'success' &&
+              (['complaint', 'investigation', 'report', 'evidence'].includes(
+                row.resourceType,
+              ) ||
+                (row.resourceType === 'review' &&
+                  allows(officer.role, 'review'))),
+          )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
           .slice(0, 8),
       })),
@@ -673,14 +802,22 @@ export const mockServices: Services = {
     localAI: () => readOperation('read', (db) => find(db.system, 'local-ai')),
   },
   prototype: {
-    info: databaseInfo,
+    info: async () => {
+      await read((db) => currentOfficer(db, 'administer'), true)
+      return databaseInfo()
+    },
     configure: async (config) => {
       validateConfig(config)
-      await transact((_, current) => {
+      await transact((db, current) => {
+        const officer = currentOfficer(db, 'administer')
+        log(db, officer, 'configure', 'prototype', null, 'success')
         current.latencyMs = config.latencyMs
         current.scenario = config.scenario
       })
     },
-    reset,
+    reset: (action, confirmed) =>
+      reset(action, confirmed, (db) => {
+        currentOfficer(db, 'administer')
+      }),
   },
 }
