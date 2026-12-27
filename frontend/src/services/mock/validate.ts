@@ -49,7 +49,7 @@ const fields = {
   audit: ['action', 'resourceType', 'outcome', 'description'],
   notifications: ['label'],
   system: ['status'],
-} satisfies Record<keyof Db, string[]>
+} satisfies Record<Exclude<keyof Db, 'specialistResults'>, string[]>
 
 export function validateDb(value: unknown): asserts value is Db {
   requireValid(typeof value === 'object' && value !== null)
@@ -67,7 +67,7 @@ export function validateDb(value: unknown): asserts value is Db {
     unique(rows.map((row) => row.id))
   }
   const d = value as Db
-  const ids = <K extends keyof Db>(table: K) =>
+  const ids = <K extends Exclude<keyof Db, 'specialistResults'>>(table: K) =>
     new Set(d[table].map((row) => row.id))
   const officers = ids('officers'),
     complaints = ids('complaints'),
