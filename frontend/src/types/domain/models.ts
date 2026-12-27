@@ -192,6 +192,24 @@ export interface AIContextualAnalysis {
   summary: string
 }
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical'
+export type RiskDimension =
+  | 'website'
+  | 'domain'
+  | 'payment'
+  | 'correlation'
+  | 'context'
+export interface RiskContribution {
+  dimension: RiskDimension
+  flagCode: string
+  reason: string
+  weight: number
+  points: number
+  reference: string
+  agent: AgentName
+  observationId?: Id
+  complaintIds: Id[]
+  indicatorIds: Id[]
+}
 export interface RiskFlag {
   findingId: Id
   reason: string
@@ -204,18 +222,52 @@ export interface RiskAssessment {
   level: RiskLevel
   flags: RiskFlag[]
   createdAt: IsoDate
+  runId?: Id
+  modelVersion?: string
+  rawScore?: number
+  capped?: boolean
+  dimensions?: Record<RiskDimension, number | null>
+  contributions?: RiskContribution[]
+  coverage?: RiskDimension[]
+  missing?: string[]
+  deduplicatedFlags?: string[]
+  interpretation?: string
+  verificationStatus?: 'preliminary_unverified'
+  limitations?: string[]
 }
+export type EvidenceArtifactType =
+  | 'complaint_scope'
+  | 'indicators'
+  | 'correlation'
+  | 'website'
+  | 'website_html'
+  | 'domain'
+  | 'payment'
+  | 'context'
+  | 'risk'
+  | 'results'
+  | 'legacy'
 export interface EvidenceRecord {
   id: Id
   investigationId: Id
   sourceReference: string
   contentReference: Id
-  kind: 'synthetic_text' | 'synthetic_html'
-  contentType: 'text/plain' | 'text/html'
+  kind: 'synthetic_text' | 'synthetic_html' | 'synthetic_json'
+  contentType: 'text/plain' | 'text/html' | 'application/json'
   bytes: number
   sha256: string
   collectedAt: IsoDate
   integrity: 'unchecked' | 'verified' | 'modified'
+  runId?: Id
+  fileName?: string
+  artifactType?: EvidenceArtifactType
+  sourceAgent?: AgentName | 'legacy'
+  sourceRecordId?: Id
+  relatedComplaintIds?: Id[]
+  relatedIndicatorIds?: Id[]
+  lastVerifiedAt?: IsoDate | null
+  lastComputedSha256?: string | null
+  synthetic?: true
 }
 export interface EvidenceContent {
   id: Id
@@ -225,6 +277,51 @@ export interface EvidenceIntegrityResult {
   evidenceId: Id
   intact: boolean
   computedSha256: string
+  payloadMissing?: boolean
+  byteSize?: number
+  verifiedAt?: IsoDate
+}
+export interface RiskOverviewItem {
+  investigation: Investigation
+  sourceReference: string
+  ownerName: string
+  assessment: RiskAssessment | null
+  availability:
+    | 'not_assessed'
+    | 'waiting'
+    | 'running'
+    | 'available'
+    | 'partial_inputs'
+    | 'failed'
+    | 'historical_incomplete'
+  coverageCount: number
+  contributionCount: number
+  isHistorical: boolean
+}
+export interface InvestigationRiskDetail {
+  item: RiskOverviewItem
+  execution: AgentExecution | null
+  policySnapshot: {
+    weights: Record<string, number>
+    thresholds: readonly [number, number, number]
+    version: string
+  }
+}
+export interface EvidenceOverviewItem {
+  record: EvidenceRecord
+  sourceReference: string
+  investigationStatus: InvestigationStatus
+  ownerName: string
+  payloadAvailable: boolean
+  isHistorical: boolean
+}
+export interface EvidenceDetailView {
+  item: EvidenceOverviewItem
+  contentText: string | null
+  contentTruncated: boolean
+  activity: AuditEvent[]
+  downloadAllowed: boolean
+  downloadFileName: string
 }
 export type ReviewDecision = 'approved' | 'returned'
 export interface OfficerReview {
