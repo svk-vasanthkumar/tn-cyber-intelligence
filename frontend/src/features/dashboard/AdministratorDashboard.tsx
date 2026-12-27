@@ -269,7 +269,7 @@ export function AdministratorDashboard({
               </Link>
             </div>
             <Alert tone="warning">{t('dashboard.simulatedHealthNotice')}</Alert>
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table className="dash-table">
                 <thead>
                   <tr>
@@ -317,7 +317,7 @@ export function AdministratorDashboard({
                 {t('dashboard.openModule')}
               </Link>
             </div>
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0}>
               <table className="dash-table">
                 <thead>
                   <tr>
@@ -365,7 +365,7 @@ export function AdministratorDashboard({
                 <EmptyState title={t('dashboard.noRecords')} />
               </div>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0}>
                 <table className="dash-table">
                   <thead>
                     <tr>
