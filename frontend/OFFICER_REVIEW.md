@@ -25,4 +25,4 @@ Phase 4.14 implements the independent officer review workflow aligned with `back
 
 ## Limitations
 
-An approved review does **not** establish criminal liability or authorize enforcement. Browser-stored review history and audit records are prototype data, not immutable legal records.
+An approved review does **not** establish criminal liability or authorize enforcement. Browser-stored review history and audit records are prototype data, not immutable legal records. Officer role changes, deactivation, and session invalidation are documented in [ADMINISTRATION.md](ADMINISTRATION.md); historical review records remain preserved when an officer becomes inactive.
