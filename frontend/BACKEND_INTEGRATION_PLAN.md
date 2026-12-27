@@ -1,0 +1,47 @@
+# Backend Integration Plan (Phase 5 Preparation)
+
+Verified read-only against `backend/main.py`, `backend/app/api/*.py`, `backend/app/core/security.py`, `backend/app/core/config.py`, `backend/app/agents/*.py`, and `docs/openapi.json`.
+
+**Verified operation count:** **37** backend API operations across **35** paths (36 `@router.*` handlers + 1 `@app.get("/")` in `backend/main.py`). No backend files were modified.
+
+## Readiness Classifications
+
+1. **Directly supported**: Endpoint exists with matching semantics.
+2. **DTO conversion required**: Endpoint exists; ID types, pagination, or field names must be mapped.
+3. **Combine endpoints**: Frontend view joins multiple backend reads.
+4. **Prototype-only**: No matching backend endpoint in current snapshot.
+5. **Proposed backend change**: Requires explicit approval before changing FastAPI/SQLite.
+
+## Key Backend-to-Frontend Mapping & Gaps
+
+| Area | Backend Operations | Classification | Required DTO / Integration Notes |
+|---|---|---|---|
+| System root & health | `GET /`, `GET /api/v1/health` | DTO conversion | Map readiness response; do not show synthetic `db.system` rows in real mode. |
+| Auth & officers | `POST /auth/login`, `POST /auth/logout`, `POST /auth/officers` | DTO conversion + Prototype-only | Backend uses Argon2id + bearer tokens (`TN_TOKEN_MINUTES`, default 60m). **Prototype-only:** officer list/detail/edit/role-change/deactivate/password-reset/last-admin/sessionVersion. **Proposal:** add admin officer management endpoints if required in Phase 5. |
+| Complaints | `POST /complaints/`, `GET /complaints/`, `GET /complaints/{complaint_id}` | DTO conversion | Map `reference` ↔ `complaint_ref`, string ID ↔ integer `complaint_id`, `offset` ↔ `skip`. `district` and `language` are frontend-local metadata unless added to backend schema. Editing has no backend endpoint. |
+| Bulk uploads | `POST /uploads/complaints` | DTO conversion | Switch from local CSV/XLSX parser (`1,000`-row mock limit) to `multipart/form-data` (`5 MB` / `5,000` rows on backend). |
+| Indicators | `POST /indicators/extract/{complaint_id}`, `GET /indicators/` | DTO conversion | Backend rows are occurrence-shaped with numeric IDs; client adapter must group canonical indicators or propose a canonical endpoint. |
+| Correlation | `POST /correlation/extract-pending`, `GET /shared-indicators`, `GET /clusters`, `GET /graph` | Combine endpoints | `correlation.run` is prototype-only; map graph response to React Flow node/edge DTO. |
+| Specialist analysis | `POST /analysis/{website,domain,infrastructure,payment}`, `GET /llm/health`, `POST /llm/analyze` | DTO conversion | Direct offline/local endpoints exist. Never call external URLs or assume Ollama is loaded. |
+| Investigations | `POST /investigations`, `GET /investigations/{uid}`, `/agents`, `/results`, `/cancel` | DTO conversion | Backend accepts complaint ID only (cluster-scoped investigations are prototype-only). Separate creation (`202`) from execution progress polling. |
+| Risk & evidence | `GET /complaints/{cid}/risk-history`, `GET/POST /investigations/{uid}/evidence`, `GET /evidence/{eid}/{verify,download}` | DTO conversion | Phase 4.13 already matches backend 18-flag weights and `25/50/75` thresholds. Handle binary evidence downloads via authenticated `fetch` → `Blob`. |
+| Officer review | `POST /investigations/{uid}/review` | DTO conversion + Proposals | Backend supports `approved` and `returned` with fresh SHA-256 verification. **Prototype-only:** `rejected`, submission metadata, manual checklist, review revisions, and mandatory self-review prohibition. **Recommendation:** preserve self-review prohibition server-side in Phase 5 rather than weakening UI rules. |
+| Reports | `GET /investigations/{uid}/report`, `/report.pdf` | DTO conversion | Backend stores single report per case; versioned immutable snapshots (`preliminary`, `officer-reviewed`, `rejected-summary`) are prototype-only. Use backend PDF endpoint for shaped Tamil PDF rendering. |
+| Audit & dashboard | `GET /audit`, `GET /dashboard`, `GET /dashboard/investigations` | DTO conversion | Map bounded arrays to `Page<T>`; adapt `since` vs IST date ranges and district/category facets. Audit CSV/JSON exports are client-side or proposed server-side. |
+| Notifications & prototype controls | None | Prototype-only | No backend notification table, reset endpoint, or simulation scenario config. Hide prototype controls completely in real backend mode. |
+
+## Proposed Phase 5 Adapter Architecture
+
+```text
+React Pages → Existing Service Contracts (src/services/contracts/service.ts)
+           → Adapter Factory (explicit env: VITE_DATA_MODE=mock | api)
+             ├── mockAdapter  (existing LocalStorage mock services)
+             └── apiAdapter   (FastAPI HTTP client, typed DTO mappers, AbortController)
+```
+
+### Non-Negotiable Phase 5 Rules
+1. **Explicit mode selection**: No silent fallback from real FastAPI failures to synthetic mock data.
+2. **Typed DTO boundaries**: Validate server payloads at the adapter edge; keep `ServiceError` normalization consistent.
+3. **Security transport**: Use server-issued session tokens or HttpOnly cookies; enforce authorization on FastAPI, never trusting client role claims.
+4. **Binary & multipart flows**: Dedicated handlers for CSV/XLSX multipart upload, authenticated evidence Blob download, and shaped server PDF download.
+5. **Preserve officer governance**: Never weaken self-review prohibition or fresh SHA-256 approval verification when connecting to the backend.
