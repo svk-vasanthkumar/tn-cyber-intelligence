@@ -147,7 +147,7 @@ export const WORKFLOW_AGENTS: readonly WorkflowAgentDefinition[] = [
     simulatedDurationMs: 1000,
     fastDurationMs: 35,
     backendReference: 'backend/app/agents/risk.py',
-    deferredPhase: '4.13',
+    deferredPhase: null,
   },
   {
     id: 'evidence',
@@ -162,7 +162,7 @@ export const WORKFLOW_AGENTS: readonly WorkflowAgentDefinition[] = [
     simulatedDurationMs: 1100,
     fastDurationMs: 35,
     backendReference: 'backend/app/services/evidence.py',
-    deferredPhase: '4.13',
+    deferredPhase: null,
   },
   {
     id: 'report',
