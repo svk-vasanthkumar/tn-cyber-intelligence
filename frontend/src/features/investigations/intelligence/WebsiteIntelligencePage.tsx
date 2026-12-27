@@ -239,7 +239,11 @@ export function WebsiteIntelligencePage() {
             {current.htmlExcerpt && (
               <Card className="spc-panel">
                 <h2>{t('specialists.website.sourceTitle')}</h2>
-                <pre className="spc-code-block">
+                <pre
+                  className="spc-code-block"
+                  tabIndex={0}
+                  aria-label={t('specialists.website.sourceTitle')}
+                >
                   <code>{current.htmlExcerpt}</code>
                 </pre>
               </Card>
