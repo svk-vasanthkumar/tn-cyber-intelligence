@@ -287,7 +287,11 @@ export function IndicatorDetailPage() {
             <tbody>
               {detail.investigations.map((inv) => (
                 <tr key={inv.id}>
-                  <td className="intel-mono">{inv.id}</td>
+                  <td className="intel-mono">
+                    <Link to={`/investigations/${encodeURIComponent(inv.id)}`}>
+                      {inv.id}
+                    </Link>
+                  </td>
                   <td className="intel-mono">{formatScope(inv.scope)}</td>
                   <td>
                     <span
