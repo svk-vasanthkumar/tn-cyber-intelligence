@@ -1,0 +1,54 @@
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+@media print {
+  aside,
+  header.shell-topbar,
+  nav.shell-breadcrumb,
+  .rep-no-print,
+  .rep-header-actions,
+  .toast,
+  .skip-link {
+    display: none !important;
+  }
+
+  html,
+  body,
+  .shell-frame,
+  .shell-main,
+  .rep-sheet {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .rep-sheet {
+    max-width: none !important;
+    padding: 0 !important;
+    border: none !important;
+  }
+
+  .rep-banner {
+    background: #0d2942 !important;
+    color: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .rep-section,
+  .rep-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .rep-mono {
+    word-break: break-all !important;
+  }
+
+  .table-wrap {
+    overflow: visible !important;
+  }
+}
