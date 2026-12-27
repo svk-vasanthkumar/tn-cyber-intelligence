@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, TextArea } from '../../../components/ui/Controls'
+import { Button, Textarea } from '../../../components/ui/Controls'
 import { Alert } from '../../../components/ui/Display'
 import { Modal } from '../../../components/ui/Overlays'
 
@@ -53,7 +53,7 @@ export function ReviewSubmissionDialog({
       <div className="stack">
         <Alert tone="info">{t('reviewFlow.prototypeBanner')}</Alert>
         <p className="rev-mono">{investigationId}</p>
-        <TextArea
+        <Textarea
           label={t('reviewFlow.submitNote')}
           maxLength={500}
           value={note}
