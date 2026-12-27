@@ -11,17 +11,17 @@ import {
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { getRevision, services, subscribe } from '../../../services'
-import { ServiceError } from '../../../services/contracts/service'
+import { getRevision, services, subscribe } from '../../services'
+import { ServiceError } from '../../services/contracts/service'
 import {
   categories,
   type ComplaintOverviewItem,
-} from '../../../types/domain/models'
-import { usePermission } from '../../../hooks/usePermission'
-import { toIstDateKey } from '../../../services/mock/dashboard'
-import { Button, Input, SearchInput, Select } from '../../../components/ui/Controls'
-import { Alert, Card, EmptyState, ErrorState, Skeleton } from '../../../components/ui/Display'
-import { PageHeader, Pagination } from '../../../components/ui/Navigation'
+} from '../../types/domain/models'
+import { usePermission } from '../../hooks/usePermission'
+import { toIstDateKey } from '../../services/mock/dashboard'
+import { Button, Input, SearchInput, Select } from '../../components/ui/Controls'
+import { Alert, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui/Display'
+import { PageHeader, Pagination } from '../../components/ui/Navigation'
 import { DashboardStatCard } from '../dashboard/components/DashboardStatCard'
 import {
   categoryLabel,
