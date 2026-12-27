@@ -445,7 +445,6 @@ function buildClusterOverview(
 }
 
 function buildInvestigationOverview(
-  db: D.Db,
   inv: D.Investigation,
   officer: D.Officer,
   officerMap: Map<string, D.Officer>,
@@ -1369,7 +1368,6 @@ export const mockServices: Services = {
         return db.investigations
           .map((inv) =>
             buildInvestigationOverview(
-              db,
               inv,
               officer,
               officerMap,
@@ -1423,7 +1421,6 @@ export const mockServices: Services = {
         const evidenceCountMap = new Map([[key, evidence.length]])
 
         const overview = buildInvestigationOverview(
-          db,
           inv,
           officer,
           officerMap,
@@ -1439,8 +1436,11 @@ export const mockServices: Services = {
           ? inv.scopeSnapshot.complaintIds
           : inv.scope.kind === 'complaint'
             ? [inv.scope.complaintId]
-            : db.clusters.find((c) => c.id === inv.scope.clusterId)
-                ?.complaintIds ?? []
+            : db.clusters.find(
+                (c) =>
+                  inv.scope.kind === 'cluster' &&
+                  c.id === inv.scope.clusterId,
+              )?.complaintIds ?? []
         const complaints = sourceComplaintIds
           .map((cid) => complaintMap.get(cid))
           .filter((item): item is D.Complaint => item !== undefined)
@@ -1477,7 +1477,7 @@ export const mockServices: Services = {
         const timeline: D.InvestigationTimelineItem[] = [
           {
             id: `${inv.id}-created`,
-            kind: 'created',
+            kind: 'created' as const,
             label: 'Investigation queued',
             status: 'queued',
             timestamp: inv.createdAt,
