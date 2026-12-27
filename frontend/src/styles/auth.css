@@ -1,0 +1,40 @@
+.auth-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s5);
+  width: min(94%, 62rem);
+  margin-block: clamp(1.25rem, 5vw, 3.5rem);
+  flex: 1;
+}
+.auth-main > .card {
+  border-top: 3px solid var(--maroon);
+}
+.auth-main .shell-panel {
+  padding: var(--s6);
+}
+.auth-main h1,
+.auth-main h2 {
+  margin-bottom: var(--s2);
+}
+.auth-account-list {
+  display: grid;
+  gap: var(--s2);
+}
+.auth-account-list .btn {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.auth-account-list bdi {
+  font-size: var(--support);
+}
+.auth-main.auth-single {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(94%, 34rem);
+}
+@media (max-width: 740px) {
+  .auth-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
