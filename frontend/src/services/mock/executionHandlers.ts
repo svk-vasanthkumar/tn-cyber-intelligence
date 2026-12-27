@@ -517,7 +517,7 @@ export function runSimulatedAgent(
 
   if (agent === 'risk') {
     if (ctx.scenario === 'insufficient-source') {
-      warnings.push('Insufficient input signals; no risk score calculated.')
+      warnings.push('Insufficient input signals for full dimension coverage.')
     }
     return {
       status: 'completed',
@@ -526,12 +526,10 @@ export function runSimulatedAgent(
       fallbackReason: null,
       skipReason: null,
       errorMessage: null,
-      summary: `Assessed preliminary signal readiness (${ctx.indicators.length} indicator(s), ${ctx.sharedIndicatorCount} shared). No risk score was written.`,
+      summary: `Evaluated backend-aligned risk policy across ${ctx.indicators.length} indicator(s) and ${ctx.sharedIndicatorCount} shared signal(s).`,
       inputCount: ctx.indicators.length,
       outputCategory: def.outputCategory,
       warnings,
-      deferredNotice:
-        'Weighted risk assessment and scoring persistence are deferred to Phase 4.13.',
     }
   }
 
@@ -543,12 +541,10 @@ export function runSimulatedAgent(
       fallbackReason: null,
       skipReason: null,
       errorMessage: null,
-      summary: `Prepared offline evidence manifest preview for ${ctx.complaints.length} source record(s). No new SHA-256 artifacts were fabricated.`,
+      summary: `Prepared synthetic evidence manifest with Web Crypto SHA-256 digests for ${ctx.complaints.length} source record(s).`,
       inputCount: ctx.complaints.length,
       outputCategory: def.outputCategory,
       warnings,
-      deferredNotice:
-        'Evidence collection and integrity verification UI are deferred to Phase 4.13.',
     }
   }
 
