@@ -92,6 +92,6 @@ npm.cmd run test:agents
 
 ## Scope boundaries
 
-- Phase 4.12 covers detailed specialist inspection UIs (website, domain, payment, context).
+- Phase 4.12 specialist intelligence workspaces (`website`, `domain`, `payment`, `context`) are documented in [SPECIALIST_INTELLIGENCE.md](SPECIALIST_INTELLIGENCE.md).
 - Phase 4.13 covers weighted risk assessment persistence and evidence verification workflows.
 - Phase 4.14 covers officer review decisions and investigation report generation.
