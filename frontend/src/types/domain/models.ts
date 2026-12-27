@@ -75,6 +75,14 @@ export interface CorrelationRelationship {
 }
 export type InvestigationStatus =
   'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled'
+export type InvestigationPriority = 'standard' | 'elevated' | 'urgent'
+export interface InvestigationScopeSnapshot {
+  capturedAt: IsoDate
+  sourceKind: 'complaint' | 'cluster'
+  sourceId: Id
+  complaintIds: Id[]
+  indicatorIds: Id[]
+}
 export type InvestigationScope =
   { kind: 'complaint'; complaintId: Id } | { kind: 'cluster'; clusterId: Id }
 export interface Investigation {
@@ -84,6 +92,11 @@ export interface Investigation {
   investigatorId: Id
   createdAt: IsoDate
   updatedAt: IsoDate
+  title?: string
+  objective?: string
+  priority?: InvestigationPriority
+  cancellationReason?: string
+  scopeSnapshot?: InvestigationScopeSnapshot
 }
 export const agentNames = [
   'complaint',
@@ -554,3 +567,50 @@ export interface CorrelationRunSummary {
 }
 export type CorrelationExportKind =
   'indicators_csv' | 'relationships_csv' | 'graph_json'
+export interface InvestigationConfigInput {
+  title?: string
+  objective?: string
+  priority?: InvestigationPriority
+}
+export interface InvestigationOverviewItem {
+  investigation: Investigation
+  sourceReference: string
+  ownerName: string
+  completedAgents: number
+  totalAgents: number
+  riskLevel: RiskLevel | null
+  riskScore: number | null
+  evidenceCount: number
+  reviewDecision: ReviewDecision | null
+  hasReport: boolean
+  canCancel: boolean
+}
+export interface InvestigationTimelineItem {
+  id: Id
+  kind:
+    | 'created'
+    | 'agent'
+    | 'risk'
+    | 'evidence'
+    | 'review'
+    | 'report'
+    | 'audit'
+  label: string
+  status: string
+  timestamp: IsoDate
+  detail?: string
+}
+export interface InvestigationDetail {
+  overview: InvestigationOverviewItem
+  complaints: Complaint[]
+  indicators: IndicatorOverviewItem[]
+  clusters: CorrelationCluster[]
+  executions: AgentExecution[]
+  findings: AgentFinding[]
+  risk: RiskAssessment | null
+  evidence: EvidenceRecord[]
+  review: OfficerReview | null
+  report: InvestigationReport | null
+  timeline: InvestigationTimelineItem[]
+  currentIndicatorCount: number
+}
