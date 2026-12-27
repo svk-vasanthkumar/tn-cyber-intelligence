@@ -119,9 +119,12 @@ async function exclusive<T>(action: () => Promise<T>): Promise<T> {
 
 export async function read<T>(
   fn: (db: Db, config: MockConfig) => T,
+  strict = false,
 ): Promise<T> {
   return exclusive(async () => {
-    const { snapshot } = await load()
+    const { snapshot, recovery, writable } = await load()
+    if (strict && (recovery || !writable))
+      throw new ServiceError(recovery ? 'recovery' : 'unavailable')
     return structuredClone(fn(snapshot.data, snapshot.config))
   })
 }
@@ -167,11 +170,16 @@ export async function databaseInfo(): Promise<DatabaseInfo> {
 export async function reset(
   action: 'empty' | 'seed',
   confirmed: true,
+  authorize: (db: Db) => void,
 ): Promise<void> {
   if (confirmed !== true || (action !== 'empty' && action !== 'seed'))
     throw new ServiceError('bad_request')
   return exclusive(async () => {
+    const current = await load()
+    if (current.recovery || !current.writable)
+      throw new ServiceError(current.recovery ? 'recovery' : 'unavailable')
     const snapshot = await seeded()
+    authorize(current.snapshot.data)
     if (action === 'empty') {
       for (const table of Object.keys(snapshot.data) as (keyof Db)[]) {
         if (table !== 'officers' && table !== 'system')
