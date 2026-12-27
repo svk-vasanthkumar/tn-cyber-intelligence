@@ -42,4 +42,4 @@ Phase 4.13 implements deterministic, explainable provisional risk priority scori
 | `/investigations/risk` | `RiskRepositoryPage` | `read` |
 | `/investigations/:investigationId/risk` | `RiskAssessmentPage` | `read` |
 
-Seeded legacy risk assessments (`INV-0`..`INV-9`) keep their original scores and flags unchanged and display a historical notice when `modelVersion` and per-flag provenance are absent.
+Seeded legacy risk assessments (`INV-0`..`INV-9`) keep their original scores and flags unchanged and display a historical notice when `modelVersion` and per-flag provenance are absent. See [OFFICER_REVIEW.md](OFFICER_REVIEW.md) and [REPORT_GENERATION.md](REPORT_GENERATION.md) for Phase 4.14 review and report integration.
