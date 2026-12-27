@@ -28,6 +28,8 @@
     "test:e2e": "node tests/e2e.mjs",
     "test:resilience": "node tests/resilience.mjs",
     "test:quality": "node tests/quality.mjs",
+    "test:api-client": "node tests/api-client.mjs",
+    "test:api-mode": "node tests/api-mode.mjs",
     "verify:frontend": "node tests/verify.mjs"
   },
   "dependencies": {
