@@ -50,6 +50,8 @@
     "test:api-reports-client": "node tests/api-reports-client.mjs",
     "test:api-reviews": "node tests/api-reviews.mjs",
     "test:api-reports": "node tests/api-reports.mjs",
+    "test:api-administration-client": "node tests/api-administration-client.mjs",
+    "test:api-administration-live": "node tests/api-administration-live.mjs",
     "verify:frontend": "node tests/verify.mjs"
   },
   "dependencies": {
