@@ -51,9 +51,32 @@
   max-width: 100%;
 }
 
-.conn-main .table-wrap {
+.conn-main .table-wrap,
+.shell-panel .table-wrap {
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+}
+
+.shell-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.page-header {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.page-header > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.page-header .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
 }
 
 .conn-grid {
