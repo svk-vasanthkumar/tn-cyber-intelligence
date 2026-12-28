@@ -33,4 +33,4 @@ All operations require a valid Bearer token (`Depends(authorize)`):
 - No `title`, `objective`, `priority`, `owner`, or `cluster` scope on `Case` (`Start` enforces `extra="forbid"`).
 - Root listing lives at `GET /api/v1/dashboard/investigations` (not `GET /api/v1/investigations`).
 - Cancellation does not enforce per-case ownership checks (any `administrator`/`investigator` can cancel active cases).
-- Risk, specialist, and evidence workspaces are now integrated in Phase 5.5; review, report, and admin workspaces remain capability-gated until Phase 5.6+.
+- Risk, specialist, and evidence workspaces are integrated in Phase 5.5, and officer review & report exports are integrated in Phase 5.6; administration, audit, and dashboard summary workspaces remain capability-gated until Phase 5.7+.
