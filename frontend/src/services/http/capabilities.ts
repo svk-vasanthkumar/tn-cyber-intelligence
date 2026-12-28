@@ -17,7 +17,7 @@ export interface ApiCapabilityEntry {
  */
 export const API_CAPABILITIES: readonly ApiCapabilityEntry[] = [
   { id: 'health', status: 'integrated', backendPath: 'GET /api/v1/health', plannedPhase: '5.1' },
-  { id: 'authentication', status: 'pending', backendPath: 'POST /api/v1/auth/login, /logout', plannedPhase: '5.2' },
+  { id: 'authentication', status: 'integrated', backendPath: 'POST /api/v1/auth/login, /logout', plannedPhase: '5.2' },
   { id: 'officers', status: 'pending', backendPath: 'POST /api/v1/auth/officers', plannedPhase: '5.2 / 5.9' },
   { id: 'complaints', status: 'pending', backendPath: 'GET/POST /api/v1/complaints/', plannedPhase: '5.3' },
   { id: 'bulkImport', status: 'pending', backendPath: 'POST /api/v1/uploads/complaints', plannedPhase: '5.3' },
