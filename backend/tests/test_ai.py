@@ -137,3 +137,17 @@ class ModelTests(unittest.TestCase):
             )
             self.assertEqual(set(r.suggestion.flags), set(row["flags"]))
         self.call.assert_not_called()
+
+    @patch.dict("os.environ", {"TN_OLLAMA_ENABLED": "0"})
+    def test_context_aware_refund_and_benign_controls(self):
+        scam = analyze(Text(text="Urgent refund link https://dup.example/pay"))
+        self.assertEqual(scam.suggestion.category, "payment")
+        self.assertIn("urgency", scam.suggestion.flags)
+        benign = analyze(
+            Text(text="I received a normal refund from the store after returning shoes.")
+        )
+        self.assertEqual(benign.suggestion.category, "unknown")
+        self.assertEqual(benign.suggestion.flags, [])
+        benign_pw = analyze(Text(text="I updated my password in account settings."))
+        self.assertNotIn("credential_request", benign_pw.suggestion.flags)
+        self.call.assert_not_called()
