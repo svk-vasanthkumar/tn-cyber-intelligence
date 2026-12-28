@@ -8,7 +8,7 @@ Phase 5.2 connects the frontend's existing authentication store, route guards, a
 |---|---|---|---|---|---|
 | Login | `POST /api/v1/auth/login` | Public | `{ username, password }` | `{ access_token, token_type: "bearer", expires_at, role }` | Argon2id verification; 15 req/min/host (`429`); opaque `token_urlsafe(32)` stored as SHA-256 digest in `officer_sessions`; TTL `TN_TOKEN_MINUTES` (default `60`, `1–1440`); `401` for invalid or inactive officer |
 | Logout | `POST /api/v1/auth/logout` | Bearer | None | `{ revoked: true }` | **Real server-side revocation** deleting the token digest row |
-| Create Officer | `POST /api/v1/auth/officers` | Bearer (Admin) | `{ username, password, role }` | `201 { username, role }` | Admin UI integration deferred |
+| Create Officer | `POST /api/v1/auth/officers` | Bearer (Admin) | `{ username, password, role }` | `201 { username, role }` | Connected administrator form in Phase 5.7 |
 
 ### Verified Backend Gaps (Documented Honestly)
 - **No `GET /api/v1/auth/me` endpoint**: Identity is derived from the verified `SessionInfo` response + login username (`id = username`, `username = username`, `name = username`). No display name, rank, or department is fabricated.
@@ -24,13 +24,13 @@ Phase 5.2 connects the frontend's existing authentication store, route guards, a
 ## Capability Gating & Role Mapping
 
 All four backend roles (`administrator`, `investigator`, `reviewer`, `analyst`) map directly to the central permission registry without escalating unknown roles. In API mode:
-- Integrated: `health`, `authentication`.
-- All unintegrated business routes (`/complaints`, `/investigations`, `/evidence`, `/reviews`, `/reports`, `/admin/*`) render `ApiFeaturePendingPage` and never invoke mock services.
-- `/dashboard` renders `ApiWorkspaceLanding` (actual username, role, expiry, and capability registry — zero fabricated stats).
+- `/dashboard` displays actual server aggregates with role-specific workspace actions.
+- `/admin/officers`, `/admin/audit`, and `/admin/system` require administrator workspace access. Officer management beyond creation is unavailable and notifications remain gated.
+- New administration requests validate server responses and reject results from an earlier session epoch.
 - Leftover `tnci.mock.session` and `tnci.mock.database` are ignored/never initialized.
 
 ## Testing Commands
 
 - Fixture unit/HTTP suite: `npm.cmd run test:api-auth-client`
 - API-mode browser suite: `npm.cmd run test:api-auth`
-- Full aggregate runner (26 checks): `npm.cmd run verify:frontend`
+- Full aggregate runner: `npm.cmd run verify:frontend`
