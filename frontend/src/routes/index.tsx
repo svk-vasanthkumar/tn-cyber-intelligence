@@ -35,12 +35,6 @@ import { ApiFeaturePendingPage } from '../features/connection/ApiFeaturePendingP
 import type { Module } from '../config/navigation'
 
 const MODULE_PLANNED_PHASE: Readonly<Record<string, string>> = {
-  complaints: '5.3',
-  newComplaint: '5.3',
-  bulkImport: '5.3',
-  indicators: '5.4',
-  clusters: '5.4',
-  graph: '5.4',
   investigations: '5.5',
   newInvestigation: '5.5',
   agents: '5.5',
@@ -52,6 +46,57 @@ const MODULE_PLANNED_PHASE: Readonly<Record<string, string>> = {
   audit: '5.9',
   systemStatus: '5.9',
 }
+
+const LazyConnectedComplaintListPage = lazy(async () => ({
+  default: (
+    await import('../features/complaints/connected/ConnectedComplaintListPage')
+  ).ConnectedComplaintListPage,
+}))
+const LazyConnectedComplaintCreatePage = lazy(async () => ({
+  default: (
+    await import('../features/complaints/connected/ConnectedComplaintCreatePage')
+  ).ConnectedComplaintCreatePage,
+}))
+const LazyConnectedComplaintDetailPage = lazy(async () => ({
+  default: (
+    await import('../features/complaints/connected/ConnectedComplaintDetailPage')
+  ).ConnectedComplaintDetailPage,
+}))
+const LazyConnectedComplaintEditBlockedPage = lazy(async () => ({
+  default: (
+    await import('../features/complaints/connected/ConnectedComplaintEditBlockedPage')
+  ).ConnectedComplaintEditBlockedPage,
+}))
+const LazyConnectedComplaintImportPage = lazy(async () => ({
+  default: (
+    await import('../features/complaints/connected/ConnectedComplaintImportPage')
+  ).ConnectedComplaintImportPage,
+}))
+const LazyConnectedIndicatorListPage = lazy(async () => ({
+  default: (
+    await import('../features/intelligence/connected/ConnectedIndicatorListPage')
+  ).ConnectedIndicatorListPage,
+}))
+const LazyConnectedIndicatorDetailPage = lazy(async () => ({
+  default: (
+    await import('../features/intelligence/connected/ConnectedIndicatorDetailPage')
+  ).ConnectedIndicatorDetailPage,
+}))
+const LazyConnectedCorrelationPage = lazy(async () => ({
+  default: (
+    await import('../features/intelligence/connected/ConnectedCorrelationPage')
+  ).ConnectedCorrelationPage,
+}))
+const LazyConnectedClusterDetailPage = lazy(async () => ({
+  default: (
+    await import('../features/intelligence/connected/ConnectedClusterDetailPage')
+  ).ConnectedClusterDetailPage,
+}))
+const LazyConnectedRelationshipGraphPage = lazy(async () => ({
+  default: (
+    await import('../features/intelligence/connected/ConnectedRelationshipGraphPage')
+  ).ConnectedRelationshipGraphPage,
+}))
 
 function CapabilityGate({
   module,
@@ -265,20 +310,52 @@ const router = createBrowserRouter([
                           <Dashboard />
                         )
                       ) : module.id === 'complaints' ? (
-                        <ComplaintListPage />
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedComplaintListPage />
+                          </Suspense>
+                        ) : (
+                          <ComplaintListPage />
+                        )
                       ) : module.id === 'newComplaint' ? (
-                        <ComplaintCreatePage />
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedComplaintCreatePage />
+                          </Suspense>
+                        ) : (
+                          <ComplaintCreatePage />
+                        )
                       ) : module.id === 'bulkImport' ? (
                         <Suspense fallback={<LoadingSpinner />}>
-                          <LazyComplaintImportPage />
+                          {dataSource === 'api' ? (
+                            <LazyConnectedComplaintImportPage />
+                          ) : (
+                            <LazyComplaintImportPage />
+                          )}
                         </Suspense>
                       ) : module.id === 'indicators' ? (
-                        <IndicatorListPage />
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedIndicatorListPage />
+                          </Suspense>
+                        ) : (
+                          <IndicatorListPage />
+                        )
                       ) : module.id === 'clusters' ? (
-                        <CorrelationPage />
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedCorrelationPage />
+                          </Suspense>
+                        ) : (
+                          <CorrelationPage />
+                        )
                       ) : module.id === 'graph' ? (
                         <Suspense fallback={<LoadingSpinner />}>
-                          <LazyRelationshipGraphPage />
+                          {dataSource === 'api' ? (
+                            <LazyConnectedRelationshipGraphPage />
+                          ) : (
+                            <LazyRelationshipGraphPage />
+                          )}
                         </Suspense>
                       ) : module.id === 'investigations' ? (
                         <InvestigationListPage />
@@ -338,7 +415,13 @@ const router = createBrowserRouter([
                 element: (
                   <RequirePermission module={complaintsModule}>
                     <CapabilityGate module={complaintsModule}>
-                      <ComplaintDetailPage />
+                      {dataSource === 'api' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyConnectedComplaintDetailPage />
+                        </Suspense>
+                      ) : (
+                        <ComplaintDetailPage />
+                      )}
                     </CapabilityGate>
                   </RequirePermission>
                 ),
@@ -352,7 +435,13 @@ const router = createBrowserRouter([
                 element: (
                   <RequirePermission module={newComplaintModule}>
                     <CapabilityGate module={newComplaintModule}>
-                      <ComplaintEditPage />
+                      {dataSource === 'api' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyConnectedComplaintEditBlockedPage />
+                        </Suspense>
+                      ) : (
+                        <ComplaintEditPage />
+                      )}
                     </CapabilityGate>
                   </RequirePermission>
                 ),
@@ -366,7 +455,13 @@ const router = createBrowserRouter([
                 element: (
                   <RequirePermission module={indicatorsModule}>
                     <CapabilityGate module={indicatorsModule}>
-                      <IndicatorDetailPage />
+                      {dataSource === 'api' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyConnectedIndicatorDetailPage />
+                        </Suspense>
+                      ) : (
+                        <IndicatorDetailPage />
+                      )}
                     </CapabilityGate>
                   </RequirePermission>
                 ),
@@ -380,7 +475,13 @@ const router = createBrowserRouter([
                 element: (
                   <RequirePermission module={clustersModule}>
                     <CapabilityGate module={clustersModule}>
-                      <ClusterDetailPage />
+                      {dataSource === 'api' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyConnectedClusterDetailPage />
+                        </Suspense>
+                      ) : (
+                        <ClusterDetailPage />
+                      )}
                     </CapabilityGate>
                   </RequirePermission>
                 ),
