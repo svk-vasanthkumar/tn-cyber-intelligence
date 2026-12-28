@@ -1,15 +1,17 @@
 import { useState } from 'react'
-import { services } from '../services'
+import { dataSource, services } from '../services'
 import { ServiceError } from '../services/contracts/service'
 import { useMockQuery } from './useMockQuery'
 
 const load = async () =>
-  (
-    await services.notifications.list({
-      limit: 200,
-      sort: { field: 'createdAt', direction: 'desc' },
-    })
-  ).items
+  dataSource === 'api'
+    ? []
+    : (
+        await services.notifications.list({
+          limit: 200,
+          sort: { field: 'createdAt', direction: 'desc' },
+        })
+      ).items
 export type NotificationState = ReturnType<typeof useNotifications>
 export const noticeRoutes = {
   complaint: '/complaints',
