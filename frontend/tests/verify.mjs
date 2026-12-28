@@ -32,6 +32,10 @@ const suites = [
   'test:api-mode',
   'test:api-auth-client',
   'test:api-auth',
+  'test:api-complaints-client',
+  'test:api-intelligence-client',
+  'test:api-complaints',
+  'test:api-intelligence',
 ]
 
 function runCommand(args, label) {
