@@ -66,4 +66,18 @@ Run the complete backend suite and verify each published operation. Exercise aut
 - A separate isolated backend run passed 15 tests with exit code 0 in 4.989s. Modules were `tests.test_evidence`, `tests.test_review`, `tests.test_reports`, `tests.test_auth`, `tests.test_dashboard`, `tests.test_workflow`, and the pipeline, uploads, security-errors and cancellation cases in `tests.test_api.System`.
 - The normal database SHA-256 is `27DA8F52D41B3C8D8FAB5EC8E34FAB7978DC3304C6FF6B1B3CA33B1EFAAE597F` and the normal evidence directory contains zero files.
 
-Remaining acceptance gaps include dedicated browser checks for duplicate dispatch, timeout and retry behavior, session expiry and account switching during upload, returned-case upload, and direct navigation coverage for every API route and invalid identifier. The per-operation authorization and test-coverage ledger also remains incomplete.
+## Outstanding verification
+
+| ID | Evidence |
+| --- | --- |
+| P58-01 | Delayed real upload through Vite. The pending button and confirmation were disabled and repeated submissions dispatched one POST. |
+| P58-02 | Browser fixture withheld dispatch and advanced the client clock beyond the timeout. The form showed an uncertain result and refreshed the real manifest. The manifest had no matching artifact and retry required fresh confirmation. |
+| P58-03 | An intercepted response was dropped after a real HTTP 201. The refreshed manifest contained the artifact. The UI reported uncertainty and required fresh confirmation. Both uncertainty checks observed one POST each. |
+| P58-04 | A fixture 401 redirected the browser to the session-expired page, removed upload controls, and produced no stale success or evidence bytes in web storage. |
+| P58-05 | A delayed fixture response was released after real investigator logout and analyst login. The analyst could still open the evidence manifest without the previous file, source, upload control, or result. |
+| P58-06 | A real pending case accepted evidence. After the reviewer returned it, upload returned HTTP 409, the artifact list and evidence-added events stayed the same, and the connected upload control was absent. |
+| P58-07 | Partial. Real browser checks covered unauthenticated evidence entry, denied officer creation for all three non-admin roles, authorized evidence deep links for those roles, an unknown route, and sign-in after refresh. The broader inventory remains a source audit. Exhaustive direct navigation across every API-mode route and all four roles remains outstanding. |
+| P58-08 | Partial. The real browser checked an invalid evidence ID, a missing case query and an unavailable audit detail. Broad invalid-identifier coverage for all parameterized routes remains outstanding. |
+| P58-09 | The [37-operation ledger](API_VERIFICATION_LEDGER.md) records classification and distinguishes source, fixture and real runtime evidence. Comprehensive endpoint testing remains in the Phase 6 inventory. |
+
+Phase 5.8 remains open pending the exhaustive route and identifier checks. The changed test suite passed with exit code 0 and is registered as `test:api-administration-live`. The earlier frontend aggregate and backend regression results remain the baseline.
