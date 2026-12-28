@@ -113,7 +113,9 @@ export function createApiClient(
       }
     }
 
+    let requestEpoch: number | undefined
     if (requireAuth) {
+      requestEpoch = tokenProvider.getEpoch?.()
       const token = tokenProvider.getToken()
       if (
         token &&
@@ -161,7 +163,7 @@ export function createApiClient(
       if (!response.ok) {
         const normalized = await normalizeHttpError(response)
         if (response.status === 401 && requireAuth) {
-          tokenProvider.onUnauthorized?.(401)
+          tokenProvider.onUnauthorized?.(401, requestEpoch)
         }
         throw normalized
       }
