@@ -22,7 +22,7 @@ Invalid configuration values fail closed with an understandable startup screen (
   - Uses `createApiServices()` and `createApiHealthService()`.
   - Never initializes `tnci.mock.database`, never starts mock execution timers, and ignores any leftover `tnci.mock.session`.
   - Never silently falls back to mock data when FastAPI is unavailable or returns an error.
-  - Gates business workspaces until real authentication integration (Phase 5.2) and displays `/connection` inside `ApiModeGateShell`.
+  - Gates business workspaces until their respective Phase 5 integration while supporting real officer sign-in, logout, `/connection`, `/settings` preferences, and `/help`. See [API_AUTHENTICATION.md](API_AUTHENTICATION.md).
 
 ## Startup Commands
 
