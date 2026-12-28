@@ -118,6 +118,11 @@ Limits and safety guards:
 ## Dashboard and audit integration
 
 - Create, update, bulk import and extraction all commit through `transact()`, notifying subscribers so Phase 4.7 dashboards update counts, distributions, trends, pending extraction counts and unique/occurrence totals automatically.
+
+## API Mode (Phase 5.3)
+
+- When `VITE_DATA_MODE=api`, `/complaints`, `/complaints/new`, `/complaints/:complaintId`, and `/complaints/import` connect directly to FastAPI (`GET/POST /api/v1/complaints/`, `GET /{id}`, `POST /api/v1/uploads/complaints`, `POST /api/v1/indicators/extract/{id}`, `POST /api/v1/correlation/extract-pending`).
+- Editing (`/complaints/:complaintId/edit`) is explicitly blocked because the backend exposes no `PUT`/`PATCH` complaint endpoint. Unsupported `district` and `language` metadata are omitted without fabricating values. See [API_COMPLAINTS.md](API_COMPLAINTS.md).
 - Audit events reference the authenticated officer ID/role, action (`create`, `update`, `bulk-import`, `extract`), resource reference and safe summary without copying full complaint narratives.
 - Non-admin views of complaint activity exclude failed/denied audit records.
 
