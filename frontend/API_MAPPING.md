@@ -85,3 +85,33 @@ Bearer rules are resolved from app/core/security.py and explicit route decorator
 
 - **3 additional backend operations are now integrated** in `VITE_DATA_MODE=api` (total integrated: **26 / 37** operations: adding `POST /api/v1/investigations/{uid}/review`, `GET /api/v1/investigations/{uid}/report`, and `GET /api/v1/investigations/{uid}/report.pdf`). Queue listing reuses `GET /api/v1/dashboard/investigations?review_queue=true` (not double-counted).
 - Verified against real isolated FastAPI (all 4 roles, Tamil Unicode JSON report, 30,545-byte `%PDF-` with `TNTamil`/`Nirmala`, RBAC `403`, `returned` flip + duplicate `409`, disposable tamper `verify=false`/`download=409`/`approve=409` + `approval_integrity_failure` audit row, logout `401`) AND a real Playwright browser-through-Vite-proxy smoke test (`mockDb=null`). See [API_OFFICER_REVIEW.md](API_OFFICER_REVIEW.md) and [API_REPORTS.md](API_REPORTS.md).
+
+## Phase 5.7 operation inventory
+
+The OpenAPI denominator remains **37**. Phase 5.7 connects three additional operations for **29 / 37** direct frontend integrations. Paths below use the `/api/v1` prefix except the root endpoint.
+
+| Classification | Count | Operations |
+| --- | ---: | --- |
+| Direct frontend integration | 29 | GET `/health`; POST `/auth/login`, `/auth/logout`, `/auth/officers`; GET and POST `/complaints/`; GET `/complaints/{complaint_id}`; POST `/uploads/complaints`, `/indicators/extract/{complaint_id}`; GET `/indicators/`; POST `/correlation/extract-pending`; GET `/correlation/shared-indicators`, `/correlation/clusters`, `/correlation/graph`; POST `/investigations`, `/investigations/{uid}/cancel`, `/investigations/{uid}/review`; GET `/investigations/{uid}`, `/investigations/{uid}/agents`, `/investigations/{uid}/results`, `/complaints/{cid}/risk-history`, `/investigations/{uid}/evidence`, `/evidence/{eid}/verify`, `/evidence/{eid}/download`, `/investigations/{uid}/report`, `/investigations/{uid}/report.pdf`, `/dashboard/investigations`, `/dashboard`, `/audit` |
+| Backend-only utility | 2 | GET `/` (unprefixed service root), GET `/llm/health` (provider diagnostics also returned by dashboard) |
+| Indirect workflow capability | 5 | POST `/analysis/website`, `/analysis/domain`, `/analysis/infrastructure`, `/analysis/payment`, `/llm/analyze`. The investigation workflow calls internal agents and returns supported result sections. It does not call these HTTP operations from the browser. |
+| Pending direct frontend integration | 1 | POST `/investigations/{uid}/evidence` (evidence upload, candidate for Phase 5.8) |
+| Unsupported or intentionally excluded | Outside denominator | Models, routes and operations absent from OpenAPI are listed in the compatibility register. |
+
+Health and the paginated investigation list are reused without increasing the direct count. Ad-hoc analysis endpoints remain outside the connected workflow.
+
+### Compatibility register
+
+| Gap | Prototype and actual support | Connected behavior | Proposed extension and security considerations | Priority |
+| --- | --- | --- | --- | --- |
+| Officer directory and profile | Mock directory and detail. Server creation only. | Landing and creation form. | Paginated administrator-only list and detail with credential fields excluded. | Future |
+| Officer edit, activation/deactivation, role changes | Mock account editing and lifecycle controls. No server endpoints. | Gated. | Transactional admin mutations with audit, privilege checks and session revocation for role and activation changes. | Future |
+| Password reset, last administrator | Mock reset and last-admin guard. No server mutation routes to enforce either. | Gated. | Audited reset with no passphrase logging and session revocation. Transactionally enforce an active administrator invariant. | Future |
+| Audit filtering, pagination and details | Mock filters and detail. Server supports offset pages, no global total or detail. | Current-page search and session-local detail. | Allowlisted indexed search, stable cursor, and administrator-only detail with defined data retention. | Future |
+| Audit export and tamper resistance | Mock export. Server read-only audit API, ordinary SQLite rows. | Loaded-page JSON export, no immutability claim. | Policy-controlled audited export, independent tamper-evident storage and retention controls. | Future |
+| Role-specific dashboard and historical trends | Mock role datasets and comparisons. Server shared counts and observed daily buckets. | Role-focused presentation of shared counts. | Contracted role-scoped summaries and time series with explicit denominators. | Future |
+| Case ownership | Prototype can express assignment. Connected resources lack ownership enforcement. | Shared recent cases and role-based routing. | Add assignment model and server-side resource authorization before exposing private worklists. | Future |
+| System telemetry and Ollama | Mock resource telemetry. Health and dashboard expose DB and local provider check only. | Actual health, latency and summary provider status. | Restrict operational metrics to administrators and avoid exposing host details to general accounts. | Future |
+| Notifications | Mock notifications only. | API-mode notifications remain gated. | Recipient-scoped notification storage, read acknowledgement and retention controls. | Future |
+
+The connected demo uses the existing creation, audit, dashboard, and health contracts without these extensions.
