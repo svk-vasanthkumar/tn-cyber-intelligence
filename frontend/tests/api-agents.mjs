@@ -108,7 +108,7 @@ try {
   await page.locator('input[autocomplete="username"]').fill('analyst.api')
   await page.locator('input[type="password"]').fill('SyntheticPass1234!')
   await page.locator('form button[type="submit"]').click()
-  await page.getByRole('heading', { name: 'அங்கீகரிக்கப்பட்ட API பணியிடம்', level: 1 }).waitFor()
+  await page.getByRole('heading', { name: 'முகப்புப் பலகை', level: 1 }).waitFor()
   await page.locator('a[href="/investigations/agents"]').first().click()
   await page.getByText(/10 இல் 3 முகவர் படிகள்/).waitFor()
   await axe('api agent monitor dark tamil 115')
