@@ -52,6 +52,7 @@ const suites = [
   'test:api-reports',
   'test:api-administration-client',
   'test:api-administration-live',
+  'test:api-route-acceptance',
 ]
 
 function runCommand(args, label) {
