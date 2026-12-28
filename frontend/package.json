@@ -46,6 +46,10 @@
     "test:api-specialists": "node tests/api-specialists.mjs",
     "test:api-risk": "node tests/api-risk.mjs",
     "test:api-evidence": "node tests/api-evidence.mjs",
+    "test:api-reviews-client": "node tests/api-reviews-client.mjs",
+    "test:api-reports-client": "node tests/api-reports-client.mjs",
+    "test:api-reviews": "node tests/api-reviews.mjs",
+    "test:api-reports": "node tests/api-reports.mjs",
     "verify:frontend": "node tests/verify.mjs"
   },
   "dependencies": {
