@@ -115,3 +115,12 @@ No unresolved **P0** or **P1** frontend defects exist.
 - Added `test:api-complaints-client` and `test:api-intelligence-client` (controlled local `node:http` fixture suites) plus `test:api-complaints` and `test:api-intelligence` (API-mode Playwright browser suites with WCAG 2.1 AA axe-core scans across EN light and TA dark `115%` and 6 widths `1920–390px`).
 - **Real isolated FastAPI integration test**: Passed against a temporary `TN_DB_PATH` SQLite DB (`complaints=3, indicators=6, correlations=2, clusters=1, graph_nodes=5, graph_edges=6`) verifying English/Tamil persistence, duplicate `409`, analyst `403`, CSV partial upload (`imported=1, duplicates=1, invalid=1`), missing-column `400`, single & batch pending extraction, shared indicators, dynamic unreviewed cluster, bipartite graph, and logout revocation (`401`).
 - Total aggregate `npm run verify:frontend` coverage: **30 / 30 checks** (`lint`, `build`, and `28` suites). See [API_COMPLAINTS.md](API_COMPLAINTS.md) and [API_INTELLIGENCE.md](API_INTELLIGENCE.md).
+
+## Phase 5.4 Real Investigations & LangGraph Agent Monitoring Verification
+
+- Backend stdlib `unittest` suite (`test_auth`, `test_workflow`, `test_context`, `test_ai`): **16 / 16 passed** (`0.559s`) with temp `TN_DB_PATH`.
+- Added `test:api-investigations-client`, `test:api-agents-client`, `test:api-investigations`, and `test:api-agents` (0 axe violations across EN light & TA dark `115%`, 0 overflows across `1920–390px`). Updated `test:api-auth` to verify `/evidence` capability gate.
+- **Real isolated FastAPI investigation test**: **PASS** (`status=completed`, `steps=10`, `cases=1`, `agent_runs=10`, `ai_mode=fallback`, `reason=disabled`, idempotent `request_key` replay, `409` cancel completed, `403` analyst denial, logout `401`).
+- **Real Playwright browser → Vite proxy → FastAPI smoke test**: **PASS** (`15s`, login → `/complaints` → `/complaints/1` → `New Investigation` → `Start investigation` → polled `10/10` completed → Agent Monitor → logout → `mockDb=null`).
+- **Live Ollama check**: `http://127.0.0.1:11434/api/tags` unreachable at test time (`FreeMB=2540` / `7886`); live inference not claimed.
+- Total aggregate `npm run verify:frontend` coverage: **34 / 34 checks** (`lint`, `build`, and `32` suites). See [API_INVESTIGATIONS.md](API_INVESTIGATIONS.md) and [API_AGENT_EXECUTION.md](API_AGENT_EXECUTION.md).
