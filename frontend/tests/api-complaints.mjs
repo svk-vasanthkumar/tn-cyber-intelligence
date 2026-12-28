@@ -152,7 +152,7 @@ try {
   await page.locator('input[autocomplete="username"]').fill('inv.api')
   await page.locator('input[type="password"]').fill('SyntheticPass1234!')
   await page.locator('form button[type="submit"]').click()
-  await page.getByRole('heading', { name: 'Authenticated API Workspace', level: 1 }).waitFor()
+  await page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
 
   // Navigate to complaints list
   await page.locator('a[href="/complaints"]').first().click()
