@@ -11,12 +11,13 @@ import {
 } from '../../components/ui/Controls'
 import { Alert, Card } from '../../components/ui/Display'
 import { useAuth } from '../../store/auth'
-import { services } from '../../services'
+import { dataSource, services } from '../../services'
 import { ServiceError } from '../../services/contracts/service'
 import '../../styles/auth.css'
 
 const usernameKey = 'tnci.remembered-username'
 function remembered() {
+  if (dataSource === 'api') return ''
   try {
     return localStorage.getItem(usernameKey)?.slice(0, 100) ?? ''
   } catch {
@@ -24,6 +25,7 @@ function remembered() {
   }
 }
 function rememberUsername(value: string) {
+  if (dataSource === 'api') return
   try {
     if (value) localStorage.setItem(usernameKey, value)
     else localStorage.removeItem(usernameKey)
@@ -40,8 +42,11 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
       <footer className="shell-footer">
         <div className="frame">
           <small>
-            {t('brand')} · {t('shell.prototype')} ·{' '}
-            {t('shell.version', { version: '0.0.0' })}
+            {t('brand')} ·{' '}
+            {dataSource === 'api'
+              ? t('apiAuth.modeBadge')
+              : t('shell.prototype')}{' '}
+            · {t('shell.version', { version: '0.0.0' })}
           </small>
           <a href="#login-help">{t('shell.help')}</a>
         </div>
@@ -52,6 +57,7 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
 
 export function LoginPage() {
   const { t } = useTranslation()
+  const isApiMode = dataSource === 'api'
   const login = useAuth((state) => state.login)
   const signingIn = useAuth((state) => state.signingIn)
   const reason = useAuth((state) => state.reason)
@@ -75,13 +81,23 @@ export function LoginPage() {
     if (!username.trim() || !password) return
     try {
       const officer = await login(username, password, recovery)
-      rememberUsername(remember ? officer.username : '')
+      if (!isApiMode) rememberUsername(remember ? officer.username : '')
     } catch (cause) {
-      setError(
-        cause instanceof ServiceError
-          ? cause.translationKey
-          : 'mock.errors.internal',
-      )
+      if (cause instanceof ServiceError) {
+        if (isApiMode && cause.code === 'unauthorised') {
+          setError('apiAuth.invalidCredentials')
+        } else if (isApiMode && cause.code === 'unavailable') {
+          setError('apiAuth.backendUnavailable')
+        } else if (isApiMode && cause.code === 'rate_limited') {
+          setError('apiAuth.rateLimited')
+        } else if (isApiMode && cause.code === 'timeout') {
+          setError('apiAuth.timeout')
+        } else {
+          setError(cause.translationKey)
+        }
+      } else {
+        setError('mock.errors.internal')
+      }
     }
   }
   return (
@@ -90,8 +106,9 @@ export function LoginPage() {
         <Card className="shell-panel">
           <div>
             <h1>{title}</h1>
-            <p>{t('auth.restricted')}</p>
+            <p>{t(isApiMode ? 'apiAuth.loginSubtitle' : 'auth.restricted')}</p>
           </div>
+          {isApiMode && <Alert tone="info">{t('apiAuth.modeNotice')}</Alert>}
           {(error || invalidSession) && (
             <Alert tone="error">{t(error || 'auth.invalidSession')}</Alert>
           )}
@@ -105,7 +122,7 @@ export function LoginPage() {
               name="username"
               required
               autoComplete="username"
-              maxLength={100}
+              maxLength={64}
               autoCapitalize="none"
               value={username}
               error={
@@ -120,67 +137,89 @@ export function LoginPage() {
               name="password"
               required
               autoComplete="current-password"
-              maxLength={200}
+              maxLength={256}
               value={password}
               error={
                 submitted && !password ? t('auth.passwordRequired') : undefined
               }
               onChange={(event) => setPassword(event.target.value)}
             />
-            <Checkbox
-              label={t('auth.rememberUsername')}
-              checked={remember}
-              onChange={(event) => {
-                setRemember(event.target.checked)
-                if (!event.target.checked) rememberUsername('')
-              }}
-            />
+            {!isApiMode && (
+              <Checkbox
+                label={t('auth.rememberUsername')}
+                checked={remember}
+                onChange={(event) => {
+                  setRemember(event.target.checked)
+                  if (!event.target.checked) rememberUsername('')
+                }}
+              />
+            )}
             <Button type="submit" loading={signingIn}>
               {t('auth.signIn')}
             </Button>
-            {[
-              'mock.errors.unavailable',
-              'mock.errors.internal',
-              'mock.errors.forbidden',
-            ].includes(error) && (
-              <Button
-                tone="outline"
-                disabled={signingIn}
-                onClick={(event) => void submit(event, true)}
-              >
-                {t('auth.recovery')}
-              </Button>
-            )}
+            {!isApiMode &&
+              [
+                'mock.errors.unavailable',
+                'mock.errors.internal',
+                'mock.errors.forbidden',
+              ].includes(error) && (
+                <Button
+                  tone="outline"
+                  disabled={signingIn}
+                  onClick={(event) => void submit(event, true)}
+                >
+                  {t('auth.recovery')}
+                </Button>
+              )}
           </form>
+          {isApiMode && (
+            <div className="row">
+              <Link className="btn outline" to="/connection">
+                {t('connection.title')}
+              </Link>
+            </div>
+          )}
         </Card>
         <div className="stack">
-          <Card className="shell-panel">
-            <h2>{t('auth.demoAccounts')}</h2>
-            <p>{t('auth.chooseAccount')}</p>
-            <ul className="auth-account-list">
-              {services.authentication.demoAccounts().map((account) => (
-                <li key={account.username}>
-                  <Button
-                    tone="outline"
-                    disabled={signingIn}
-                    onClick={() => {
-                      setUsername(account.username)
-                      setPassword(account.password)
-                      setError('')
-                      setSubmitted(false)
-                    }}
-                  >
-                    <span>{t('auth.roles.' + account.role)}</span>
-                    <bdi>{account.username}</bdi>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          {!isApiMode ? (
+            <Card className="shell-panel">
+              <h2>{t('auth.demoAccounts')}</h2>
+              <p>{t('auth.chooseAccount')}</p>
+              <ul className="auth-account-list">
+                {services.authentication.demoAccounts().map((account) => (
+                  <li key={account.username}>
+                    <Button
+                      tone="outline"
+                      disabled={signingIn}
+                      onClick={() => {
+                        setUsername(account.username)
+                        setPassword(account.password)
+                        setError('')
+                        setSubmitted(false)
+                      }}
+                    >
+                      <span>{t('auth.roles.' + account.role)}</span>
+                      <bdi>{account.username}</bdi>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : (
+            <Card className="shell-panel stack">
+              <h2>{t('apiAuth.securityHeading')}</h2>
+              <p>{t('apiAuth.memoryOnlyNote')}</p>
+              <Link className="btn outline" to="/connection">
+                {t('connection.title')}
+              </Link>
+            </Card>
+          )}
           <Card className="shell-panel">
             <section id="login-help" tabIndex={-1}>
               <h2>{t('auth.helpTitle')}</h2>
-              <p>{t('auth.helpBody')}</p>
+              <p>
+                {t(isApiMode ? 'apiAuth.loginHelpBody' : 'auth.helpBody')}
+              </p>
             </section>
           </Card>
         </div>
