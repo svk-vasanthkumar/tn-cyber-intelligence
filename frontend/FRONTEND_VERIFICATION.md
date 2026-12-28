@@ -132,3 +132,12 @@ No unresolved **P0** or **P1** frontend defects exist.
 - **Real isolated FastAPI + disposable tamper test**: **PASS** (`risk=8(Low)`, `artifacts=5`, `sha_match=True`, `tamper_verify_intact=False`, `tamper_download_status=409`, logout `401`).
 - **Real Playwright browser → Vite proxy → FastAPI smoke test**: **PASS** (`21s`, login → complaint → investigation → `10/10` → specialists → risk → evidence verify → raw-byte download `browser_sha256=MATCH` → logout → `mockDb=null`).
 - Total aggregate `npm run verify:frontend` coverage: **40 / 40 checks** (`lint`, `build`, and `38` suites). See [API_SPECIALIST_INTELLIGENCE.md](API_SPECIALIST_INTELLIGENCE.md), [API_RISK_ASSESSMENT.md](API_RISK_ASSESSMENT.md), and [API_EVIDENCE.md](API_EVIDENCE.md).
+
+## Phase 5.6 Officer Review & Report Exports Verification
+
+- Backend stdlib `unittest` suite (`test_review`, `test_reports`, `test_evidence`, `test_auth`): **6 / 6 passed** (`1.217s`) with temp `TN_DB_PATH`.
+- Added `test:api-reviews-client`, `test:api-reports-client`, `test:api-reviews`, and `test:api-reports` (8 new axe-core scans — 0 violations across EN light & TA dark `115%`, 0 overflows across `1920–390px`). Updated `test:api-auth` to verify RBAC hiding of `/admin/officers` & `/reviews` and capability gating on `/notifications`.
+- **Real isolated FastAPI + disposable tamper + Tamil PDF test**: **PASS** (`TN_DB_PATH` temp DB, `TN_OLLAMA_ENABLED=0`, 4 roles authenticated, 3 investigations completed, preliminary JSON preserved Tamil Unicode, real PDF **30,545 bytes** `%PDF-` with `TNTamil`/`Nirmala`, analyst/investigator `403` on review, `returned` workflow flipped report to `officer-reviewed` + duplicate `409`, flipped 1 byte in disposable SQLite BLOB → `verify=false`, `download=409`, `approve=409 Complete and intact evidence required`, `approval_integrity_failure` audit row, logout revocation `401`).
+- **Real Playwright browser → Vite proxy → FastAPI smoke test**: **PASS** (reviewer queue → sequential verify → local checklist → `approved` → report `officer-reviewed` → defanged URL → JSON + `%PDF-` downloads → `mockDb=null` → analyst read-only report + hidden `/reviews` → logout).
+- **Build size**: `dist/assets/index-3GMsdVBf.js` **1,753.72 kB** (`466.61 kB` gzip).
+- Total aggregate `npm run verify:frontend` coverage: **44 / 44 checks** (`lint`, `build`, and `42` suites, **19m35s** sequential). See [API_OFFICER_REVIEW.md](API_OFFICER_REVIEW.md) and [API_REPORTS.md](API_REPORTS.md).
