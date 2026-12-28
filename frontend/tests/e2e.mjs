@@ -360,7 +360,10 @@ try {
   await page.locator('main select').first().selectOption('approved')
   await page.locator('main textarea').first().fill('Independent reviewer verified evidence digests and risk breakdown.')
   await button('Confirm decision').click()
-  await page.getByText(/approved/i).first().waitFor()
+  await page.waitForFunction((id) => {
+    const raw = JSON.parse(localStorage.getItem('tnci.mock.database') || 'null')
+    return Boolean(raw?.data?.reviews?.some((r) => r.investigationId === id && r.decision === 'approved'))
+  }, invId.id)
 
   // Generate officer-reviewed report version (preliminary report must stay untouched)
   const reviewedReport = await page.evaluate(async (id) => {
