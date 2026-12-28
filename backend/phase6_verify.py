@@ -462,7 +462,7 @@ def main() -> int:
 
             recent_reg = (datetime.now(UTC) - timedelta(days=5)).isoformat()
             r, _ = req("POST", "/api/v1/analysis/domain", "POST /api/v1/analysis/domain", token=inv_tok, json={"host": "sub.p6-phish.example", "verified_date": True, "rdap": {"ldhName": "p6-phish.example", "events": [{"eventAction": "registration", "eventDate": recent_reg}], "nameservers": [{"ldhName": "ns1.p6-phish.example"}]}, "dns": {"A": ["192.0.2.10"]}, "asn": 64500, "hosting": "Example Host"}, note="RDAP/DNS 200")
-            assert r.status_code == 200 and "recent_registration" in r.json()["flags"] and r.json()["addresses"].get("192.0.2.10") in ("private", "reserved")
+            assert r.status_code == 200 and "recent_registration" in r.json()["flags"] and r.json()["addresses"].get("192.0.2.10") == "documentation"
             report["domain_rfc5737_classification"] = r.json()["addresses"]
             r, _ = req("POST", "/api/v1/analysis/domain", "POST /api/v1/analysis/domain", token=inv_tok, json={"host": "12345"}, note="bad host 422")
             assert r.status_code == 422
@@ -520,9 +520,16 @@ def main() -> int:
 
             r, _ = req("GET", f"/api/v1/complaints/{cid_ta}/risk-history", "GET /api/v1/complaints/{cid}/risk-history", token=ana_tok, note="history 200")
             assert r.status_code == 200 and len(r.json()) >= 1
-            r, _ = req("GET", "/api/v1/complaints/999999/risk-history", "GET /api/v1/complaints/{cid}/risk-history", token=ana_tok, note="missing returns 200 []")
+            r, _ = req("GET", "/api/v1/complaints/999999/risk-history", "GET /api/v1/complaints/{cid}/risk-history", token=ana_tok, note="missing 404")
             report["risk_history_missing_cid"] = {"status": r.status_code, "body": r.json()}
-            assert r.status_code == 200 and r.json() == []
+            assert r.status_code == 404
+            # Existing complaint with no investigations returns 200 []
+            c_empty = req("POST", "/api/v1/complaints/", token=inv_tok, json={"complaint_ref": "P7-EMPTY-RISK", "description": "Normal inquiry without investigation.", "category": "other", "source": "manual"})[0]
+            assert c_empty.status_code == 201
+            cid_empty = c_empty.json()["id"]
+            r_empty, _ = req("GET", f"/api/v1/complaints/{cid_empty}/risk-history", "GET /api/v1/complaints/{cid}/risk-history", token=ana_tok, note="existing empty 200 []")
+            assert r_empty.status_code == 200 and r_empty.json() == []
+            # Clean up reference count check on dashboard (total_complaints becomes 5)
 
             # --- 5. Evidence upload, size boundary, verify, download, tamper, review locks ---
             ev_bytes = b'{"phase6":"synthetic-evidence-payload","lang":"ta"}\n'
@@ -617,7 +624,7 @@ def main() -> int:
 
             # Dashboard, investigations listing, audit & credential-leak check
             r, dt_dash = req("GET", "/api/v1/dashboard", "GET /api/v1/dashboard", token=admin_tok, note="admin 200")
-            assert r.status_code == 200 and r.json()["total_complaints"] == 4 and r.json()["database"] == "connected"
+            assert r.status_code == 200 and r.json()["total_complaints"] == 5 and r.json()["database"] == "connected"
             timings_ms["dashboard"] = round(dt_dash, 2)
             r, _ = req("GET", "/api/v1/dashboard/investigations?skip=0&limit=25", "GET /api/v1/dashboard/investigations", token=ana_tok, note="page 200")
             assert r.status_code == 200 and r.json()["total"] == 2
