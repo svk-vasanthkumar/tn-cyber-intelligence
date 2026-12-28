@@ -96,16 +96,24 @@ export function ConnectedComplaintDetailPage() {
             </Button>
           )}
           {validId && canMutate && (
-            <Button
-              tone="primary"
-              disabled={extracting || loading}
-              onClick={() => void handleExtract()}
-            >
-              <Sparkles size={16} aria-hidden="true" />
-              {extracting
-                ? t('apiData.complaints.extracting')
-                : t('apiData.complaints.extractSingle')}
-            </Button>
+            <>
+              <Button
+                tone="outline"
+                disabled={extracting || loading}
+                onClick={() => void handleExtract()}
+              >
+                <Sparkles size={16} aria-hidden="true" />
+                {extracting
+                  ? t('apiData.complaints.extracting')
+                  : t('apiData.complaints.extractSingle')}
+              </Button>
+              <Link
+                className="btn primary"
+                to={`/investigations/new?complaintId=${parsedId}`}
+              >
+                {t('shell.newInvestigation')}
+              </Link>
+            </>
           )}
         </div>
       </PageHeader>
