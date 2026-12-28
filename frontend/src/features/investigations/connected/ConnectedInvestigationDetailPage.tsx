@@ -174,10 +174,21 @@ export function ConnectedInvestigationDetailPage() {
             {t('complaints.refresh')}
           </Button>
           {uid && (
-            <Link className="btn outline" to={`/investigations/agents?id=${encodeURIComponent(uid)}`}>
-              <Activity size={16} aria-hidden="true" />
-              {t('shell.agents')}
-            </Link>
+            <>
+              <Link className="btn outline" to={`/investigations/agents?id=${encodeURIComponent(uid)}`}>
+                <Activity size={16} aria-hidden="true" />
+                {t('shell.agents')}
+              </Link>
+              <Link className="btn outline" to={`/investigations/${encodeURIComponent(uid)}/intelligence`}>
+                {t('specialists.overviewTitle')}
+              </Link>
+              <Link className="btn outline" to={`/investigations/${encodeURIComponent(uid)}/risk`}>
+                {t('shell.riskAssessment')}
+              </Link>
+              <Link className="btn outline" to={`/evidence?caseId=${encodeURIComponent(uid)}`}>
+                {t('shell.evidence')}
+              </Link>
+            </>
           )}
           {canCancel && (
             <Button tone="outline" disabled={cancelling} onClick={() => setCancelConfirmOpen(true)}>
