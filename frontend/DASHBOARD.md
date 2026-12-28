@@ -136,3 +136,7 @@ npm.cmd run test:showcase
 - Intelligence links (`/intelligence/indicators`, `/intelligence/correlation`, `/intelligence/graph`), complaint links and investigation links (`/investigations`, `/investigations/new`, `/investigations/:id`) now resolve to implemented Phase 4.8–4.10 pages; agent monitor, evidence, review and report modules are implemented in Phases 4.11–4.14.
 - **Phase 4.15 integration**: Administrator dashboard prototype database links route directly to `/admin/system`, and officer, audit, and simulated service counts reconcile live with [ADMINISTRATION.md](ADMINISTRATION.md), [AUDIT_LOGS.md](AUDIT_LOGS.md), and [SYSTEM_MONITORING.md](SYSTEM_MONITORING.md) via database revision subscriptions.
 - Dashboard analytics are browser-local synthetic demonstrations; formal accessibility certification and full-stack verification remain deferred.
+
+## Connected dashboards
+
+API mode uses the shared server aggregate and role-focused shortcuts. See [Connected dashboards](API_DASHBOARD.md) for metric definitions and date scope.
