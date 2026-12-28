@@ -36,6 +36,10 @@
     "test:api-intelligence-client": "node tests/api-intelligence-client.mjs",
     "test:api-complaints": "node tests/api-complaints.mjs",
     "test:api-intelligence": "node tests/api-intelligence.mjs",
+    "test:api-investigations-client": "node tests/api-investigations-client.mjs",
+    "test:api-agents-client": "node tests/api-agents-client.mjs",
+    "test:api-investigations": "node tests/api-investigations.mjs",
+    "test:api-agents": "node tests/api-agents.mjs",
     "verify:frontend": "node tests/verify.mjs"
   },
   "dependencies": {
