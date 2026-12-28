@@ -4,7 +4,8 @@
  */
 export interface TokenProvider {
   getToken(): string | null
-  onUnauthorized?(status: number): void
+  getEpoch?(): number
+  onUnauthorized?(status: number, requestEpoch?: number): void
 }
 
 export const nullTokenProvider: TokenProvider = {
