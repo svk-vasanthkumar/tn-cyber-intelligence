@@ -166,8 +166,100 @@ try {
   await uploadForm.locator('select[name="kind"]').selectOption('json')
   await uploadForm.locator('input[name="source"]').fill('Browser fixture')
   await uploadForm.getByRole('checkbox').check()
+  let releaseUpload
+  const uploadGate = new Promise((resolve) => { releaseUpload = resolve })
+  let dispatched = 0
+  const uploadUrl = '**/api/v1' + uploadPath
+  await uploadPage.route(uploadUrl, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    dispatched++
+    await uploadGate
+    await route.continue()
+  })
   await uploadForm.getByRole('button', { name: 'Upload evidence' }).click()
+  await uploadPage.waitForFunction(() => document.querySelector('form fieldset:disabled'))
+  await uploadForm.evaluate((form) => {
+    form.requestSubmit()
+    form.requestSubmit()
+  })
+  await uploadPage.keyboard.press('Enter')
+  assert.equal(await uploadForm.getByRole('button', { name: 'Upload evidence' }).isDisabled(), true)
+  assert.equal(await uploadForm.getByRole('checkbox').isDisabled(), true)
+  releaseUpload()
   await uploadPage.getByText('The uploaded bytes match the stored digest and the backend integrity check passed.').waitFor()
+  assert.equal(dispatched, 1)
+  await uploadPage.unroute(uploadUrl)
+
+  for (const persist of [false, true]) {
+    const source = persist ? 'Committed before response loss' : 'Timed out before dispatch'
+    let requests = 0
+    let manifestReads = 0
+    let resolveStarted
+    const started = new Promise((resolve) => { resolveStarted = resolve })
+    let releaseTimeout
+    const timeoutGate = new Promise((resolve) => { releaseTimeout = resolve })
+    await uploadPage.clock.install()
+    await uploadPage.route(uploadUrl, async (route) => {
+      if (route.request().method() === 'GET') {
+        manifestReads++
+        return route.continue()
+      }
+      requests++
+      if (persist) {
+        const response = await route.fetch()
+        assert.equal(response.status(), 201)
+        resolveStarted()
+      } else {
+        resolveStarted()
+        await timeoutGate
+      }
+      await route.abort().catch(() => {})
+    })
+    await uploadForm.locator('input[type=file]').setInputFiles({ name: 'timeout.json', mimeType: 'application/json', buffer: original })
+    await uploadForm.locator('input[name=source]').fill(source)
+    await uploadForm.locator('select[name=kind]').selectOption('json')
+    await uploadForm.getByRole('checkbox').check()
+    await uploadForm.getByRole('button', { name: 'Upload evidence' }).click()
+    await started
+    if (!persist) await uploadPage.clock.fastForward(61_000)
+    await uploadPage.getByText(/Upload was not confirmed/).waitFor()
+    releaseTimeout()
+    const manifest = await api(uploadPath, 200, { token: investigator })
+    assert.equal(manifest.filter((item) => item.source === source).length, Number(persist))
+    if (persist) await uploadPage.getByRole('cell', { name: source }).waitFor()
+    else assert.equal(await uploadPage.getByRole('cell', { name: source }).count(), 0)
+    assert.equal(await uploadForm.getByRole('checkbox').isChecked(), false)
+    assert.equal(await uploadForm.getByRole('button', { name: 'Upload evidence' }).isEnabled(), true)
+    await uploadForm.getByRole('button', { name: 'Upload evidence' }).click()
+    assert.equal(requests, 1)
+    assert.ok(manifestReads > 0)
+    await uploadPage.unroute(uploadUrl)
+  }
+  console.log('Upload dispatch and uncertainty passed: delayed real POST, fixture timeout before dispatch, real persistence with intercepted response loss.')
+  let expiredPosts = 0
+  await uploadPage.route(uploadUrl, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    expiredPosts++
+    await route.fulfill({ status: 401, json: { detail: 'Sign in required' } })
+  })
+  await uploadForm.getByRole('checkbox').check()
+  await uploadForm.getByRole('button', { name: 'Upload evidence' }).click()
+  await uploadPage.waitForURL('**/session-expired')
+  assert.equal(await uploadPage.locator('input[type=file]').count(), 0)
+  assert.equal(await uploadPage.getByText(/backend integrity check passed/).count(), 0)
+  assert.equal(expiredPosts, 1)
+  assert.equal(await uploadPage.evaluate(() => [localStorage, sessionStorage].some((storage) =>
+    Object.values(storage).some((value) => value.includes('fixture":"Phase 5.8') || value.includes('eyJmaXh0dXJlIjoiUGhhc2UgNS44')))), false)
+  await uploadPage.unroute(uploadUrl)
+  await uploadPage.goto(origin + '/login')
+  await uploadPage.locator('input[autocomplete="username"]').fill('phase57.investigator')
+  await uploadPage.locator('input[type=password]').fill(password)
+  await uploadPage.locator('form button[type=submit]').click()
+  await uploadPage.waitForURL('**/dashboard')
+  await uploadPage.evaluate((uid) => {
+    window.history.pushState({}, '', '/evidence?caseId=' + encodeURIComponent(uid))
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, investigation.id)
   async function scanUpload(page) {
     const form = page.locator('form').filter({ has: page.locator('input[type=file]') })
     await form.waitFor()
@@ -188,6 +280,40 @@ try {
     assert.equal(await page.locator(':focus').getAttribute('name'), 'kind')
   }
   await scanUpload(uploadPage)
+  let switchIntercepted
+  const switchStarted = new Promise((resolve) => { switchIntercepted = resolve })
+  let completeSwitch
+  const switchGate = new Promise((resolve) => { completeSwitch = resolve })
+  let switchPosts = 0
+  await uploadPage.route(uploadUrl, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    switchPosts++
+    switchIntercepted()
+    await switchGate
+    await route.fulfill({ status: 401, json: { detail: 'Previous session' } }).catch(() => {})
+  })
+  await uploadForm.locator('input[name=source]').fill('Previous account fixture')
+  await uploadForm.getByRole('checkbox').check()
+  await uploadForm.getByRole('button', { name: 'Upload evidence' }).click()
+  await switchStarted
+  await uploadPage.locator('.shell-officer .menu-trigger').click()
+  await uploadPage.getByRole('menuitem', { name: 'Sign out' }).click()
+  await uploadPage.getByRole('heading', { name: 'Officer sign-in' }).waitFor()
+  await uploadPage.locator('input[autocomplete="username"]').fill('phase57.analyst')
+  await uploadPage.locator('input[type=password]').fill(password)
+  await uploadPage.locator('form button[type=submit]').click()
+  await uploadPage.waitForURL(/\/(dashboard|evidence)$/)
+  completeSwitch()
+  await uploadPage.unroute(uploadUrl, undefined)
+  await uploadPage.evaluate((uid) => {
+    window.history.pushState({}, '', '/evidence?caseId=' + encodeURIComponent(uid))
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, investigation.id)
+  await uploadPage.getByRole('table').waitFor()
+  assert.equal(await uploadPage.locator('input[type=file], input[name=source]').count(), 0)
+  assert.equal(await uploadPage.getByText(/Upload was not confirmed|backend integrity check passed/).count(), 0)
+  assert.equal(switchPosts, 1)
+  console.log('Account switching fixture: old upload response released after investigator logout and analyst login; analyst evidence view remained available without upload state.')
   await uploadPage.evaluate(() => localStorage.setItem('tnci.preferences',
     JSON.stringify({ language: 'ta', size: 115, theme: 'dark', reduced: true, sidebarCollapsed: false })))
   await uploadPage.goto(origin + '/login')
@@ -244,11 +370,15 @@ with sqlite3.connect(os.environ["TN_DB_PATH"]) as db:
   console.log('Real FastAPI workflow, dashboard totals, audit persistence, RBAC, health and logout passed.')
 
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  await page.goto(origin + '/evidence?caseId=' + investigation.id)
+  await page.waitForURL('**/login')
   await page.goto(origin + '/login')
   async function browserLogin(username) {
     await page.getByRole('textbox', { name: /username/i }).fill(username)
     await page.getByLabel('Password', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.waitForURL((url) => url.pathname !== '/login')
+    await navigate('/dashboard')
     await page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
   }
   async function navigate(endpoint) {
@@ -330,12 +460,23 @@ with sqlite3.connect(os.environ["TN_DB_PATH"]) as db:
     }
     await navigate('/admin/officers/new')
     await page.getByRole('heading', { name: 'Access denied', exact: false }).waitFor()
+    await navigate('/evidence/' + uploaded.id + '?caseId=' + investigation.id)
+    await page.getByText(data.source, { exact: true }).waitFor()
+    await navigate('/evidence/missing?caseId=' + investigation.id)
+    await page.getByText('missing', { exact: true }).waitFor()
+    assert.equal(await page.getByText(data.source, { exact: true }).count(), 0)
+    await navigate('/evidence/' + uploaded.id)
+    await page.getByText(uploaded.id, { exact: true }).waitFor()
+    assert.equal(await page.getByText(data.source, { exact: true }).count(), 0)
+    await navigate('/unknown-phase58-route')
+    await page.getByRole('heading', { name: 'Page not found' }).waitFor()
     assert.equal(await page.evaluate(() => localStorage.getItem('tnci.mock.database')), null)
     await signOut()
   }
   await page.evaluate(() => localStorage.setItem('tnci.preferences',
     JSON.stringify({ language: 'ta', size: 115, theme: 'dark', reduced: true, sidebarCollapsed: false })))
   await page.reload()
+  await page.waitForURL('**/login')
   await page.locator('input[autocomplete="username"]').fill(adminUser)
   await page.locator('input[type="password"]').fill(password)
   await page.locator('form button[type="submit"]').click()
@@ -348,6 +489,34 @@ with sqlite3.connect(os.environ["TN_DB_PATH"]) as db:
   await axe()
   await page.setViewportSize({ width: 390, height: 900 })
   await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1, null, { timeout: 3000 })
+  const returnedCase = await api('/investigations', 202, {
+    token: investigator, data: { complaint_id: complaint.id },
+  })
+  const returnedPath = `/investigations/${returnedCase.id}`
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const current = await api(returnedPath, 200, { token: investigator })
+    if (['completed', 'partial', 'failed'].includes(current.status)) break
+    await wait(250)
+  }
+  const awaiting = await api(returnedPath, 200, { token: investigator })
+  assert.equal(awaiting.review_status, 'pending')
+  assert.ok(['completed', 'partial'].includes(awaiting.status))
+  await api(returnedPath + '/evidence', 201, { token: investigator, data })
+  await api(returnedPath + '/review', 200, {
+    token: reviewer, data: { decision: 'returned', comment: 'Synthetic case returned for clarification.' },
+  })
+  assert.equal((await api(returnedPath, 200, { token: investigator })).review_status, 'returned')
+  const auditAdmin = (await login(adminUser)).access_token
+  const manifestBefore = await api(returnedPath + '/evidence', 200, { token: investigator })
+  const auditBefore = await api('/audit?limit=200', 200, { token: auditAdmin })
+  await api(returnedPath + '/evidence', 409, { token: investigator, data })
+  assert.deepEqual(await api(returnedPath + '/evidence', 200, { token: investigator }), manifestBefore)
+  const auditAfter = await api('/audit?limit=200', 200, { token: auditAdmin })
+  assert.deepEqual(auditAfter.filter(({ action }) => action === 'evidence_added'), auditBefore.filter(({ action }) => action === 'evidence_added'))
+  await navigate('/evidence?caseId=' + returnedCase.id)
+  await page.getByText(/returned/).first().waitFor()
+  assert.equal(await page.locator('input[type=file]').count(), 0)
+  console.log('Returned case: real upload before review, 409 after return, unchanged artifact and evidence_added lists, no connected upload control.')
   console.log('Real browser-through-Vite-proxy dashboard, officer creation, audit, health and role journeys passed.')
 } finally {
   await browser?.close()
