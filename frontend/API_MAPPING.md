@@ -70,3 +70,8 @@ Bearer rules are resolved from app/core/security.py and explicit route decorator
 
 - **10 additional backend operations are now integrated** in `VITE_DATA_MODE=api` (total integrated: **13 / 37** operations: `health`, `login`, `logout`, `POST/GET /complaints/`, `GET /complaints/{id}`, `POST /uploads/complaints`, `POST /indicators/extract/{id}`, `GET /indicators/`, `POST /correlation/extract-pending`, `GET /correlation/shared-indicators`, `GET /correlation/clusters`, `GET /correlation/graph`).
 - Verified against real isolated FastAPI (`TN_DB_PATH` temporary SQLite DB). See [API_COMPLAINTS.md](API_COMPLAINTS.md) and [API_INTELLIGENCE.md](API_INTELLIGENCE.md).
+
+## Phase 5.4 real investigations, LangGraph execution & agent monitoring
+
+- **6 additional backend operations are now integrated** in `VITE_DATA_MODE=api` (total integrated: **19 / 37** operations: adding `POST /api/v1/investigations`, `GET /api/v1/investigations/{uid}`, `GET /api/v1/investigations/{uid}/agents`, `GET /api/v1/investigations/{uid}/results`, `POST /api/v1/investigations/{uid}/cancel`, and `GET /api/v1/dashboard/investigations`).
+- Verified against real isolated FastAPI (all 10 agents executed in `agent_runs`) AND a real Playwright browser-through-Vite-proxy full-stack smoke test (`mockDb=null`, `10/10` steps). Live Ollama daemon was not running on `127.0.0.1:11434` during this run; deterministic fallback (`mode: "fallback"`, `reason: "disabled"`) was verified. See [API_INVESTIGATIONS.md](API_INVESTIGATIONS.md) and [API_AGENT_EXECUTION.md](API_AGENT_EXECUTION.md).
