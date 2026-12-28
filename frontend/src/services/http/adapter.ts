@@ -53,6 +53,27 @@ import {
   type ApiCorrelationResult,
   type ApiGraphSnapshot,
 } from './mappers/correlation'
+import {
+  validateBackendInvestigationPageDto,
+  validateBackendInvestigationStatusDto,
+} from './dto/investigations'
+import { validateBackendAgentExecutionListDto } from './dto/agents'
+import { validateBackendInvestigationResultsDto } from './dto/investigationResults'
+import {
+  mapBackendInvestigationPageDto,
+  mapBackendInvestigationStatusDto,
+  type ApiInvestigation,
+  type ApiInvestigationPage,
+  type ApiStartInvestigationInput,
+} from './mappers/investigations'
+import {
+  mapBackendAgentExecutionDto,
+  type ApiAgentExecution,
+} from './mappers/agents'
+import {
+  mapBackendInvestigationResultsDto,
+  type ApiInvestigationResultsSummary,
+} from './mappers/investigationResults'
 import { validateBackendHealthDto } from './dto/health'
 import { mapBackendHealthDto, type BackendHealthResult } from './mappers/health'
 import { nullTokenProvider, type TokenProvider } from './tokenProvider'
@@ -129,6 +150,32 @@ export interface ApiCorrelationService {
     limit?: number
     signal?: AbortSignal
   }): Promise<ApiGraphSnapshot>
+}
+
+export interface ApiInvestigationsService {
+  list(params?: {
+    status?: string
+    reviewQueue?: boolean
+    order?: 'asc' | 'desc'
+    complaintId?: number
+    skip?: number
+    limit?: number
+    signal?: AbortSignal
+  }): Promise<ApiInvestigationPage>
+  create(
+    input: ApiStartInvestigationInput,
+    signal?: AbortSignal,
+  ): Promise<ApiInvestigation>
+  get(uid: string, signal?: AbortSignal): Promise<ApiInvestigation>
+  cancel(uid: string, signal?: AbortSignal): Promise<ApiInvestigation>
+}
+
+export interface ApiAgentsService {
+  list(uid: string, signal?: AbortSignal): Promise<ApiAgentExecution[]>
+}
+
+export interface ApiInvestigationResultsService {
+  get(uid: string, signal?: AbortSignal): Promise<ApiInvestigationResultsSummary>
 }
 
 function toServiceError(cause: unknown): ServiceError {
@@ -509,10 +556,153 @@ export function createApiCorrelationService(
   }
 }
 
+export function createApiInvestigationsService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiInvestigationsService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async list({
+      status,
+      reviewQueue,
+      order = 'desc',
+      complaintId,
+      skip = 0,
+      limit = 25,
+      signal,
+    } = {}): Promise<ApiInvestigationPage> {
+      const safeSkip = Math.max(0, Math.floor(skip))
+      const safeLimit = Math.min(100, Math.max(1, Math.floor(limit)))
+      try {
+        const raw = await client.get<unknown>('/dashboard/investigations', {
+          query: {
+            status: status || undefined,
+            review_queue: reviewQueue ? true : undefined,
+            order,
+            complaint_id: complaintId,
+            skip: safeSkip,
+            limit: safeLimit,
+          },
+          signal,
+        })
+        const dto = validateBackendInvestigationPageDto(raw)
+        return mapBackendInvestigationPageDto(dto, safeSkip, safeLimit)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async create(
+      input: ApiStartInvestigationInput,
+      signal?: AbortSignal,
+    ): Promise<ApiInvestigation> {
+      if (!Number.isInteger(input.complaintId) || input.complaintId < 1) {
+        throw new ServiceError('validation', { complaint_id: 'invalid' })
+      }
+      const payload: { complaint_id: number; request_key?: string } = {
+        complaint_id: input.complaintId,
+      }
+      if (input.requestKey && input.requestKey.trim().length >= 8) {
+        payload.request_key = input.requestKey.trim()
+      }
+      try {
+        const raw = await client.post<unknown>('/investigations', payload, {
+          signal,
+          timeoutMs: Math.max(config.requestTimeoutMs, LONG_MUTATION_TIMEOUT_MS),
+        })
+        const dto = validateBackendInvestigationStatusDto(raw)
+        return mapBackendInvestigationStatusDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async get(uid: string, signal?: AbortSignal): Promise<ApiInvestigation> {
+      const clean = uid.trim()
+      if (!clean) throw new ServiceError('validation', { uid: 'invalid' })
+      try {
+        const raw = await client.get<unknown>(
+          `/investigations/${encodeURIComponent(clean)}`,
+          { signal },
+        )
+        const dto = validateBackendInvestigationStatusDto(raw)
+        return mapBackendInvestigationStatusDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async cancel(uid: string, signal?: AbortSignal): Promise<ApiInvestigation> {
+      const clean = uid.trim()
+      if (!clean) throw new ServiceError('validation', { uid: 'invalid' })
+      try {
+        const raw = await client.post<unknown>(
+          `/investigations/${encodeURIComponent(clean)}/cancel`,
+          undefined,
+          { signal },
+        )
+        const dto = validateBackendInvestigationStatusDto(raw)
+        return mapBackendInvestigationStatusDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
+export function createApiAgentsService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiAgentsService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async list(uid: string, signal?: AbortSignal): Promise<ApiAgentExecution[]> {
+      const clean = uid.trim()
+      if (!clean) throw new ServiceError('validation', { uid: 'invalid' })
+      try {
+        const raw = await client.get<unknown>(
+          `/investigations/${encodeURIComponent(clean)}/agents`,
+          { signal },
+        )
+        const dto = validateBackendAgentExecutionListDto(raw)
+        return dto.map(mapBackendAgentExecutionDto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
+export function createApiInvestigationResultsService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiInvestigationResultsService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async get(
+      uid: string,
+      signal?: AbortSignal,
+    ): Promise<ApiInvestigationResultsSummary> {
+      const clean = uid.trim()
+      if (!clean) throw new ServiceError('validation', { uid: 'invalid' })
+      try {
+        const raw = await client.get<unknown>(
+          `/investigations/${encodeURIComponent(clean)}/results`,
+          { signal },
+        )
+        const dto = validateBackendInvestigationResultsDto(raw)
+        return mapBackendInvestigationResultsDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
 /**
- * Real API adapter foundation for Phase 5.3.
- * Health, authentication, complaints, bulk uploads, indicators, and correlation
- * are integrated against real FastAPI.
+ * Real API adapter foundation for Phase 5.4.
+ * Health, authentication, complaints, bulk uploads, indicators, correlation,
+ * investigations, agents, and investigation result summaries are integrated.
  * Unintegrated business methods reject explicitly with ServiceError('not_integrated') (501).
  * Contains zero mock imports, zero LocalStorage DB reads/writes, and zero silent fallback.
  */
