@@ -107,3 +107,8 @@ npm.cmd run test:showcase
 - Backend has no persisted `correlation.run` endpoint or cluster reconciliation store in the current OpenAPI snapshot.
 - Investigation links now navigate to Phase 4.10 investigation details and creation wizard (see [INVESTIGATIONS.md](INVESTIGATIONS.md)).
 - Formal accessibility certification and full-stack verification remain deferred.
+
+## API Mode (Phase 5.3)
+
+- When `VITE_DATA_MODE=api`, `/intelligence/indicators`, `/intelligence/indicators/:indicatorId`, `/intelligence/correlation`, `/intelligence/correlation/:clusterId`, and `/intelligence/graph` connect directly to FastAPI (`GET /api/v1/indicators/`, `POST /api/v1/indicators/extract/{id}`, `POST /api/v1/correlation/extract-pending`, `GET /api/v1/correlation/{shared-indicators,clusters,graph}`).
+- Backend indicators are occurrence-level rows; client grouping counts distinct complaints strictly from the loaded page. Backend clusters are computed dynamically on read (`review_status: "unreviewed"`). See [API_INTELLIGENCE.md](API_INTELLIGENCE.md).
