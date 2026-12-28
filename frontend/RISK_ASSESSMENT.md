@@ -43,3 +43,7 @@ Phase 4.13 implements deterministic, explainable provisional risk priority scori
 | `/investigations/:investigationId/risk` | `RiskAssessmentPage` | `read` |
 
 Seeded legacy risk assessments (`INV-0`..`INV-9`) keep their original scores and flags unchanged and display a historical notice when `modelVersion` and per-flag provenance are absent. See [OFFICER_REVIEW.md](OFFICER_REVIEW.md) and [REPORT_GENERATION.md](REPORT_GENERATION.md) for Phase 4.14 review and report integration.
+
+## API Mode (Phase 5.5)
+
+- When `VITE_DATA_MODE=api`, `/investigations/risk` and `/investigations/:investigationId/risk` display authoritative persisted backend assessments and `GET /api/v1/complaints/{cid}/risk-history`. See [API_RISK_ASSESSMENT.md](API_RISK_ASSESSMENT.md).
