@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { Officer } from '../types/domain/models'
 import type { AuthEvent } from '../services/contracts/service'
 import { ServiceError } from '../services/contracts/service'
-import { services } from '../services'
+import { apiAuth, apiSession, dataSource, services } from '../services'
 import {
   readSession,
   remaining,
@@ -17,6 +17,8 @@ interface AuthState {
   officer: Officer | null
   reason: EndReason | null
   signingIn: boolean
+  apiExpiresAt: string | null
+  apiExpiresAtMs: number | null
   restore(): Promise<void>
   login(
     username: string,
@@ -29,9 +31,11 @@ interface AuthState {
 }
 
 function audit(event: AuthEvent) {
+  if (dataSource === 'api') return
   void services.authentication.record(event).catch(() => undefined)
 }
 function clearStorage() {
+  if (dataSource === 'api') return
   try {
     sessionStorage.removeItem(sessionKey)
   } catch {
@@ -48,7 +52,7 @@ function save(session: SessionRecord) {
 let restoring: Promise<void> | null = null
 
 export const useAuth = create<AuthState>((set, get) => {
-  function end(reason: EndReason | null, event: AuthEvent) {
+  function endMock(reason: EndReason | null, event: AuthEvent) {
     audit(event)
     clearStorage()
     set({
@@ -57,13 +61,64 @@ export const useAuth = create<AuthState>((set, get) => {
       officer: null,
       reason,
       signingIn: false,
+      apiExpiresAt: null,
+      apiExpiresAtMs: null,
     })
   }
+
+  function endApi(reason: EndReason | null, revokeOnServer: boolean) {
+    const token = apiSession.getToken()
+    apiSession.clearSession()
+    set({
+      status: 'guest',
+      session: null,
+      officer: null,
+      reason,
+      signingIn: false,
+      apiExpiresAt: null,
+      apiExpiresAtMs: null,
+    })
+    if (revokeOnServer && token) {
+      void apiAuth.logout(token).catch(() => undefined)
+    }
+  }
+
+  if (dataSource === 'api') {
+    apiSession.setUnauthorizedHandler(() => {
+      endApi('expired', false)
+    })
+  }
+
   async function restore() {
+    if (dataSource === 'api') {
+      const active = apiSession.getSession()
+      if (!active) {
+        const current = get()
+        if (current.status === 'authenticated') {
+          endApi('expired', false)
+        } else if (current.status === 'initializing') {
+          set({ status: 'guest' })
+        }
+        return
+      }
+      if (apiSession.isExpired()) {
+        endApi('expired', false)
+        return
+      }
+      set({
+        status: 'authenticated',
+        officer: active.officer,
+        apiExpiresAt: active.expiresAt,
+        apiExpiresAtMs: active.expiresAtMs,
+        reason: null,
+      })
+      return
+    }
+
     const previous = get()
     const record = readSession()
     if (!record) {
-      if (previous.session) end('invalid-session', 'invalid-session')
+      if (previous.session) endMock('invalid-session', 'invalid-session')
       else if (previous.status === 'initializing') set({ status: 'guest' })
       return
     }
@@ -71,11 +126,11 @@ export const useAuth = create<AuthState>((set, get) => {
       record === 'invalid' ||
       (previous.session && previous.session.id !== record.id)
     ) {
-      end('invalid-session', 'invalid-session')
+      endMock('invalid-session', 'invalid-session')
       return
     }
     if (remaining(record) <= 0) {
-      end('expired', 'expired')
+      endMock('expired', 'expired')
       return
     }
     try {
@@ -83,22 +138,25 @@ export const useAuth = create<AuthState>((set, get) => {
       const current = readSession()
       if (!current || current === 'invalid' || current.id !== record.id) return
       if (remaining(current) <= 0) {
-        end('expired', 'expired')
+        endMock('expired', 'expired')
         return
       }
       set({ status: 'authenticated', session: current, officer, reason: null })
     } catch {
       const current = readSession()
       if (current && current !== 'invalid' && current.id === record.id)
-        end('invalid-session', 'invalid-session')
+        endMock('invalid-session', 'invalid-session')
     }
   }
+
   return {
     status: 'initializing',
     session: null,
     officer: null,
     reason: null,
     signingIn: false,
+    apiExpiresAt: null,
+    apiExpiresAtMs: null,
     restore() {
       restoring ??= restore().finally(() => {
         restoring = null
@@ -110,6 +168,19 @@ export const useAuth = create<AuthState>((set, get) => {
         throw new ServiceError('conflict')
       set({ signingIn: true })
       try {
+        if (dataSource === 'api') {
+          const apiResult = await apiAuth.login(username, password)
+          set({
+            status: 'authenticated',
+            session: null,
+            officer: apiResult.officer,
+            reason: null,
+            apiExpiresAt: apiResult.expiresAt,
+            apiExpiresAtMs: apiResult.expiresAtMs,
+          })
+          return apiResult.officer
+        }
+
         const result = await services.authentication.verify(
           username,
           password,
@@ -124,7 +195,6 @@ export const useAuth = create<AuthState>((set, get) => {
           accountVersion: result.officer.sessionVersion ?? 0,
         }
         save(session)
-        // Recheck current account state before allowing protected content to mount.
         let officer: Officer
         try {
           officer = await services.authentication.current()
@@ -132,26 +202,43 @@ export const useAuth = create<AuthState>((set, get) => {
           clearStorage()
           throw error
         }
-        set({ status: 'authenticated', session, officer, reason: null })
+        set({
+          status: 'authenticated',
+          session,
+          officer,
+          reason: null,
+          apiExpiresAt: null,
+          apiExpiresAtMs: null,
+        })
         return officer
       } finally {
         set({ signingIn: false })
       }
     },
     logout(switchAccount = false) {
+      if (dataSource === 'api') {
+        endApi(null, true)
+        return
+      }
       const record = get().session
-      if (record) end(null, switchAccount ? 'switch-account' : 'logout')
+      if (record) endMock(null, switchAccount ? 'switch-account' : 'logout')
     },
     expire() {
+      if (dataSource === 'api') {
+        endApi('expired', false)
+        return
+      }
       const record = get().session
-      if (record) end('expired', 'expired')
+      if (record) endMock('expired', 'expired')
     },
     touch() {
+      // In API mode, backend token expiration is authoritative; never extend via client activity.
+      if (dataSource === 'api') return
       const record = get().session
       if (!record) return
       const now = Date.now()
       if (remaining(record, now) <= 0) {
-        end('expired', 'expired')
+        endMock('expired', 'expired')
         return
       }
       if (now - record.lastActivityAt < 30_000) return
@@ -160,7 +247,7 @@ export const useAuth = create<AuthState>((set, get) => {
         save(next)
         set({ session: next })
       } catch {
-        end('invalid-session', 'invalid-session')
+        endMock('invalid-session', 'invalid-session')
       }
     },
   }
