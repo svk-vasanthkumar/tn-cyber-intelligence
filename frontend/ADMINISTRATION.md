@@ -42,3 +42,7 @@ Phase 4.15 implements synthetic demonstration officer management, role and permi
 ## Test Coverage
 
 Covered by `npm run test:admin` (`frontend/tests/admin.mjs`), verifying route/service RBAC, officer creation, duplicate/invalid role rejection, PBKDF2-SHA256 storage hygiene, profile edit, role change, password reset, inactive login rejection, self-protection, last-admin protection, historical preservation, cross-tab session invalidation, 6 responsive widths, dark Tamil 115%, and axe-core WCAG 2.1 AA scans.
+
+## Connected officer administration
+
+API mode supports account creation and a reference matrix for actual server permissions. Account directory and update operations remain mock features. See [Connected officer administration](API_OFFICER_ADMINISTRATION.md).
