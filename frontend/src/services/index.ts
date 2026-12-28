@@ -4,6 +4,9 @@ import { mockServices } from './mock/adapter'
 import { getRevision as mockGetRevision, subscribe as mockSubscribe } from './mock/database'
 import {
   createApiAgentsService,
+  createApiAuditService,
+  createApiDashboardService,
+  createApiOfficersService,
   createApiAuthService,
   createApiComplaintsService,
   createApiCorrelationService,
@@ -40,6 +43,9 @@ export const apiRisk = createApiRiskService(runtimeConfig, apiSession)
 export const apiEvidence = createApiEvidenceService(runtimeConfig, apiSession)
 export const apiReviews = createApiReviewsService(runtimeConfig, apiSession)
 export const apiReports = createApiReportsService(runtimeConfig, apiSession)
+export const apiAudit = createApiAuditService(runtimeConfig, apiSession)
+export const apiDashboard = createApiDashboardService(runtimeConfig, apiSession)
+export const apiOfficers = createApiOfficersService(runtimeConfig, apiSession)
 
 export const getRevision = () => (dataSource === 'api' ? 0 : mockGetRevision())
 
