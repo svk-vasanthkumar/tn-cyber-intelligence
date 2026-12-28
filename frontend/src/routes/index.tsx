@@ -29,16 +29,31 @@ import { InvestigationCreatePage } from '../features/investigations/Investigatio
 import { InvestigationDetailPage } from '../features/investigations/InvestigationDetailPage'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { LoadingSpinner } from '../components/ui/Controls'
-import { dataSource } from '../services'
-import { ApiWorkspaceLanding } from '../features/connection/ApiWorkspaceLanding'
+import { API_CAPABILITIES, dataSource } from '../services'
 import { ApiFeaturePendingPage } from '../features/connection/ApiFeaturePendingPage'
 import type { Module } from '../config/navigation'
 
-const MODULE_PLANNED_PHASE: Readonly<Record<string, string>> = {
-  officers: '5.9',
-  audit: '5.9',
-  systemStatus: '5.9',
-}
+const LazyConnectedDashboard = lazy(async () => ({
+  default: (await import('../features/dashboard/ConnectedDashboard')).ConnectedDashboard,
+}))
+const LazyConnectedOfficerLanding = lazy(async () => ({
+  default: (await import('../features/admin/officers/ConnectedOfficers')).ConnectedOfficerLanding,
+}))
+const LazyConnectedOfficerCreate = lazy(async () => ({
+  default: (await import('../features/admin/officers/ConnectedOfficers')).ConnectedOfficerCreate,
+}))
+const LazyConnectedPermissions = lazy(async () => ({
+  default: (await import('../features/admin/officers/ConnectedOfficers')).ConnectedPermissions,
+}))
+const LazyConnectedAuditList = lazy(async () => ({
+  default: (await import('../features/admin/audit/ConnectedAudit')).ConnectedAuditList,
+}))
+const LazyConnectedAuditDetail = lazy(async () => ({
+  default: (await import('../features/admin/audit/ConnectedAudit')).ConnectedAuditDetail,
+}))
+const LazyConnectedSystem = lazy(async () => ({
+  default: (await import('../features/admin/system/ConnectedSystem')).ConnectedSystem,
+}))
 
 const LazyConnectedReviewQueuePage = lazy(async () => ({
   default: (
@@ -187,9 +202,9 @@ function CapabilityGate({
   children: ReactNode
 }) {
   if (dataSource !== 'api') return children
-  const phase = MODULE_PLANNED_PHASE[module.id]
-  if (phase) {
-    return <ApiFeaturePendingPage module={module} plannedPhase={phase} />
+  const capability = API_CAPABILITIES.find(({ id }) => id === module.id)
+  if (capability && capability.status !== 'integrated') {
+    return <ApiFeaturePendingPage module={module} plannedPhase={capability.plannedPhase} />
   }
   return children
 }
@@ -386,7 +401,9 @@ const router = createBrowserRouter([
                     <CapabilityGate module={module}>
                       {module.id === 'dashboard' ? (
                         dataSource === 'api' ? (
-                          <ApiWorkspaceLanding />
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedDashboard />
+                          </Suspense>
                         ) : (
                           <Dashboard />
                         )
@@ -496,15 +513,15 @@ const router = createBrowserRouter([
                         </Suspense>
                       ) : module.id === 'officers' ? (
                         <Suspense fallback={<LoadingSpinner />}>
-                          <LazyOfficerListPage />
+                          {dataSource === 'api' ? <LazyConnectedOfficerLanding /> : <LazyOfficerListPage />}
                         </Suspense>
                       ) : module.id === 'audit' ? (
                         <Suspense fallback={<LoadingSpinner />}>
-                          <LazyAuditListPage />
+                          {dataSource === 'api' ? <LazyConnectedAuditList /> : <LazyAuditListPage />}
                         </Suspense>
                       ) : module.id === 'systemStatus' ? (
                         <Suspense fallback={<LoadingSpinner />}>
-                          <LazySystemStatusPage />
+                          {dataSource === 'api' ? <LazyConnectedSystem /> : <LazySystemStatusPage />}
                         </Suspense>
                       ) : module.id === 'help' ? (
                         <Suspense fallback={<LoadingSpinner />}>
@@ -869,7 +886,7 @@ const router = createBrowserRouter([
                   <RequirePermission module={officersModule}>
                     <CapabilityGate module={officersModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyOfficerCreatePage />
+                        {dataSource === 'api' ? <LazyConnectedOfficerCreate /> : <LazyOfficerCreatePage />}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -885,7 +902,7 @@ const router = createBrowserRouter([
                   <RequirePermission module={officersModule}>
                     <CapabilityGate module={officersModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyPermissionsReferencePage />
+                        {dataSource === 'api' ? <LazyConnectedPermissions /> : <LazyPermissionsReferencePage />}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -901,7 +918,7 @@ const router = createBrowserRouter([
                   <RequirePermission module={officersModule}>
                     <CapabilityGate module={officersModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyOfficerEditPage />
+                        {dataSource === 'api' ? <LazyConnectedOfficerLanding /> : <LazyOfficerEditPage />}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -917,7 +934,7 @@ const router = createBrowserRouter([
                   <RequirePermission module={officersModule}>
                     <CapabilityGate module={officersModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyOfficerDetailPage />
+                        {dataSource === 'api' ? <LazyConnectedOfficerLanding /> : <LazyOfficerDetailPage />}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -933,7 +950,7 @@ const router = createBrowserRouter([
                   <RequirePermission module={auditModule}>
                     <CapabilityGate module={auditModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyAuditDetailPage />
+                        {dataSource === 'api' ? <LazyConnectedAuditDetail /> : <LazyAuditDetailPage />}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
