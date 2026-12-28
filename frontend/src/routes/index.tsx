@@ -35,14 +35,48 @@ import { ApiFeaturePendingPage } from '../features/connection/ApiFeaturePendingP
 import type { Module } from '../config/navigation'
 
 const MODULE_PLANNED_PHASE: Readonly<Record<string, string>> = {
-  riskAssessment: '5.6',
-  evidence: '5.7',
   reviews: '5.8',
   reports: '5.8',
   officers: '5.9',
   audit: '5.9',
   systemStatus: '5.9',
 }
+
+const LazyConnectedIntelligenceOverviewPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/connected/ConnectedIntelligenceOverviewPage')
+  ).ConnectedIntelligenceOverviewPage,
+}))
+const LazyConnectedSpecialistDetailPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/connected/ConnectedSpecialistDetailPage')
+  ).ConnectedSpecialistDetailPage,
+}))
+const LazyConnectedRiskRepositoryPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/connected/ConnectedRiskRepositoryPage')
+  ).ConnectedRiskRepositoryPage,
+}))
+const LazyConnectedRiskDetailPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/connected/ConnectedRiskDetailPage')
+  ).ConnectedRiskDetailPage,
+}))
+const LazyConnectedEvidenceListPage = lazy(async () => ({
+  default: (
+    await import('../features/artifacts/connected/ConnectedEvidenceListPage')
+  ).ConnectedEvidenceListPage,
+}))
+const LazyConnectedEvidenceDetailPage = lazy(async () => ({
+  default: (
+    await import('../features/artifacts/connected/ConnectedEvidenceDetailPage')
+  ).ConnectedEvidenceDetailPage,
+}))
+const LazyConnectedEvidenceIntegrityPage = lazy(async () => ({
+  default: (
+    await import('../features/artifacts/connected/ConnectedEvidenceIntegrityPage')
+  ).ConnectedEvidenceIntegrityPage,
+}))
 
 const LazyConnectedInvestigationListPage = lazy(async () => ({
   default: (
@@ -401,11 +435,19 @@ const router = createBrowserRouter([
                         </Suspense>
                       ) : module.id === 'riskAssessment' ? (
                         <Suspense fallback={<LoadingSpinner />}>
-                          <LazyRiskRepositoryPage />
+                          {dataSource === 'api' ? (
+                            <LazyConnectedRiskRepositoryPage />
+                          ) : (
+                            <LazyRiskRepositoryPage />
+                          )}
                         </Suspense>
                       ) : module.id === 'evidence' ? (
                         <Suspense fallback={<LoadingSpinner />}>
-                          <LazyEvidenceListPage />
+                          {dataSource === 'api' ? (
+                            <LazyConnectedEvidenceListPage />
+                          ) : (
+                            <LazyEvidenceListPage />
+                          )}
                         </Suspense>
                       ) : module.id === 'reviews' ? (
                         <Suspense fallback={<LoadingSpinner />}>
@@ -550,7 +592,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={investigationsModule}>
                     <CapabilityGate module={investigationsModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyIntelligenceOverviewPage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedIntelligenceOverviewPage />
+                        ) : (
+                          <LazyIntelligenceOverviewPage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -566,7 +612,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={investigationsModule}>
                     <CapabilityGate module={investigationsModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyWebsiteIntelligencePage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedSpecialistDetailPage kind="website" />
+                        ) : (
+                          <LazyWebsiteIntelligencePage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -582,7 +632,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={investigationsModule}>
                     <CapabilityGate module={investigationsModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyDomainIntelligencePage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedSpecialistDetailPage kind="domain" />
+                        ) : (
+                          <LazyDomainIntelligencePage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -598,7 +652,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={investigationsModule}>
                     <CapabilityGate module={investigationsModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyPaymentIntelligencePage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedSpecialistDetailPage kind="payment" />
+                        ) : (
+                          <LazyPaymentIntelligencePage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -614,7 +672,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={investigationsModule}>
                     <CapabilityGate module={investigationsModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyContextualAnalysisPage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedSpecialistDetailPage kind="context" />
+                        ) : (
+                          <LazyContextualAnalysisPage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -630,7 +692,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={riskModule}>
                     <CapabilityGate module={riskModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyRiskAssessmentPage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedRiskDetailPage />
+                        ) : (
+                          <LazyRiskAssessmentPage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -646,7 +712,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={evidenceModule}>
                     <CapabilityGate module={evidenceModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyEvidenceIntegrityPage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedEvidenceIntegrityPage />
+                        ) : (
+                          <LazyEvidenceIntegrityPage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -662,7 +732,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={evidenceModule}>
                     <CapabilityGate module={evidenceModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyEvidenceDetailPage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedEvidenceDetailPage />
+                        ) : (
+                          <LazyEvidenceDetailPage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
