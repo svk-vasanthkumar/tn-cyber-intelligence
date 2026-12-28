@@ -51,6 +51,11 @@
   max-width: 100%;
 }
 
+.conn-main .table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .conn-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
