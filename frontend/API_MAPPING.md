@@ -119,3 +119,5 @@ Health and the paginated investigation list are reused without increasing the di
 | Notifications | Mock notifications only. | API-mode notifications remain gated. | Recipient-scoped notification storage, read acknowledgement and retention controls. | Future |
 
 The connected demo uses the existing creation, audit, dashboard, and health contracts without these extensions.
+
+The [Phase 5.8 verification ledger](API_VERIFICATION_LEDGER.md) records all 37 OpenAPI operations, their connected service or workflow, and the runtime evidence recorded for each.
