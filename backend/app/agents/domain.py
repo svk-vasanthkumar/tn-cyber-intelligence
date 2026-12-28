@@ -1,6 +1,6 @@
 import os
 from datetime import UTC, datetime
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 
 from fastapi import APIRouter, HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -48,8 +48,18 @@ class DomainResult(Observation):
     aliases: list[str]
 
 
+DOC_NETWORKS = (
+    ip_network("192.0.2.0/24"),
+    ip_network("198.51.100.0/24"),
+    ip_network("203.0.113.0/24"),
+    ip_network("2001:db8::/32"),
+)
+
+
 def classify(value: str) -> str:
     ip = ip_address(value)
+    if any(ip in net for net in DOC_NETWORKS):
+        return "documentation"
     for prop in (
         "unspecified",
         "loopback",
