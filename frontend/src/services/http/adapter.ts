@@ -81,6 +81,8 @@ import {
   validateBackendEvidenceListDto,
   validateBackendEvidenceVerifyDto,
 } from './dto/evidence'
+import { validateBackendReviewVerdictDto } from './dto/reviews'
+import { validateBackendReportExportDto } from './dto/reports'
 import type { ApiSpecialistBundle } from './dto/specialists'
 import {
   mapBackendRiskHistoryDto,
@@ -92,6 +94,17 @@ import {
   type ApiEvidenceMetadata,
   type ApiEvidenceVerifyResult,
 } from './mappers/evidence'
+import {
+  buildBackendReviewDecisionRequest,
+  mapBackendReviewVerdictDto,
+  type ApiReviewDecisionInput,
+  type ApiReviewVerdict,
+} from './mappers/reviews'
+import {
+  isPdfMagicHeader,
+  mapBackendReportExportDto,
+  type ApiReportExport,
+} from './mappers/reports'
 import { mapSpecialistBundleFromResults } from './mappers/specialists'
 import { validateBackendHealthDto } from './dto/health'
 import { mapBackendHealthDto, type BackendHealthResult } from './mappers/health'
@@ -206,6 +219,19 @@ export interface ApiEvidenceService {
   list(uid: string, signal?: AbortSignal): Promise<ApiEvidenceMetadata[]>
   verify(evidenceId: string, signal?: AbortSignal): Promise<ApiEvidenceVerifyResult>
   download(evidenceId: string, signal?: AbortSignal): Promise<Blob>
+}
+
+export interface ApiReviewsService {
+  decide(
+    uid: string,
+    input: ApiReviewDecisionInput,
+    signal?: AbortSignal,
+  ): Promise<ApiReviewVerdict>
+}
+
+export interface ApiReportsService {
+  getJson(uid: string, signal?: AbortSignal): Promise<ApiReportExport>
+  downloadPdf(uid: string, signal?: AbortSignal): Promise<Blob>
 }
 
 function toServiceError(cause: unknown): ServiceError {
@@ -832,11 +858,109 @@ export function createApiEvidenceService(
   }
 }
 
+export function createApiReviewsService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiReviewsService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async decide(
+      uid: string,
+      input: ApiReviewDecisionInput,
+      signal?: AbortSignal,
+    ): Promise<ApiReviewVerdict> {
+      const clean = uid.trim()
+      if (!clean) {
+        throw new ServiceError('validation', { uid: 'invalid' })
+      }
+      const payload = buildBackendReviewDecisionRequest(input)
+      if (!payload) {
+        throw new ServiceError('validation', { review: 'invalid' })
+      }
+      try {
+        const raw = await client.post<unknown>(
+          `/investigations/${encodeURIComponent(clean)}/review`,
+          payload,
+          { signal },
+        )
+        const dto = validateBackendReviewVerdictDto(raw)
+        return mapBackendReviewVerdictDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
+export function createApiReportsService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiReportsService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async getJson(uid: string, signal?: AbortSignal): Promise<ApiReportExport> {
+      const clean = uid.trim()
+      if (!clean) {
+        throw new ServiceError('validation', { uid: 'invalid' })
+      }
+      try {
+        const raw = await client.get<unknown>(
+          `/investigations/${encodeURIComponent(clean)}/report`,
+          { signal },
+        )
+        const dto = validateBackendReportExportDto(raw)
+        return mapBackendReportExportDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async downloadPdf(uid: string, signal?: AbortSignal): Promise<Blob> {
+      const clean = uid.trim()
+      if (!clean) {
+        throw new ServiceError('validation', { uid: 'invalid' })
+      }
+      try {
+        const blob = await client.get<Blob>(
+          `/investigations/${encodeURIComponent(clean)}/report.pdf`,
+          {
+            responseFormat: 'blob',
+            headers: { Accept: 'application/pdf' },
+            signal,
+            timeoutMs: Math.max(config.requestTimeoutMs, LONG_MUTATION_TIMEOUT_MS),
+          },
+        )
+        if (blob.type && !blob.type.toLowerCase().includes('application/pdf')) {
+          throw new ApiError(
+            'unsupported_content_type',
+            502,
+            'internal',
+            'Report download did not return application/pdf.',
+          )
+        }
+        const headerBytes = new Uint8Array(await blob.slice(0, 5).arrayBuffer())
+        if (!isPdfMagicHeader(headerBytes)) {
+          throw new ApiError(
+            'invalid_response',
+            502,
+            'internal',
+            'Report PDF download failed %PDF- signature validation.',
+          )
+        }
+        return blob
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
 /**
- * Real API adapter foundation for Phase 5.5.
+ * Real API adapter foundation for Phase 5.6.
  * Health, authentication, complaints, bulk uploads, indicators, correlation,
- * investigations, agents, specialist results, risk history, and evidence
- * metadata/verify/download are integrated against real FastAPI.
+ * investigations, agents, specialist results, risk history, evidence
+ * metadata/verify/download, officer review decisions, and report exports
+ * (JSON + PDF) are integrated against real FastAPI.
  * Unintegrated business methods reject explicitly with ServiceError('not_integrated') (501).
  * Contains zero mock imports, zero LocalStorage DB reads/writes, and zero silent fallback.
  */
