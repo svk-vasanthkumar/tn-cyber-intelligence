@@ -4,8 +4,12 @@ import { mockServices } from './mock/adapter'
 import { getRevision as mockGetRevision, subscribe as mockSubscribe } from './mock/database'
 import {
   createApiAuthService,
+  createApiComplaintsService,
+  createApiCorrelationService,
   createApiHealthService,
+  createApiIndicatorsService,
   createApiServices,
+  createApiUploadsService,
 } from './http/adapter'
 import { apiSession } from './http/apiSession'
 
@@ -18,6 +22,10 @@ export const services: Services =
 
 export const apiHealth = createApiHealthService(runtimeConfig, apiSession)
 export const apiAuth = createApiAuthService(runtimeConfig, apiSession)
+export const apiComplaints = createApiComplaintsService(runtimeConfig, apiSession)
+export const apiUploads = createApiUploadsService(runtimeConfig, apiSession)
+export const apiIndicators = createApiIndicatorsService(runtimeConfig, apiSession)
+export const apiCorrelation = createApiCorrelationService(runtimeConfig, apiSession)
 
 export const getRevision = () => (dataSource === 'api' ? 0 : mockGetRevision())
 
