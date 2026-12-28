@@ -27,8 +27,46 @@ import { ClusterDetailPage } from '../features/intelligence/correlation/ClusterD
 import { InvestigationListPage } from '../features/investigations/InvestigationListPage'
 import { InvestigationCreatePage } from '../features/investigations/InvestigationCreatePage'
 import { InvestigationDetailPage } from '../features/investigations/InvestigationDetailPage'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { LoadingSpinner } from '../components/ui/Controls'
+import { dataSource } from '../services'
+import { ApiWorkspaceLanding } from '../features/connection/ApiWorkspaceLanding'
+import { ApiFeaturePendingPage } from '../features/connection/ApiFeaturePendingPage'
+import type { Module } from '../config/navigation'
+
+const MODULE_PLANNED_PHASE: Readonly<Record<string, string>> = {
+  complaints: '5.3',
+  newComplaint: '5.3',
+  bulkImport: '5.3',
+  indicators: '5.4',
+  clusters: '5.4',
+  graph: '5.4',
+  investigations: '5.5',
+  newInvestigation: '5.5',
+  agents: '5.5',
+  riskAssessment: '5.6',
+  evidence: '5.7',
+  reviews: '5.8',
+  reports: '5.8',
+  officers: '5.9',
+  audit: '5.9',
+  systemStatus: '5.9',
+}
+
+function CapabilityGate({
+  module,
+  children,
+}: {
+  module: Module
+  children: ReactNode
+}) {
+  if (dataSource !== 'api') return children
+  const phase = MODULE_PLANNED_PHASE[module.id]
+  if (phase) {
+    return <ApiFeaturePendingPage module={module} plannedPhase={phase} />
+  }
+  return children
+}
 
 const LazyComplaintImportPage = lazy(async () => ({
   default: (await import('../features/complaints/ComplaintImportPage'))
@@ -179,11 +217,13 @@ const router = createBrowserRouter([
   {
     path: '/connection',
     element: (
-      <main id="main" className="frame" style={{ paddingBlock: '1.25rem' }}>
-        <Suspense fallback={<LoadingSpinner />}>
-          <LazyConnectionStatusPage />
-        </Suspense>
-      </main>
+      <div className="conn-shell">
+        <main id="main" className="frame conn-main">
+          <Suspense fallback={<LoadingSpinner />}>
+            <LazyConnectionStatusPage />
+          </Suspense>
+        </main>
+      </div>
     ),
   },
   {
@@ -217,69 +257,75 @@ const router = createBrowserRouter([
                 handle: { label: 'shell.' + module.id, module },
                 element: (
                   <RequirePermission module={module}>
-                    {module.id === 'dashboard' ? (
-                      <Dashboard />
-                    ) : module.id === 'complaints' ? (
-                      <ComplaintListPage />
-                    ) : module.id === 'newComplaint' ? (
-                      <ComplaintCreatePage />
-                    ) : module.id === 'bulkImport' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazyComplaintImportPage />
-                      </Suspense>
-                    ) : module.id === 'indicators' ? (
-                      <IndicatorListPage />
-                    ) : module.id === 'clusters' ? (
-                      <CorrelationPage />
-                    ) : module.id === 'graph' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazyRelationshipGraphPage />
-                      </Suspense>
-                    ) : module.id === 'investigations' ? (
-                      <InvestigationListPage />
-                    ) : module.id === 'newInvestigation' ? (
-                      <InvestigationCreatePage />
-                    ) : module.id === 'agents' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazyAgentMonitorPage />
-                      </Suspense>
-                    ) : module.id === 'riskAssessment' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazyRiskRepositoryPage />
-                      </Suspense>
-                    ) : module.id === 'evidence' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazyEvidenceListPage />
-                      </Suspense>
-                    ) : module.id === 'reviews' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazyReviewQueuePage />
-                      </Suspense>
-                    ) : module.id === 'reports' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazyReportListPage />
-                      </Suspense>
-                    ) : module.id === 'officers' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazyOfficerListPage />
-                      </Suspense>
-                    ) : module.id === 'audit' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazyAuditListPage />
-                      </Suspense>
-                    ) : module.id === 'systemStatus' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazySystemStatusPage />
-                      </Suspense>
-                    ) : module.id === 'help' ? (
-                      <Suspense fallback={<LoadingSpinner />}>
-                        <LazyHelpCentrePage />
-                      </Suspense>
-                    ) : module.id === 'settings' ? (
-                      <SettingsPage />
-                    ) : (
-                      <ModulePlaceholder module={module} />
-                    )}
+                    <CapabilityGate module={module}>
+                      {module.id === 'dashboard' ? (
+                        dataSource === 'api' ? (
+                          <ApiWorkspaceLanding />
+                        ) : (
+                          <Dashboard />
+                        )
+                      ) : module.id === 'complaints' ? (
+                        <ComplaintListPage />
+                      ) : module.id === 'newComplaint' ? (
+                        <ComplaintCreatePage />
+                      ) : module.id === 'bulkImport' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyComplaintImportPage />
+                        </Suspense>
+                      ) : module.id === 'indicators' ? (
+                        <IndicatorListPage />
+                      ) : module.id === 'clusters' ? (
+                        <CorrelationPage />
+                      ) : module.id === 'graph' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyRelationshipGraphPage />
+                        </Suspense>
+                      ) : module.id === 'investigations' ? (
+                        <InvestigationListPage />
+                      ) : module.id === 'newInvestigation' ? (
+                        <InvestigationCreatePage />
+                      ) : module.id === 'agents' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyAgentMonitorPage />
+                        </Suspense>
+                      ) : module.id === 'riskAssessment' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyRiskRepositoryPage />
+                        </Suspense>
+                      ) : module.id === 'evidence' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyEvidenceListPage />
+                        </Suspense>
+                      ) : module.id === 'reviews' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyReviewQueuePage />
+                        </Suspense>
+                      ) : module.id === 'reports' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyReportListPage />
+                        </Suspense>
+                      ) : module.id === 'officers' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyOfficerListPage />
+                        </Suspense>
+                      ) : module.id === 'audit' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyAuditListPage />
+                        </Suspense>
+                      ) : module.id === 'systemStatus' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazySystemStatusPage />
+                        </Suspense>
+                      ) : module.id === 'help' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyHelpCentrePage />
+                        </Suspense>
+                      ) : module.id === 'settings' ? (
+                        <SettingsPage />
+                      ) : (
+                        <ModulePlaceholder module={module} />
+                      )}
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               })),
@@ -291,7 +337,9 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={complaintsModule}>
-                    <ComplaintDetailPage />
+                    <CapabilityGate module={complaintsModule}>
+                      <ComplaintDetailPage />
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -303,7 +351,9 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={newComplaintModule}>
-                    <ComplaintEditPage />
+                    <CapabilityGate module={newComplaintModule}>
+                      <ComplaintEditPage />
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -315,7 +365,9 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={indicatorsModule}>
-                    <IndicatorDetailPage />
+                    <CapabilityGate module={indicatorsModule}>
+                      <IndicatorDetailPage />
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -327,7 +379,9 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={clustersModule}>
-                    <ClusterDetailPage />
+                    <CapabilityGate module={clustersModule}>
+                      <ClusterDetailPage />
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -339,7 +393,9 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={investigationsModule}>
-                    <InvestigationDetailPage />
+                    <CapabilityGate module={investigationsModule}>
+                      <InvestigationDetailPage />
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -351,9 +407,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={investigationsModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyIntelligenceOverviewPage />
-                    </Suspense>
+                    <CapabilityGate module={investigationsModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyIntelligenceOverviewPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -365,9 +423,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={investigationsModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyWebsiteIntelligencePage />
-                    </Suspense>
+                    <CapabilityGate module={investigationsModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyWebsiteIntelligencePage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -379,9 +439,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={investigationsModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyDomainIntelligencePage />
-                    </Suspense>
+                    <CapabilityGate module={investigationsModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyDomainIntelligencePage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -393,9 +455,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={investigationsModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyPaymentIntelligencePage />
-                    </Suspense>
+                    <CapabilityGate module={investigationsModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyPaymentIntelligencePage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -407,9 +471,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={investigationsModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyContextualAnalysisPage />
-                    </Suspense>
+                    <CapabilityGate module={investigationsModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyContextualAnalysisPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -421,9 +487,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={riskModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyRiskAssessmentPage />
-                    </Suspense>
+                    <CapabilityGate module={riskModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyRiskAssessmentPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -435,9 +503,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={evidenceModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyEvidenceIntegrityPage />
-                    </Suspense>
+                    <CapabilityGate module={evidenceModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyEvidenceIntegrityPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -449,9 +519,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={evidenceModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyEvidenceDetailPage />
-                    </Suspense>
+                    <CapabilityGate module={evidenceModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyEvidenceDetailPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -463,9 +535,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={reviewsModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyReviewHistoryPage />
-                    </Suspense>
+                    <CapabilityGate module={reviewsModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyReviewHistoryPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -477,9 +551,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={reviewsModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyReviewDetailPage />
-                    </Suspense>
+                    <CapabilityGate module={reviewsModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyReviewDetailPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -491,9 +567,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={reportsModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyReportGeneratePage />
-                    </Suspense>
+                    <CapabilityGate module={reportsModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyReportGeneratePage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -505,9 +583,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={reportsModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyReportPreviewPage />
-                    </Suspense>
+                    <CapabilityGate module={reportsModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyReportPreviewPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -519,9 +599,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={officersModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyOfficerCreatePage />
-                    </Suspense>
+                    <CapabilityGate module={officersModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyOfficerCreatePage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -533,9 +615,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={officersModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyPermissionsReferencePage />
-                    </Suspense>
+                    <CapabilityGate module={officersModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyPermissionsReferencePage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -547,9 +631,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={officersModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyOfficerEditPage />
-                    </Suspense>
+                    <CapabilityGate module={officersModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyOfficerEditPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -561,9 +647,11 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={officersModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyOfficerDetailPage />
-                    </Suspense>
+                    <CapabilityGate module={officersModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyOfficerDetailPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
@@ -575,15 +663,22 @@ const router = createBrowserRouter([
                 },
                 element: (
                   <RequirePermission module={auditModule}>
-                    <Suspense fallback={<LoadingSpinner />}>
-                      <LazyAuditDetailPage />
-                    </Suspense>
+                    <CapabilityGate module={auditModule}>
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <LazyAuditDetailPage />
+                      </Suspense>
+                    </CapabilityGate>
                   </RequirePermission>
                 ),
               },
               {
                 path: '/notifications',
-                element: <NotificationsPage />,
+                element:
+                  dataSource === 'api' ? (
+                    <ApiFeaturePendingPage plannedPhase="Proposal" />
+                  ) : (
+                    <NotificationsPage />
+                  ),
                 handle: { label: 'shell.notifications' },
               },
               {
