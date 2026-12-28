@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Check, Copy, Download, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -7,6 +7,7 @@ import {
   computeBrowserSha256Hex,
   type ApiEvidenceVerifyResult,
 } from '../../../services/http/mappers/evidence'
+import { useAuth } from '../../../store/auth'
 import { useApiQuery } from '../../../hooks/useApiQuery'
 import { formatIstDateTime } from '../../dashboard/utils/format'
 import { apiErrorTranslationKey } from '../../complaints/connected/apiErrorText'
@@ -20,13 +21,26 @@ export function ConnectedEvidenceDetailPage() {
   const { evidenceId = '' } = useParams<{ evidenceId: string }>()
   const [searchParams] = useSearchParams()
   const caseId = searchParams.get('caseId') ?? ''
+  const officerId = useAuth((s) => s.officer?.id ?? '')
+  const scopeKey = `${officerId}\0${caseId}\0${evidenceId}`
+  const scopeRef = useRef(scopeKey)
+  useEffect(() => {
+    scopeRef.current = scopeKey
+  }, [scopeKey])
 
-  const [copied, setCopied] = useState(false)
-  const [verifying, setVerifying] = useState(false)
-  const [verifyResult, setVerifyResult] = useState<ApiEvidenceVerifyResult | null>(null)
-  const [browserSha, setBrowserSha] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const [downloading, setDownloading] = useState(false)
+  const [copiedState, setCopiedState] = useState<string | null>(null)
+  const [verifyingScope, setVerifyingScope] = useState<string | null>(null)
+  const [verifyState, setVerifyState] = useState<{ scopeKey: string; result: ApiEvidenceVerifyResult } | null>(null)
+  const [browserShaState, setBrowserShaState] = useState<{ scopeKey: string; digest: string } | null>(null)
+  const [actionErrorState, setActionErrorState] = useState<{ scopeKey: string; key: string } | null>(null)
+  const [downloadingScope, setDownloadingScope] = useState<string | null>(null)
+
+  const copied = copiedState === scopeKey
+  const verifying = verifyingScope === scopeKey
+  const downloading = downloadingScope === scopeKey
+  const verifyResult = verifyState?.scopeKey === scopeKey ? verifyState.result : null
+  const browserSha = browserShaState?.scopeKey === scopeKey ? browserShaState.digest : null
+  const actionError = actionErrorState?.scopeKey === scopeKey ? actionErrorState.key : null
 
   const { data: meta, loading, errorKey } = useApiQuery(
     `evidence-meta:${caseId}:${evidenceId}`,
@@ -39,26 +53,33 @@ export function ConnectedEvidenceDetailPage() {
 
   const handleVerify = useCallback(async () => {
     if (!evidenceId || verifying) return
-    setVerifying(true)
-    setActionError(null)
+    const activeScope = scopeKey
+    setVerifyingScope(activeScope)
+    setActionErrorState(null)
     try {
       const res = await apiEvidence.verify(evidenceId)
-      setVerifyResult(res)
+      if (scopeRef.current === activeScope) {
+        setVerifyState({ scopeKey: activeScope, result: res })
+      }
     } catch (err) {
-      setActionError(apiErrorTranslationKey(err))
+      if (scopeRef.current === activeScope) {
+        setActionErrorState({ scopeKey: activeScope, key: apiErrorTranslationKey(err) })
+      }
     } finally {
-      setVerifying(false)
+      setVerifyingScope((current) => (current === activeScope ? null : current))
     }
-  }, [evidenceId, verifying])
+  }, [evidenceId, verifying, scopeKey])
 
   const handleDownload = useCallback(async () => {
     if (!evidenceId || downloading) return
-    setDownloading(true)
-    setActionError(null)
+    const activeScope = scopeKey
+    setDownloadingScope(activeScope)
+    setActionErrorState(null)
     try {
       const blob = await apiEvidence.download(evidenceId)
       const computed = await computeBrowserSha256Hex(blob)
-      setBrowserSha(computed)
+      if (scopeRef.current !== activeScope) return
+      setBrowserShaState({ scopeKey: activeScope, digest: computed })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -69,20 +90,29 @@ export function ConnectedEvidenceDetailPage() {
       link.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err) {
-      setActionError(apiErrorTranslationKey(err))
+      if (scopeRef.current === activeScope) {
+        setActionErrorState({ scopeKey: activeScope, key: apiErrorTranslationKey(err) })
+      }
     } finally {
-      setDownloading(false)
+      setDownloadingScope((current) => (current === activeScope ? null : current))
     }
-  }, [evidenceId, downloading, meta])
+  }, [evidenceId, downloading, meta, scopeKey])
 
   const handleCopyDigest = async () => {
     if (!meta?.digest) return
+    const activeScope = scopeKey
     try {
       await navigator.clipboard.writeText(meta.digest)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
+      if (scopeRef.current === activeScope) {
+        setCopiedState(activeScope)
+        setTimeout(() => {
+          setCopiedState((current) => (current === activeScope ? null : current))
+        }, 1800)
+      }
     } catch {
-      setCopied(false)
+      if (scopeRef.current === activeScope) {
+        setCopiedState(null)
+      }
     }
   }
 
