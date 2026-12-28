@@ -38,3 +38,22 @@ All four unmodified seeded accounts share the public demonstration password **`D
 - **Audit Export Safety**: Open `/admin/audit` as admin, apply IST date filters, and export CSV (formula-injection protected) or UTF-8 JSON (sensitive values redacted).
 - **Tamper Detection**: Open `/evidence/integrity` to run controlled synthetic tamper demonstration and verify review approval blocks (`409`) on SHA-256 mismatch.
 - **Safe Prototype Reset**: Open `/admin/system` → **Reload sample dataset** → **Confirm replacement** to cleanly restore the baseline seed and cancel active simulation timers (display preferences stay preserved).
+
+## 5. Real FastAPI API-Mode Quickstart (Phases 5.1–5.4)
+
+```powershell
+# Terminal 1 — Isolated FastAPI backend
+$env:TN_DB_PATH = "$env:TEMP\tnci_demo.db"
+$env:TN_OLLAMA_ENABLED = "0"   # Set "1" only when local Ollama (tn-cyber-ai) is running
+cd backend
+.\venv\Scripts\python.exe migrate.py
+.\venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+
+# Terminal 2 — Frontend in explicit API mode
+cd frontend
+$env:VITE_DATA_MODE = "api"
+$env:VITE_API_BASE_URL = "/api/v1"
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+See [API_AUTHENTICATION.md](API_AUTHENTICATION.md), [API_COMPLAINTS.md](API_COMPLAINTS.md), [API_INTELLIGENCE.md](API_INTELLIGENCE.md), [API_INVESTIGATIONS.md](API_INVESTIGATIONS.md), and [API_AGENT_EXECUTION.md](API_AGENT_EXECUTION.md).
