@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { API_CAPABILITIES, apiHealth, runtimeConfig } from '../../services'
@@ -133,6 +134,9 @@ export function ConnectionStatusPage() {
       >
         {isApiMode && (
           <div className="conn-actions">
+            <Link className="btn outline" to="/login">
+              {t('auth.signIn')}
+            </Link>
             <Button
               tone="primary"
               disabled={probe.kind === 'loading'}
