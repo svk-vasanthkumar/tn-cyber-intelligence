@@ -3,11 +3,14 @@ import { runtimeConfig, type DataMode } from '../config/runtime'
 import { mockServices } from './mock/adapter'
 import { getRevision as mockGetRevision, subscribe as mockSubscribe } from './mock/database'
 import {
+  createApiAgentsService,
   createApiAuthService,
   createApiComplaintsService,
   createApiCorrelationService,
   createApiHealthService,
   createApiIndicatorsService,
+  createApiInvestigationResultsService,
+  createApiInvestigationsService,
   createApiServices,
   createApiUploadsService,
 } from './http/adapter'
@@ -26,6 +29,9 @@ export const apiComplaints = createApiComplaintsService(runtimeConfig, apiSessio
 export const apiUploads = createApiUploadsService(runtimeConfig, apiSession)
 export const apiIndicators = createApiIndicatorsService(runtimeConfig, apiSession)
 export const apiCorrelation = createApiCorrelationService(runtimeConfig, apiSession)
+export const apiInvestigations = createApiInvestigationsService(runtimeConfig, apiSession)
+export const apiAgents = createApiAgentsService(runtimeConfig, apiSession)
+export const apiInvestigationResults = createApiInvestigationResultsService(runtimeConfig, apiSession)
 
 export const getRevision = () => (dataSource === 'api' ? 0 : mockGetRevision())
 
