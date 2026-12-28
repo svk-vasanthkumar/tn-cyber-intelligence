@@ -4,12 +4,13 @@ import re
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.models.complaint import Complaint
 from app.models.workflow import Case
 
 router = APIRouter(tags=["Priority"])
@@ -109,8 +110,12 @@ def score(state: dict) -> Priority:
     if "complaint" in state:
         dims["context"] = 0
         for k, pattern in {
-            "urgency": "urgent|immediately|உடனே",
-            "credential_request": "share otp|enter password|கடவுச்சொல்",
+            "urgency": r"\burgent\b|\bimmediately\b|உடனே|\budane\b",
+            "credential_request": (
+                r"\b(?:share|send|enter|give|provide)\s+(?:your\s+|the\s+)?(?:otp|password|pin)\b"
+                r"|\botp\s+(?:share|anup\w*|kud\w*)\b"
+                r"|கடவுச்சொல்|ஓடிபி"
+            ),
         }.items():
             if re.search(pattern, state["complaint"]["description"], re.I):
                 add("context", k, "/complaint/description")
@@ -145,6 +150,8 @@ class History(BaseModel):
 
 @router.get("/complaints/{cid}/risk-history")
 def history(cid: int, db: Session = Depends(get_db)) -> list[History]:
+    if db.get(Complaint, cid) is None:
+        raise HTTPException(404, "Complaint not found")
     rows = db.execute(
         select(Assessment, Case)
         .join(Case)
