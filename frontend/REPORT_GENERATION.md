@@ -24,3 +24,7 @@ Phase 4.14 implements immutable versioned report snapshots, a genuine zero-depen
 ## Limitations
 
 Reports contain synthetic prototype data only — no official police seals, digital signatures, or forensic certifications are produced.
+
+## API mode (Phase 5.6)
+
+When `VITE_DATA_MODE=api`, `/reports`, `/reports/generate`, and `/reports/:reportId` switch to real FastAPI dynamic report exports (`GET /api/v1/investigations/{uid}/report` and `/report.pdf` with `%PDF-` signature validation and server-side Tamil shaping via `Nirmala.ttc`). See [API_REPORTS.md](API_REPORTS.md).
