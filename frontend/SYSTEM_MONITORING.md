@@ -28,3 +28,7 @@ Phase 4.15 completes the `/admin/system` operational diagnostics workspace along
 ## Test Coverage
 
 Covered by `npm run test:system` (`frontend/tests/system.mjs`).
+
+## Connected system monitoring
+
+API mode displays measured backend health and the backend-reported local AI check. See [Connected system monitoring](API_SYSTEM_MONITORING.md).
