@@ -124,3 +124,11 @@ No unresolved **P0** or **P1** frontend defects exist.
 - **Real Playwright browser → Vite proxy → FastAPI smoke test**: **PASS** (`15s`, login → `/complaints` → `/complaints/1` → `New Investigation` → `Start investigation` → polled `10/10` completed → Agent Monitor → logout → `mockDb=null`).
 - **Live Ollama check**: `http://127.0.0.1:11434/api/tags` unreachable at test time (`FreeMB=2540` / `7886`); live inference not claimed.
 - Total aggregate `npm run verify:frontend` coverage: **34 / 34 checks** (`lint`, `build`, and `32` suites). See [API_INVESTIGATIONS.md](API_INVESTIGATIONS.md) and [API_AGENT_EXECUTION.md](API_AGENT_EXECUTION.md).
+
+## Phase 5.5 Specialist Intelligence, Risk & Evidence Verification
+
+- Backend stdlib `unittest` suite (`test_website`, `test_domain`, `test_payment`, `test_risk`, `test_evidence`): **11 / 11 passed** (`0.252s`).
+- Added `test:api-specialists-client`, `test:api-risk-client`, `test:api-evidence-client`, `test:api-specialists`, `test:api-risk`, and `test:api-evidence` (0 axe violations across EN light & TA dark `115%`, 0 overflows across `1920–390px`). Updated `test:api-auth` to verify `/reports` capability gate.
+- **Real isolated FastAPI + disposable tamper test**: **PASS** (`risk=8(Low)`, `artifacts=5`, `sha_match=True`, `tamper_verify_intact=False`, `tamper_download_status=409`, logout `401`).
+- **Real Playwright browser → Vite proxy → FastAPI smoke test**: **PASS** (`21s`, login → complaint → investigation → `10/10` → specialists → risk → evidence verify → raw-byte download `browser_sha256=MATCH` → logout → `mockDb=null`).
+- Total aggregate `npm run verify:frontend` coverage: **40 / 40 checks** (`lint`, `build`, and `38` suites). See [API_SPECIALIST_INTELLIGENCE.md](API_SPECIALIST_INTELLIGENCE.md), [API_RISK_ASSESSMENT.md](API_RISK_ASSESSMENT.md), and [API_EVIDENCE.md](API_EVIDENCE.md).
