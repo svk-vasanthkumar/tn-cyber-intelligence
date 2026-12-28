@@ -8,9 +8,56 @@ import {
 } from './dto/auth'
 import { ApiError } from './errors'
 import { mapBackendSessionInfo, type ApiAuthSession } from './mappers/auth'
+import {
+  validateBackendComplaintDto,
+  validateBackendComplaintListDto,
+} from './dto/complaints'
+import {
+  validateBackendUploadResponseDto,
+} from './dto/uploads'
+import {
+  validateBackendExtractionResponseDto,
+  validateBackendIndicatorListDto,
+} from './dto/indicators'
+import {
+  validateBackendBulkExtractionResponseDto,
+  validateBackendClusterResponseDto,
+  validateBackendCorrelationResponseDto,
+  validateBackendGraphResponseDto,
+} from './dto/correlation'
+import {
+  mapBackendComplaintDto,
+  mapBackendComplaintListDto,
+  type ApiComplaint,
+  type ApiComplaintCreateInput,
+  type ApiComplaintPage,
+} from './mappers/complaints'
+import {
+  API_UPLOAD_LIMITS,
+  mapBackendUploadResponseDto,
+  type ApiUploadResult,
+} from './mappers/uploads'
+import {
+  mapBackendExtractionResponseDto,
+  mapBackendIndicatorListDto,
+  type ApiExtractionResult,
+  type ApiIndicatorPage,
+} from './mappers/indicators'
+import {
+  mapBackendBulkExtractionResponseDto,
+  mapBackendClusterResponseDto,
+  mapBackendCorrelationResponseDto,
+  mapBackendGraphResponseDto,
+  type ApiBulkExtractionResult,
+  type ApiClusterResult,
+  type ApiCorrelationResult,
+  type ApiGraphSnapshot,
+} from './mappers/correlation'
 import { validateBackendHealthDto } from './dto/health'
 import { mapBackendHealthDto, type BackendHealthResult } from './mappers/health'
 import { nullTokenProvider, type TokenProvider } from './tokenProvider'
+
+const LONG_MUTATION_TIMEOUT_MS = 60_000
 
 function notIntegrated(feature: string): () => Promise<never> {
   return () => Promise.reject(new ServiceError('not_integrated', { feature }))
@@ -27,6 +74,61 @@ export interface ApiAuthService {
     signal?: AbortSignal,
   ): Promise<ApiAuthSession>
   logout(tokenOverride?: string | null, signal?: AbortSignal): Promise<boolean>
+}
+
+export interface ApiComplaintsService {
+  list(params?: {
+    skip?: number
+    limit?: number
+    signal?: AbortSignal
+  }): Promise<ApiComplaintPage>
+  get(id: number, signal?: AbortSignal): Promise<ApiComplaint>
+  create(
+    input: ApiComplaintCreateInput,
+    signal?: AbortSignal,
+  ): Promise<ApiComplaint>
+}
+
+export interface ApiUploadsService {
+  uploadComplaints(
+    file: File,
+    signal?: AbortSignal,
+  ): Promise<ApiUploadResult>
+}
+
+export interface ApiIndicatorsService {
+  list(params?: {
+    skip?: number
+    limit?: number
+    indicatorType?: string
+    complaintId?: number
+    signal?: AbortSignal
+  }): Promise<ApiIndicatorPage>
+  extract(
+    complaintId: number,
+    signal?: AbortSignal,
+  ): Promise<ApiExtractionResult>
+}
+
+export interface ApiCorrelationService {
+  extractPending(
+    limit?: number,
+    signal?: AbortSignal,
+  ): Promise<ApiBulkExtractionResult>
+  sharedIndicators(params?: {
+    minComplaints?: number
+    indicatorType?: string
+    signal?: AbortSignal
+  }): Promise<ApiCorrelationResult>
+  clusters(params?: {
+    minComplaints?: number
+    signal?: AbortSignal
+  }): Promise<ApiClusterResult>
+  graph(params?: {
+    minComplaints?: number
+    limit?: number
+    signal?: AbortSignal
+  }): Promise<ApiGraphSnapshot>
 }
 
 function toServiceError(cause: unknown): ServiceError {
@@ -150,9 +252,267 @@ export function createApiAuthService(
   }
 }
 
+export function createApiComplaintsService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiComplaintsService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async list({ skip = 0, limit = 25, signal } = {}): Promise<ApiComplaintPage> {
+      const safeSkip = Math.max(0, Math.floor(skip))
+      const safeLimit = Math.min(100, Math.max(1, Math.floor(limit)))
+      try {
+        const raw = await client.get<unknown>('/complaints/', {
+          query: { skip: safeSkip, limit: safeLimit },
+          signal,
+        })
+        const dto = validateBackendComplaintListDto(raw)
+        return mapBackendComplaintListDto(dto, safeSkip, safeLimit)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async get(id: number, signal?: AbortSignal): Promise<ApiComplaint> {
+      if (!Number.isInteger(id) || id < 1) {
+        throw new ServiceError('validation', { complaintId: 'invalid' })
+      }
+      try {
+        const raw = await client.get<unknown>(`/complaints/${id}`, { signal })
+        const dto = validateBackendComplaintDto(raw)
+        return mapBackendComplaintDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async create(
+      input: ApiComplaintCreateInput,
+      signal?: AbortSignal,
+    ): Promise<ApiComplaint> {
+      const complaintRef = input.complaintRef.trim()
+      const description = input.description
+      const source = (input.source ?? 'manual').trim() || 'manual'
+      const category = input.category?.trim() ? input.category.trim() : null
+      if (!complaintRef || complaintRef.length > 100) {
+        throw new ServiceError('validation', { complaint_ref: 'invalid' })
+      }
+      if (description.trim().length < 10 || description.length > 50000) {
+        throw new ServiceError('validation', { description: 'invalid' })
+      }
+      if (source.length > 100) {
+        throw new ServiceError('validation', { source: 'invalid' })
+      }
+      if (category && category.length > 100) {
+        throw new ServiceError('validation', { category: 'invalid' })
+      }
+      try {
+        const raw = await client.post<unknown>(
+          '/complaints/',
+          {
+            complaint_ref: complaintRef,
+            description,
+            source,
+            category,
+          },
+          { signal },
+        )
+        const dto = validateBackendComplaintDto(raw)
+        return mapBackendComplaintDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
+export function createApiUploadsService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiUploadsService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async uploadComplaints(
+      file: File,
+      signal?: AbortSignal,
+    ): Promise<ApiUploadResult> {
+      const lower = file.name.toLowerCase()
+      const allowed = API_UPLOAD_LIMITS.allowedExtensions.some((ext) =>
+        lower.endsWith(ext),
+      )
+      if (!allowed) {
+        throw new ServiceError('validation', { file: 'unsupported_type' })
+      }
+      if (file.size === 0) {
+        throw new ServiceError('validation', { file: 'empty' })
+      }
+      if (file.size > API_UPLOAD_LIMITS.maxFileBytes) {
+        throw new ServiceError('validation', { file: 'too_large' })
+      }
+      const formData = new FormData()
+      formData.append(API_UPLOAD_LIMITS.fieldName, file, file.name)
+      try {
+        const raw = await client.post<unknown>('/uploads/complaints', formData, {
+          signal,
+          timeoutMs: Math.max(config.requestTimeoutMs, LONG_MUTATION_TIMEOUT_MS),
+        })
+        const dto = validateBackendUploadResponseDto(raw)
+        return mapBackendUploadResponseDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
+export function createApiIndicatorsService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiIndicatorsService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async list({
+      skip = 0,
+      limit = 50,
+      indicatorType,
+      complaintId,
+      signal,
+    } = {}): Promise<ApiIndicatorPage> {
+      const safeSkip = Math.max(0, Math.floor(skip))
+      const safeLimit = Math.min(100, Math.max(1, Math.floor(limit)))
+      if (complaintId !== undefined && (!Number.isInteger(complaintId) || complaintId < 1)) {
+        throw new ServiceError('validation', { complaint_id: 'invalid' })
+      }
+      try {
+        const raw = await client.get<unknown>('/indicators/', {
+          query: {
+            skip: safeSkip,
+            limit: safeLimit,
+            indicator_type: indicatorType || undefined,
+            complaint_id: complaintId,
+          },
+          signal,
+        })
+        const dto = validateBackendIndicatorListDto(raw)
+        return mapBackendIndicatorListDto(dto, safeSkip, safeLimit)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async extract(
+      complaintId: number,
+      signal?: AbortSignal,
+    ): Promise<ApiExtractionResult> {
+      if (!Number.isInteger(complaintId) || complaintId < 1) {
+        throw new ServiceError('validation', { complaint_id: 'invalid' })
+      }
+      try {
+        const raw = await client.post<unknown>(
+          `/indicators/extract/${complaintId}`,
+          undefined,
+          {
+            signal,
+            timeoutMs: Math.max(config.requestTimeoutMs, LONG_MUTATION_TIMEOUT_MS),
+          },
+        )
+        const dto = validateBackendExtractionResponseDto(raw)
+        return mapBackendExtractionResponseDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
+export function createApiCorrelationService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiCorrelationService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async extractPending(
+      limit = 100,
+      signal?: AbortSignal,
+    ): Promise<ApiBulkExtractionResult> {
+      const safeLimit = Math.min(500, Math.max(1, Math.floor(limit)))
+      try {
+        const raw = await client.post<unknown>(
+          '/correlation/extract-pending',
+          undefined,
+          {
+            query: { limit: safeLimit },
+            signal,
+            timeoutMs: Math.max(config.requestTimeoutMs, LONG_MUTATION_TIMEOUT_MS),
+          },
+        )
+        const dto = validateBackendBulkExtractionResponseDto(raw)
+        return mapBackendBulkExtractionResponseDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async sharedIndicators({
+      minComplaints = 2,
+      indicatorType,
+      signal,
+    } = {}): Promise<ApiCorrelationResult> {
+      const safeMin = Math.max(2, Math.floor(minComplaints))
+      try {
+        const raw = await client.get<unknown>('/correlation/shared-indicators', {
+          query: {
+            min_complaints: safeMin,
+            indicator_type: indicatorType || undefined,
+          },
+          signal,
+        })
+        const dto = validateBackendCorrelationResponseDto(raw)
+        return mapBackendCorrelationResponseDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async clusters({ minComplaints = 2, signal } = {}): Promise<ApiClusterResult> {
+      const safeMin = Math.max(2, Math.floor(minComplaints))
+      try {
+        const raw = await client.get<unknown>('/correlation/clusters', {
+          query: { min_complaints: safeMin },
+          signal,
+        })
+        const dto = validateBackendClusterResponseDto(raw)
+        return mapBackendClusterResponseDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async graph({
+      minComplaints = 2,
+      limit = 100,
+      signal,
+    } = {}): Promise<ApiGraphSnapshot> {
+      const safeMin = Math.max(2, Math.floor(minComplaints))
+      const safeLimit = Math.min(500, Math.max(1, Math.floor(limit)))
+      try {
+        const raw = await client.get<unknown>('/correlation/graph', {
+          query: { min_complaints: safeMin, limit: safeLimit },
+          signal,
+        })
+        const dto = validateBackendGraphResponseDto(raw)
+        return mapBackendGraphResponseDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
 /**
- * Real API adapter foundation for Phase 5.2.
- * Health and authentication are integrated against real FastAPI.
+ * Real API adapter foundation for Phase 5.3.
+ * Health, authentication, complaints, bulk uploads, indicators, and correlation
+ * are integrated against real FastAPI.
  * Unintegrated business methods reject explicitly with ServiceError('not_integrated') (501).
  * Contains zero mock imports, zero LocalStorage DB reads/writes, and zero silent fallback.
  */
