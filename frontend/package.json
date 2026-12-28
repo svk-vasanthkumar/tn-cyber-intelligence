@@ -30,6 +30,8 @@
     "test:quality": "node tests/quality.mjs",
     "test:api-client": "node tests/api-client.mjs",
     "test:api-mode": "node tests/api-mode.mjs",
+    "test:api-auth-client": "node tests/api-auth-client.mjs",
+    "test:api-auth": "node tests/api-auth.mjs",
     "verify:frontend": "node tests/verify.mjs"
   },
   "dependencies": {
