@@ -148,7 +148,7 @@ try {
   await page.locator('input[autocomplete="username"]').fill('analyst.api')
   await page.locator('input[type="password"]').fill('SyntheticPass1234!')
   await page.locator('form button[type="submit"]').click()
-  await page.getByRole('heading', { name: 'Authenticated API Workspace', level: 1 }).waitFor()
+  await page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
 
   // Indicators list & grouped toggle (partial page warning because total=3 > items=2)
   await page.locator('a[href="/intelligence/indicators"]').first().click()
