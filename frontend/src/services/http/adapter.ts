@@ -74,6 +74,25 @@ import {
   mapBackendInvestigationResultsDto,
   type ApiInvestigationResultsSummary,
 } from './mappers/investigationResults'
+import {
+  validateBackendRiskHistoryDto,
+} from './dto/risk'
+import {
+  validateBackendEvidenceListDto,
+  validateBackendEvidenceVerifyDto,
+} from './dto/evidence'
+import type { ApiSpecialistBundle } from './dto/specialists'
+import {
+  mapBackendRiskHistoryDto,
+  type ApiRiskHistoryEntry,
+} from './mappers/risk'
+import {
+  mapBackendEvidenceMetadataDto,
+  mapBackendEvidenceVerifyDto,
+  type ApiEvidenceMetadata,
+  type ApiEvidenceVerifyResult,
+} from './mappers/evidence'
+import { mapSpecialistBundleFromResults } from './mappers/specialists'
 import { validateBackendHealthDto } from './dto/health'
 import { mapBackendHealthDto, type BackendHealthResult } from './mappers/health'
 import { nullTokenProvider, type TokenProvider } from './tokenProvider'
@@ -176,6 +195,17 @@ export interface ApiAgentsService {
 
 export interface ApiInvestigationResultsService {
   get(uid: string, signal?: AbortSignal): Promise<ApiInvestigationResultsSummary>
+  getSpecialists(uid: string, signal?: AbortSignal): Promise<ApiSpecialistBundle>
+}
+
+export interface ApiRiskService {
+  history(complaintId: number, signal?: AbortSignal): Promise<ApiRiskHistoryEntry[]>
+}
+
+export interface ApiEvidenceService {
+  list(uid: string, signal?: AbortSignal): Promise<ApiEvidenceMetadata[]>
+  verify(evidenceId: string, signal?: AbortSignal): Promise<ApiEvidenceVerifyResult>
+  download(evidenceId: string, signal?: AbortSignal): Promise<Blob>
 }
 
 function toServiceError(cause: unknown): ServiceError {
@@ -696,13 +726,117 @@ export function createApiInvestigationResultsService(
         throw toServiceError(cause)
       }
     },
+
+    async getSpecialists(
+      uid: string,
+      signal?: AbortSignal,
+    ): Promise<ApiSpecialistBundle> {
+      const clean = uid.trim()
+      if (!clean) throw new ServiceError('validation', { uid: 'invalid' })
+      try {
+        const raw = await client.get<unknown>(
+          `/investigations/${encodeURIComponent(clean)}/results`,
+          { signal },
+        )
+        const dto = validateBackendInvestigationResultsDto(raw)
+        return mapSpecialistBundleFromResults(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
+export function createApiRiskService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiRiskService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async history(
+      complaintId: number,
+      signal?: AbortSignal,
+    ): Promise<ApiRiskHistoryEntry[]> {
+      if (!Number.isInteger(complaintId) || complaintId < 1) {
+        throw new ServiceError('validation', { complaint_id: 'invalid' })
+      }
+      try {
+        const raw = await client.get<unknown>(
+          `/complaints/${complaintId}/risk-history`,
+          { signal },
+        )
+        const dto = validateBackendRiskHistoryDto(raw)
+        return mapBackendRiskHistoryDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+  }
+}
+
+export function createApiEvidenceService(
+  config: RuntimeConfig,
+  tokenProvider: TokenProvider = apiSession,
+): ApiEvidenceService {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async list(uid: string, signal?: AbortSignal): Promise<ApiEvidenceMetadata[]> {
+      const clean = uid.trim()
+      if (!clean) throw new ServiceError('validation', { uid: 'invalid' })
+      try {
+        const raw = await client.get<unknown>(
+          `/investigations/${encodeURIComponent(clean)}/evidence`,
+          { signal },
+        )
+        const dto = validateBackendEvidenceListDto(raw)
+        return dto.map(mapBackendEvidenceMetadataDto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async verify(
+      evidenceId: string,
+      signal?: AbortSignal,
+    ): Promise<ApiEvidenceVerifyResult> {
+      const clean = evidenceId.trim()
+      if (!/^[0-9a-f]{32}$/i.test(clean)) {
+        throw new ServiceError('not_found')
+      }
+      try {
+        const raw = await client.get<unknown>(
+          `/evidence/${encodeURIComponent(clean)}/verify`,
+          { signal },
+        )
+        const dto = validateBackendEvidenceVerifyDto(raw)
+        return mapBackendEvidenceVerifyDto(clean, dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
+    async download(evidenceId: string, signal?: AbortSignal): Promise<Blob> {
+      const clean = evidenceId.trim()
+      if (!/^[0-9a-f]{32}$/i.test(clean)) {
+        throw new ServiceError('not_found')
+      }
+      try {
+        return await client.get<Blob>(
+          `/evidence/${encodeURIComponent(clean)}/download`,
+          { responseFormat: 'blob', signal },
+        )
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
   }
 }
 
 /**
- * Real API adapter foundation for Phase 5.4.
+ * Real API adapter foundation for Phase 5.5.
  * Health, authentication, complaints, bulk uploads, indicators, correlation,
- * investigations, agents, and investigation result summaries are integrated.
+ * investigations, agents, specialist results, risk history, and evidence
+ * metadata/verify/download are integrated against real FastAPI.
  * Unintegrated business methods reject explicitly with ServiceError('not_integrated') (501).
  * Contains zero mock imports, zero LocalStorage DB reads/writes, and zero silent fallback.
  */
