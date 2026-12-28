@@ -32,6 +32,10 @@
     "test:api-mode": "node tests/api-mode.mjs",
     "test:api-auth-client": "node tests/api-auth-client.mjs",
     "test:api-auth": "node tests/api-auth.mjs",
+    "test:api-complaints-client": "node tests/api-complaints-client.mjs",
+    "test:api-intelligence-client": "node tests/api-intelligence-client.mjs",
+    "test:api-complaints": "node tests/api-complaints.mjs",
+    "test:api-intelligence": "node tests/api-intelligence.mjs",
     "verify:frontend": "node tests/verify.mjs"
   },
   "dependencies": {
