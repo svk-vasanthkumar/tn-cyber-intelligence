@@ -82,6 +82,7 @@ import {
 } from './dto/risk'
 import {
   validateBackendEvidenceListDto,
+  validateBackendEvidenceMetadataDto,
   validateBackendEvidenceVerifyDto,
 } from './dto/evidence'
 import { validateBackendReviewVerdictDto } from './dto/reviews'
@@ -268,7 +269,12 @@ export interface ApiRiskService {
   history(complaintId: number, signal?: AbortSignal): Promise<ApiRiskHistoryEntry[]>
 }
 
+export const EVIDENCE_UPLOAD_LIMIT = 4 * 1024 * 1024
+export const EVIDENCE_UPLOAD_KINDS = ['synthetic_html', 'authorized_screenshot', 'json'] as const
+export type EvidenceUploadKind = typeof EVIDENCE_UPLOAD_KINDS[number]
+
 export interface ApiEvidenceService {
+  upload(uid: string, kind: EvidenceUploadKind, source: string, file: Blob, signal?: AbortSignal): Promise<ApiEvidenceMetadata>
   list(uid: string, signal?: AbortSignal): Promise<ApiEvidenceMetadata[]>
   verify(evidenceId: string, signal?: AbortSignal): Promise<ApiEvidenceVerifyResult>
   download(evidenceId: string, signal?: AbortSignal): Promise<Blob>
@@ -859,6 +865,36 @@ export function createApiEvidenceService(
 ): ApiEvidenceService {
   const client = createApiClient(config, tokenProvider)
   return {
+    async upload(uid, kind, source, file, signal) {
+      if (!uid.trim() || !EVIDENCE_UPLOAD_KINDS.includes(kind) || !source.trim()
+          || [...source].length > 250 || file.size < 1 || file.size > EVIDENCE_UPLOAD_LIMIT) {
+        throw new ServiceError('validation')
+      }
+      const epoch = tokenProvider.getEpoch?.()
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        const chunks: string[] = []
+        for (let offset = 0; offset < bytes.length; offset += 8192) {
+          chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 8192)))
+        }
+        if (signal?.aborted || tokenProvider.getEpoch?.() !== epoch) {
+          throw new ServiceError('cancelled')
+        }
+        const raw = await administrationResponse(tokenProvider, () => client.post<unknown>(
+          `/investigations/${encodeURIComponent(uid.trim())}/evidence`,
+          { kind, source, content_base64: btoa(chunks.join('')) },
+          { signal, timeoutMs: LONG_MUTATION_TIMEOUT_MS },
+        ))
+        const dto = validateBackendEvidenceMetadataDto(raw)
+        if (dto.case_id !== uid.trim() || dto.kind !== kind || dto.source !== source || dto.size !== file.size) {
+          throw new ApiError('invalid_response', 502, 'internal', 'Unexpected uploaded artifact metadata.')
+        }
+        return mapBackendEvidenceMetadataDto(dto)
+      } catch (cause) {
+        if (cause instanceof ServiceError) throw cause
+        throw toServiceError(cause)
+      }
+    },
     async list(uid: string, signal?: AbortSignal): Promise<ApiEvidenceMetadata[]> {
       const clean = uid.trim()
       if (!clean) throw new ServiceError('validation', { uid: 'invalid' })
