@@ -40,6 +40,12 @@
     "test:api-agents-client": "node tests/api-agents-client.mjs",
     "test:api-investigations": "node tests/api-investigations.mjs",
     "test:api-agents": "node tests/api-agents.mjs",
+    "test:api-specialists-client": "node tests/api-specialists-client.mjs",
+    "test:api-risk-client": "node tests/api-risk-client.mjs",
+    "test:api-evidence-client": "node tests/api-evidence-client.mjs",
+    "test:api-specialists": "node tests/api-specialists.mjs",
+    "test:api-risk": "node tests/api-risk.mjs",
+    "test:api-evidence": "node tests/api-evidence.mjs",
     "verify:frontend": "node tests/verify.mjs"
   },
   "dependencies": {
