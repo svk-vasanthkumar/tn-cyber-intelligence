@@ -26,3 +26,7 @@ Phase 4.14 implements the independent officer review workflow aligned with `back
 ## Limitations
 
 An approved review does **not** establish criminal liability or authorize enforcement. Browser-stored review history and audit records are prototype data, not immutable legal records. Officer role changes, deactivation, and session invalidation are documented in [ADMINISTRATION.md](ADMINISTRATION.md); historical review records remain preserved when an officer becomes inactive.
+
+## API mode (Phase 5.6)
+
+When `VITE_DATA_MODE=api`, `/reviews`, `/reviews/history`, and `/reviews/:investigationId` switch to real FastAPI integration via `ConnectedReview*` pages (`POST /api/v1/investigations/{uid}/review` and `GET /api/v1/dashboard/investigations?review_queue=true`). See [API_OFFICER_REVIEW.md](API_OFFICER_REVIEW.md) for backend governance disclosures (no server-side self-review enforcement, no `rejected` decision, local-only checklist, no revision history endpoint).
