@@ -86,6 +86,10 @@ Bearer rules are resolved from app/core/security.py and explicit route decorator
 - **3 additional backend operations are now integrated** in `VITE_DATA_MODE=api` (total integrated: **26 / 37** operations: adding `POST /api/v1/investigations/{uid}/review`, `GET /api/v1/investigations/{uid}/report`, and `GET /api/v1/investigations/{uid}/report.pdf`). Queue listing reuses `GET /api/v1/dashboard/investigations?review_queue=true` (not double-counted).
 - Verified against real isolated FastAPI (all 4 roles, Tamil Unicode JSON report, 30,545-byte `%PDF-` with `TNTamil`/`Nirmala`, RBAC `403`, `returned` flip + duplicate `409`, disposable tamper `verify=false`/`download=409`/`approve=409` + `approval_integrity_failure` audit row, logout `401`) AND a real Playwright browser-through-Vite-proxy smoke test (`mockDb=null`). See [API_OFFICER_REVIEW.md](API_OFFICER_REVIEW.md) and [API_REPORTS.md](API_REPORTS.md).
 
+## Phase 5.8 operation inventory
+
+The 29 direct integrations listed in the Phase 5.7 baseline below are joined by `POST /api/v1/investigations/{uid}/evidence`. This endpoint is used by `apiEvidence.upload` in the connected evidence repository. It requires an administrator or investigator and a completed or partial case awaiting review. With the upload included, the inventory is 30 direct operations, five standalone analysis capabilities, and two backend utilities. The isolated FastAPI and browser suite exercises the new operation. See [upload contract](API_EVIDENCE_UPLOAD.md).
+
 ## Phase 5.7 operation inventory
 
 The OpenAPI denominator remains **37**. Phase 5.7 connects three additional operations for **29 / 37** direct frontend integrations. Paths below use the `/api/v1` prefix except the root endpoint.
