@@ -24,3 +24,16 @@ class RiskTests(unittest.TestCase):
         )
         self.assertEqual(len(r.contributions), 2)
         self.assertEqual(r.score, 33)
+
+    def test_multilingual_context_flags(self):
+        tg = score({"complaint": {"description": "udane otp share pannunga"}})
+        reasons_tg = {f.reason for f in tg.contributions}
+        self.assertEqual(reasons_tg, {"urgency", "credential request"})
+        ta = score({"complaint": {"description": "உடனே ஓடிபி அனுப்பவும்"}})
+        reasons_ta = {f.reason for f in ta.contributions}
+        self.assertEqual(reasons_ta, {"urgency", "credential request"})
+        benign = score(
+            {"complaint": {"description": "I received a normal refund after returning shoes."}}
+        )
+        self.assertEqual(benign.score, 0)
+        self.assertEqual(benign.contributions, [])
