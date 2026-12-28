@@ -1,13 +1,5 @@
 import { createBrowserRouter, RouterProvider, redirect } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
-import { NotificationsPage } from '../components/layout/NotificationPanel'
-import {
-  AccessDeniedPage,
-  Dashboard,
-  ModulePlaceholder,
-  NotFoundPage,
-  SettingsPage,
-} from '../pages/WorkspacePages'
 import {
   AuthBootstrap,
   GuestOnlyRoute,
@@ -16,22 +8,63 @@ import {
 } from './AuthGuards'
 import { LoginPage, SessionExpiredPage } from '../features/auth/LoginPage'
 import { moduleById, modules } from '../config/navigation'
-import { ComplaintListPage } from '../features/complaints/ComplaintListPage'
-import { ComplaintCreatePage } from '../features/complaints/ComplaintCreatePage'
-import { ComplaintDetailPage } from '../features/complaints/ComplaintDetailPage'
-import { ComplaintEditPage } from '../features/complaints/ComplaintEditPage'
-import { IndicatorListPage } from '../features/intelligence/indicators/IndicatorListPage'
-import { IndicatorDetailPage } from '../features/intelligence/indicators/IndicatorDetailPage'
-import { CorrelationPage } from '../features/intelligence/correlation/CorrelationPage'
-import { ClusterDetailPage } from '../features/intelligence/correlation/ClusterDetailPage'
-import { InvestigationListPage } from '../features/investigations/InvestigationListPage'
-import { InvestigationCreatePage } from '../features/investigations/InvestigationCreatePage'
-import { InvestigationDetailPage } from '../features/investigations/InvestigationDetailPage'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { LoadingSpinner } from '../components/ui/Controls'
 import { API_CAPABILITIES, dataSource } from '../services'
 import { ApiFeaturePendingPage } from '../features/connection/ApiFeaturePendingPage'
 import type { Module } from '../config/navigation'
+
+const NotificationsPage = lazy(async () => ({
+  default: (await import('../components/layout/NotificationPanel')).NotificationsPage,
+}))
+const AccessDeniedPage = lazy(async () => ({
+  default: (await import('../pages/WorkspacePages')).AccessDeniedPage,
+}))
+const Dashboard = lazy(async () => ({
+  default: (await import('../pages/WorkspacePages')).Dashboard,
+}))
+const ModulePlaceholder = lazy(async () => ({
+  default: (await import('../pages/WorkspacePages')).ModulePlaceholder,
+}))
+const NotFoundPage = lazy(async () => ({
+  default: (await import('../pages/WorkspacePages')).NotFoundPage,
+}))
+const SettingsPage = lazy(async () => ({
+  default: (await import('../pages/WorkspacePages')).SettingsPage,
+}))
+const ComplaintListPage = lazy(async () => ({
+  default: (await import('../features/complaints/ComplaintListPage')).ComplaintListPage,
+}))
+const ComplaintCreatePage = lazy(async () => ({
+  default: (await import('../features/complaints/ComplaintCreatePage')).ComplaintCreatePage,
+}))
+const ComplaintDetailPage = lazy(async () => ({
+  default: (await import('../features/complaints/ComplaintDetailPage')).ComplaintDetailPage,
+}))
+const ComplaintEditPage = lazy(async () => ({
+  default: (await import('../features/complaints/ComplaintEditPage')).ComplaintEditPage,
+}))
+const IndicatorListPage = lazy(async () => ({
+  default: (await import('../features/intelligence/indicators/IndicatorListPage')).IndicatorListPage,
+}))
+const IndicatorDetailPage = lazy(async () => ({
+  default: (await import('../features/intelligence/indicators/IndicatorDetailPage')).IndicatorDetailPage,
+}))
+const CorrelationPage = lazy(async () => ({
+  default: (await import('../features/intelligence/correlation/CorrelationPage')).CorrelationPage,
+}))
+const ClusterDetailPage = lazy(async () => ({
+  default: (await import('../features/intelligence/correlation/ClusterDetailPage')).ClusterDetailPage,
+}))
+const InvestigationListPage = lazy(async () => ({
+  default: (await import('../features/investigations/InvestigationListPage')).InvestigationListPage,
+}))
+const InvestigationCreatePage = lazy(async () => ({
+  default: (await import('../features/investigations/InvestigationCreatePage')).InvestigationCreatePage,
+}))
+const InvestigationDetailPage = lazy(async () => ({
+  default: (await import('../features/investigations/InvestigationDetailPage')).InvestigationDetailPage,
+}))
 
 const LazyConnectedDashboard = lazy(async () => ({
   default: (await import('../features/dashboard/ConnectedDashboard')).ConnectedDashboard,
@@ -201,12 +234,12 @@ function CapabilityGate({
   module: Module
   children: ReactNode
 }) {
-  if (dataSource !== 'api') return children
+  if (dataSource !== 'api') return <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
   const capability = API_CAPABILITIES.find(({ id }) => id === module.id)
   if (capability && capability.status !== 'integrated') {
     return <ApiFeaturePendingPage module={module} plannedPhase={capability.plannedPhase} />
   }
-  return children
+  return <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
 }
 
 const LazyComplaintImportPage = lazy(async () => ({
@@ -962,18 +995,28 @@ const router = createBrowserRouter([
                   dataSource === 'api' ? (
                     <ApiFeaturePendingPage plannedPhase="Proposal" />
                   ) : (
-                    <NotificationsPage />
+                    <Suspense fallback={<LoadingSpinner />}>
+                      <NotificationsPage />
+                    </Suspense>
                   ),
                 handle: { label: 'shell.notifications' },
               },
               {
                 path: '/access-denied',
-                element: <AccessDeniedPage />,
+                element: (
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <AccessDeniedPage />
+                  </Suspense>
+                ),
                 handle: { label: 'shell.accessDenied' },
               },
               {
                 path: '*',
-                element: <NotFoundPage />,
+                element: (
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <NotFoundPage />
+                  </Suspense>
+                ),
                 handle: { label: 'shell.notFound' },
               },
             ],
