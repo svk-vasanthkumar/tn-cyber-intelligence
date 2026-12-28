@@ -7,10 +7,12 @@ import {
   createApiAuthService,
   createApiComplaintsService,
   createApiCorrelationService,
+  createApiEvidenceService,
   createApiHealthService,
   createApiIndicatorsService,
   createApiInvestigationResultsService,
   createApiInvestigationsService,
+  createApiRiskService,
   createApiServices,
   createApiUploadsService,
 } from './http/adapter'
@@ -32,6 +34,8 @@ export const apiCorrelation = createApiCorrelationService(runtimeConfig, apiSess
 export const apiInvestigations = createApiInvestigationsService(runtimeConfig, apiSession)
 export const apiAgents = createApiAgentsService(runtimeConfig, apiSession)
 export const apiInvestigationResults = createApiInvestigationResultsService(runtimeConfig, apiSession)
+export const apiRisk = createApiRiskService(runtimeConfig, apiSession)
+export const apiEvidence = createApiEvidenceService(runtimeConfig, apiSession)
 
 export const getRevision = () => (dataSource === 'api' ? 0 : mockGetRevision())
 
