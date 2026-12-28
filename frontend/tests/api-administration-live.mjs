@@ -120,13 +120,31 @@ try {
     if (['completed', 'partial', 'failed'].includes(current.status)) break
     await wait(250)
   }
+  const uploadPath = `/investigations/${investigation.id}/evidence`
+  const original = Buffer.from('{"fixture":"Phase 5.8"}\n')
+  const data = { kind: 'json', source: 'Phase 5.8 integration fixture', content_base64: original.toString('base64') }
+  await api(uploadPath, 403, { token: analyst, data })
+  await api(uploadPath, 422, { token: investigator, data: { ...data, content_base64: '' } })
+  const uploaded = await api(uploadPath, 201, { token: investigator, data })
+  assert.equal(uploaded.size, original.length)
+  assert.equal(uploaded.case_id, investigation.id)
+  assert.equal(uploaded.source, data.source)
+  assert.deepEqual(await api(`/evidence/${uploaded.id}/verify`, 200, { token: investigator }), { intact: true })
+  const downloaded = await fetch(`${base}/evidence/${uploaded.id}/download`, {
+    headers: { Authorization: `Bearer ${investigator}` },
+  })
+  assert.equal(downloaded.status, 200)
+  assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), original)
   await api(`/investigations/${investigation.id}/review`, 200, {
     token: reviewer, data: { decision: 'approved', comment: 'Synthetic review approved.' },
   })
+  await api(uploadPath, 409, { token: investigator, data })
   await api(`/investigations/${investigation.id}/report`, 200, { token: analyst })
   const stats = await api('/dashboard', 200, { token: admin })
   const evidence = await api(`/investigations/${investigation.id}/evidence`, 200, { token: admin })
+  assert.ok(evidence.some((item) => item.id === uploaded.id && item.digest === uploaded.digest))
   const audit = await api('/audit?skip=0&limit=200', 200, { token: admin })
+  assert.ok(audit.some((event) => event.action === 'evidence_added' && event.target === uploaded.id))
   assert.deepEqual(await api('/audit?skip=1&limit=1', 200, { token: admin }), audit.slice(1, 2))
   await api('/audit?limit=201', 422, { token: admin })
   for (const action of ['create_investigator', 'create_reviewer', 'create_analyst', 'denied', 'approved']) {
