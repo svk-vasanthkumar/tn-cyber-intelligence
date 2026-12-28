@@ -141,3 +141,61 @@ No unresolved **P0** or **P1** frontend defects exist.
 - **Real Playwright browser → Vite proxy → FastAPI smoke test**: **PASS** (reviewer queue → sequential verify → local checklist → `approved` → report `officer-reviewed` → defanged URL → JSON + `%PDF-` downloads → `mockDb=null` → analyst read-only report + hidden `/reviews` → logout).
 - **Build size**: `dist/assets/index-3GMsdVBf.js` **1,753.72 kB** (`466.61 kB` gzip).
 - Total aggregate `npm run verify:frontend` coverage: **44 / 44 checks** (`lint`, `build`, and `42` suites, **19m35s** sequential). See [API_OFFICER_REVIEW.md](API_OFFICER_REVIEW.md) and [API_REPORTS.md](API_REPORTS.md).
+
+## Phase 5.7 verification
+
+- Baseline `f9d9fd1a138c5ddfd7b62b849f2f7398edb3ee20` on `main`, 423 local commits ahead of `origin/main` with an empty index and clean tree. The OpenAPI service publishes 37 operations. Phase 5.7 connects three new operations for 29 direct frontend integrations. The operation inventory also classifies two backend utilities, five indirect workflow capabilities, and one pending direct operation. Health and investigation listing were reused. See [API_MAPPING.md](API_MAPPING.md#phase-57-operation-inventory).
+- Isolated FastAPI and SQLite verification passed using the real migration, a fresh temporary database and temporary artifact directories. Tested administrator enrollment, three new role accounts, duplicate and forbidden requests, complaint intake, indicator extraction and the investigation workflow, officer approval, report retrieval, dashboard and audit persistence, audit pagination, real health, Ollama disabled fallback, and logout revocation. Complaint, indicator, case, evidence and audit counts matched the isolated database.
+- Real Playwright through the Vite proxy passed for all four role sign-ins, server-backed summary and refresh, browser-created account and duplicate response, audit filtering, selection and export, system health, role-gated direct access, mock storage isolation, and logout. Six axe-core scans passed across English light and Tamil dark at 115% text. Dashboard widths checked at 1920, 1440, 1366, 1024, 768 and 390 px, plus the Tamil officer creation form at 390 px. All 2,372 locale keys and interpolation placeholders match.
+- Backend regression passed **7 / 7** for authentication, dashboard, review, evidence, and reports with isolated storage. There were no backend source or dependency changes. The normal database SHA-256 was `27DA8F52D41B3C8D8FAB5EC8E34FAB7978DC3304C6FF6B1B3CA33B1EFAAE597F` before and after the final isolated run. The normal evidence directory contained no files at either check.
+- Standalone lint and production build passed. Main bundle: **1,769.03 kB** (**470.26 kB gzip**), up **15.31 kB** (**3.65 kB gzip**) from Phase 5.6. The existing large entry chunk and compiler directive build warnings are still present.
+- Aggregate frontend result: **46 / 46 passed** on the completed sequential rerun (lint, build, and 44 suites). An earlier run found two outdated Tamil dashboard assertions and a Windows loopback-port denial in the evidence fixture. The updated assertions and automatically selected fixture port passed in the final aggregate.
+- Manual steps and isolated test commands are in [DEMO_GUIDE.md](DEMO_GUIDE.md#phase-57-connected-demo). Officer lifecycle, audit server detail/export and tamper resistance, role-scoped summaries, resource ownership, host telemetry and notifications need backend extensions. Ollama availability uses the dashboard provider check. Live inference verification was outside Phase 5.7.
+
+### One-file commit audit
+
+The verification-report commit changes only `frontend/FRONTEND_VERIFICATION.md`. The preceding Phase 5.7 commits are listed below.
+
+| Commit | File | Message |
+| --- | --- | --- |
+| `166f72f97196498d8ab9ab1a13b12f6788356b19` | `frontend/src/services/http/dto/administration.ts` | feat(api): validate administration responses |
+| `a8d155930020ac925c5dd87a9c6b33e8ed6b70fd` | `frontend/src/services/http/mappers/administration.ts` | feat(api): map audit and dashboard payloads |
+| `4520dbe3786ef64be87e6b9502898298fb46a7c6` | `frontend/src/services/http/adapter.ts` | feat(api): connect officer audit and dashboard services |
+| `b0cd175d24accb387b9ab28f3614f0d01a2e1b3d` | `frontend/src/services/index.ts` | feat(api): expose connected administration services |
+| `a372c958d13173fb0284d0d1024e02907eb3a563` | `frontend/src/features/complaints/connected/apiErrorText.ts` | fix(api): translate safe HTTP errors for connected pages |
+| `f3e9881be4dbf9db8b6c079295f225ae4df30dff` | `frontend/src/hooks/useApiQuery.ts` | feat(api): retain scoped data during manual refresh |
+| `9010cabedd3a881326ae68e2c12906a780baee67` | `frontend/src/features/admin/officers/ConnectedOfficers.tsx` | feat(admin): add connected officer creation and permissions |
+| `f5bbda0414b8d6d4c98250b1a92b9f076f48e185` | `frontend/src/features/admin/audit/ConnectedAudit.tsx` | feat(admin): show and export authorized audit pages |
+| `f9a8555895f87554df0f4fcd17095708eff5fe5f` | `frontend/src/features/admin/system/ConnectedSystem.tsx` | feat(admin): display backend health and provider status |
+| `545b9934adc40db249556603ae89ceab86bccef2` | `frontend/src/features/dashboard/ConnectedDashboard.tsx` | feat(dashboard): present role-focused backend metrics |
+| `f827c6351408ef1d625be8b4a6246daccfc477b5` | `frontend/src/services/http/capabilities.ts` | feat(api): register Phase 5.7 capabilities |
+| `51d45f0851b62f35a2a9930041c8b1aa301400ea` | `frontend/src/routes/index.tsx` | feat(routes): wire connected administration and dashboards |
+| `a522179790512e5608d3c052834d5e6eab2a250d` | `frontend/src/i18n/locales/en.json` | feat(i18n): add English administration and dashboard labels |
+| `d8201ad55ff31c2693e11ac57362015bd53811b4` | `frontend/src/i18n/locales/ta.json` | feat(i18n): add Tamil administration and dashboard labels |
+| `378a1d55e3d0222f95dda74c76d63f400ed6bf81` | `frontend/tests/api-administration-client.mjs` | test(api): verify Phase 5.7 contracts and session safety |
+| `3333c20976514ccd92f4104664630b53acb074df` | `frontend/tests/api-administration-live.mjs` | test(api): verify real administration workflows through Vite |
+| `89b39937fe6ecae48be209c46ed7661b0281f511` | `frontend/tests/api-auth.mjs` | test(auth): assert the connected dashboard landing |
+| `fdc3580a78845ec7cec12d8de581553ecf14bcbf` | `frontend/tests/api-agents.mjs` | test(agents): use the connected dashboard landing |
+| `d8d9c16028eab0d79fbf120add87a3a658a3a4de` | `frontend/tests/api-complaints.mjs` | test(complaints): use the connected dashboard landing |
+| `4323e000a755c460210c1190d4ab4f9943765994` | `frontend/tests/api-intelligence.mjs` | test(intelligence): use the connected dashboard landing |
+| `56c7a028bcf45edfafb8aa605977a7e290cb11c8` | `frontend/tests/api-investigations.mjs` | test(investigations): use the connected dashboard landing |
+| `8a5f7788b52c7c9e4a479aa96f72dd75ae3969bb` | `frontend/tests/api-specialists.mjs` | test(specialists): use the connected dashboard landing |
+| `aa3b3e9061ffffdb75dc3e611bf3416e3d65928a` | `frontend/package.json` | test(frontend): register Phase 5.7 verification commands |
+| `b0cc832bbf31da54cc979de8ad22c92b04c5074c` | `frontend/tests/verify.mjs` | test(frontend): retain Phase 5.7 suites in aggregate verification |
+| `29cfa0078e029527dec207a217d506e69377a30d` | `frontend/API_OFFICER_ADMINISTRATION.md` | docs(admin): explain connected officer accounts and role rules |
+| `43c3d7380d0586885e641d01d44cb285b0f705ea` | `frontend/API_AUDIT.md` | docs(audit): explain audit contracts and governance limits |
+| `33a78c48cc9127e2f15234f47760dcfd8ea1a02a` | `frontend/API_DASHBOARD.md` | docs(dashboard): define connected metrics and role views |
+| `eef95a6df6a84d4ba49163f248bb372a004ea157` | `frontend/API_SYSTEM_MONITORING.md` | docs(system): document backend and local AI status |
+| `172a9b983bedf9d39826a0cf8da8d7b16f6b41ca` | `frontend/API_MAPPING.md` | docs(api): classify all Phase 5.7 operations and gaps |
+| `cc00feb113f6253255be6cf5aaa88dc4c8f31696` | `frontend/BACKEND_INTEGRATION_PLAN.md` | docs(api): record Phase 5.7 integration and handoff |
+| `d188196a92521919111db14f912d4e7d27a8eb5b` | `frontend/ADMINISTRATION.md` | docs(admin): link the connected administration guide |
+| `c2702bb05af1bc55ed01be375275bf7cfd531a88` | `frontend/AUDIT_LOGS.md` | docs(audit): describe connected audit scope |
+| `b6671997f60e6289955d52eb60506846c74833a5` | `frontend/DASHBOARD.md` | docs(dashboard): link connected metric definitions |
+| `41439fc1a4c8b3255c009322cf18d92d03828676` | `frontend/SYSTEM_MONITORING.md` | docs(system): distinguish connected health capabilities |
+| `5c757264c816cad198b2f0d66d7846bf9a953a01` | `frontend/API_AUTHENTICATION.md` | docs(auth): update API access and session coverage |
+| `1e2de8db982207ef8d6cff2169224bf78e1af9a4` | `frontend/DEMO_GUIDE.md` | docs(demo): provide isolated connected administration steps |
+| `a99942e807aa75f042e1717813a5f9081b541c7a` | `frontend/README.md` | docs(frontend): introduce the Phase 5.7 workspace |
+| `a4502cd4468523f9ae86c92dec724e65b4e60b58` | `frontend/tests/api-agents.mjs` | test(agents): verify Tamil connected dashboard heading |
+| `bb2260ac8ca0ddb19632cf274644b7acf860e8bc` | `frontend/tests/api-complaints.mjs` | test(complaints): verify Tamil connected dashboard heading |
+| `20ccb25fbe5eee6c455cf6c1e807d72264e0f319` | `frontend/tests/api-intelligence.mjs` | test(intelligence): verify Tamil connected dashboard heading |
+| `1ce0c445dacb9391b7e4cb4e5c053c53ce8864fb` | `frontend/tests/api-evidence.mjs` | test(evidence): bind browser fixture to an available loopback port |
