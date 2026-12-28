@@ -113,11 +113,14 @@ try {
   assert.ok(!storageCheck.allLocal.includes('tok_browser_fixture'))
   assert.ok(!storageCheck.allSession.includes('tok_browser_fixture'))
 
-  // 4. Capability gating on unintegrated business route & RBAC denial on admin route
-  await page.locator('a[href="/reports"]').first().click()
-  await page.getByRole('heading', { name: 'Reports', level: 1 }).waitFor()
-  await page.getByText(/not yet integrated with the real FastAPI backend/i).first().waitFor()
+  // 4. Capability gating on unintegrated route & RBAC denial on admin/review routes
   await page.locator('a[href="/admin/officers"]').count().then((n) => assert.equal(n, 0))
+  await page.locator('a[href="/reviews"]').count().then((n) => assert.equal(n, 0))
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/notifications')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await page.getByText(/not yet integrated with the real FastAPI backend/i).first().waitFor()
   await page.waitForTimeout(100)
 
   // 5. Logout revokes token & clears memory state
