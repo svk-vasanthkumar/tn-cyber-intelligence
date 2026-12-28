@@ -12,6 +12,8 @@ import {
   createApiIndicatorsService,
   createApiInvestigationResultsService,
   createApiInvestigationsService,
+  createApiReportsService,
+  createApiReviewsService,
   createApiRiskService,
   createApiServices,
   createApiUploadsService,
@@ -36,6 +38,8 @@ export const apiAgents = createApiAgentsService(runtimeConfig, apiSession)
 export const apiInvestigationResults = createApiInvestigationResultsService(runtimeConfig, apiSession)
 export const apiRisk = createApiRiskService(runtimeConfig, apiSession)
 export const apiEvidence = createApiEvidenceService(runtimeConfig, apiSession)
+export const apiReviews = createApiReviewsService(runtimeConfig, apiSession)
+export const apiReports = createApiReportsService(runtimeConfig, apiSession)
 
 export const getRevision = () => (dataSource === 'api' ? 0 : mockGetRevision())
 
