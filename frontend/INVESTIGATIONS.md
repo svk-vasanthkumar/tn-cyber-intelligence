@@ -76,3 +76,8 @@ npm.cmd run test:showcase
 - Backend `POST /api/v1/investigations` accepts `complaint_id` (plus optional `websites`, `domains`, `request_key`); `cluster` scope, `title`, `objective`, `priority`, `scopeSnapshot` and `cancellationReason` are prototype-only extensions.
 - Ten-agent workflow execution, live specialist enrichment, risk scoring, evidence verification, officer review workflows and report exports belong to Phase 4.11 and later phases.
 - Formal accessibility certification and full-stack verification remain deferred.
+
+## API Mode (Phase 5.4)
+
+- When `VITE_DATA_MODE=api`, `/investigations`, `/investigations/new`, and `/investigations/:investigationId` connect to FastAPI (`POST /api/v1/investigations`, `GET /dashboard/investigations`, `GET /{uid}`, `/{uid}/agents`, `/{uid}/results`, `POST /{uid}/cancel`).
+- Execution is asynchronous (`202 queued`) with `request_key` idempotency, 2.5s polling, cooperative cancellation, and honest AI mode display (`ollama` vs `fallback`). See [API_INVESTIGATIONS.md](API_INVESTIGATIONS.md).
