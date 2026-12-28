@@ -60,24 +60,30 @@ Run the complete backend suite and verify each published operation. Exercise aut
 
 ## Verification results
 
-- Recovered frontend aggregate for the application baseline passed 46 of 46 checks with exit code 0. The aggregate includes lint, build, and 44 suites. The upload acceptance assertions extend an existing suite.
-- The expanded `npm run test:api-administration-live` passed independently with exit code 0. It checked exact download bytes, the persisted upload audit event, SHA-256 integrity, empty and invalid Base64, unsupported kind, missing or empty source, absent case, unauthenticated, reviewer and analyst denial, the exact 4 MiB limit, the first byte above the limit, approval locking, and JSON/PDF retrieval.
-- The same run passed 12 upload axe scans with zero reported violations across 1920, 1440, 1366, 1024, 768, and 390 px in English light and Tamil dark at 115%. It checked page overflow, a long filename and keyboard focus advancing from the file input to the kind selector. The two locales have 2,385 matching keys and matching interpolation placeholders.
+- The updated full frontend aggregate (`npm run verify:frontend`) passed **47 of 47 checks** with exit code `0` (**29m8s** sequential). It covers `lint`, `build`, and all 45 verification suites including `test:api-administration-live` (**88.4s**) and `test:api-route-acceptance` (**210.7s**).
+- `test:api-administration-live` passed with exit code `0`. It checked exact download bytes, the persisted upload audit event, SHA-256 integrity, empty and invalid Base64, unsupported kind, missing or empty source, absent case, unauthenticated, reviewer and analyst denial, the exact 4 MiB limit, the first byte above the limit, approval and return locking, JSON/PDF retrieval, delayed dispatch, uncertainty/response-loss recovery, session expiry, and account switching.
+- The same live run passed 12 upload axe scans with zero reported violations across 1920, 1440, 1366, 1024, 768, and 390 px in English light and Tamil dark at 115%. It checked page overflow, a long filename and keyboard focus advancing from the file input to the kind selector. The two locales have 2,385 matching keys and matching interpolation placeholders.
+- `test:api-route-acceptance` passed with exit code `0` against controlled actual-contract HTTP fixtures via Vite. It verified **245/245** route-by-role combinations (**49** registered route entries × **5** session states), refresh-to-login behavior for memory-only auth across all four roles, mid-session `401` expiry redirect, **41/41** invalid-identifier / query-parameter / stale-state scenarios across all **17** parameterized routes, zero uncaught JavaScript errors, zero mock DB initialization, and zero token leaks to web storage. See [API_ROUTE_VERIFICATION.md](API_ROUTE_VERIFICATION.md).
+- During route verification, one real frontend defect was caught and fixed (`fba9af2`): `ConnectedEvidenceDetailPage` previously left `verifyResult` (and unscoped `browserSha`, `actionError`, `copied`, `verifying`, and `downloading` state) visible across client-side `evidenceId` navigation. All six states are now scoped to `officerId + caseId + evidenceId` with a `useRef`/`useEffect` stale-completion guard.
 - A separate isolated backend run passed 15 tests with exit code 0 in 4.989s. Modules were `tests.test_evidence`, `tests.test_review`, `tests.test_reports`, `tests.test_auth`, `tests.test_dashboard`, `tests.test_workflow`, and the pipeline, uploads, security-errors and cancellation cases in `tests.test_api.System`.
 - The normal database SHA-256 is `27DA8F52D41B3C8D8FAB5EC8E34FAB7978DC3304C6FF6B1B3CA33B1EFAAE597F` and the normal evidence directory contains zero files.
 
-## Outstanding verification
+## Phase 5.8 acceptance items
 
-| ID | Evidence |
-| --- | --- |
-| P58-01 | Delayed real upload through Vite. The pending button and confirmation were disabled and repeated submissions dispatched one POST. |
-| P58-02 | Browser fixture withheld dispatch and advanced the client clock beyond the timeout. The form showed an uncertain result and refreshed the real manifest. The manifest had no matching artifact and retry required fresh confirmation. |
-| P58-03 | An intercepted response was dropped after a real HTTP 201. The refreshed manifest contained the artifact. The UI reported uncertainty and required fresh confirmation. Both uncertainty checks observed one POST each. |
-| P58-04 | A fixture 401 redirected the browser to the session-expired page, removed upload controls, and produced no stale success or evidence bytes in web storage. |
-| P58-05 | A delayed fixture response was released after real investigator logout and analyst login. The analyst could still open the evidence manifest without the previous file, source, upload control, or result. |
-| P58-06 | A real pending case accepted evidence. After the reviewer returned it, upload returned HTTP 409, the artifact list and evidence-added events stayed the same, and the connected upload control was absent. |
-| P58-07 | Partial. Real browser checks covered unauthenticated evidence entry, denied officer creation for all three non-admin roles, authorized evidence deep links for those roles, an unknown route, and sign-in after refresh. The broader inventory remains a source audit. Exhaustive direct navigation across every API-mode route and all four roles remains outstanding. |
-| P58-08 | Partial. The real browser checked an invalid evidence ID, a missing case query and an unavailable audit detail. Broad invalid-identifier coverage for all parameterized routes remains outstanding. |
-| P58-09 | The [37-operation ledger](API_VERIFICATION_LEDGER.md) records classification and distinguishes source, fixture and real runtime evidence. Comprehensive endpoint testing remains in the Phase 6 inventory. |
+| ID | Status | Evidence |
+| --- | --- | --- |
+| P58-01 | PASS | Delayed real upload through Vite. The pending button and confirmation were disabled and repeated submissions dispatched one POST. |
+| P58-02 | PASS | Browser fixture withheld dispatch and advanced the client clock beyond the timeout. The form showed an uncertain result and refreshed the real manifest. The manifest had no matching artifact and retry required fresh confirmation. |
+| P58-03 | PASS | An intercepted response was dropped after a real HTTP 201. The refreshed manifest contained the artifact. The UI reported uncertainty and required fresh confirmation. Both uncertainty checks observed one POST each. |
+| P58-04 | PASS | A fixture 401 redirected the browser to the session-expired page, removed upload controls, and produced no stale success or evidence bytes in web storage. |
+| P58-05 | PASS | A delayed fixture response was released after real investigator logout and analyst login. The analyst could still open the evidence manifest without the previous file, source, upload control, or result. |
+| P58-06 | PASS | A real pending case accepted evidence. After the reviewer returned it, upload returned HTTP 409, the artifact list and evidence-added events stayed the same, and the connected upload control was absent. |
+| P58-07 | PASS | All **49** registered routes verified across **5** session states (**245/245** combinations passed, 0 failed, 0 excluded) in `test:api-route-acceptance` (controlled HTTP fixtures), complementing real FastAPI authorization checks in `test:api-administration-live`. See [API_ROUTE_VERIFICATION.md](API_ROUTE_VERIFICATION.md). |
+| P58-08 | PASS | **41/41** invalid-identifier, missing/invalid query-parameter, unsupported-capability, unknown-route, and stale-state transition checks passed across all **17** parameterized routes after fixing `ConnectedEvidenceDetailPage` (`fba9af2`). See [API_ROUTE_VERIFICATION.md](API_ROUTE_VERIFICATION.md). |
+| P58-09 | PASS | The [37-operation ledger](API_VERIFICATION_LEDGER.md) records classification and distinguishes source, fixture and real runtime evidence. Comprehensive endpoint testing remains in the Phase 6 inventory. |
 
-Phase 5.8 remains open pending the exhaustive route and identifier checks. The changed test suite passed with exit code 0 and is registered as `test:api-administration-live`. The earlier frontend aggregate and backend regression results remain the baseline.
+## Phase 5.8 and Phase 5 closure
+
+All Phase 5.8 acceptance requirements (**P58-01** through **P58-09**) are satisfied with **30/37** published operations directly integrated (**30/30** applicable direct operations), **47/47** aggregate frontend checks passing, **15/15** previously verified backend regression tests intact, zero backend source/dependency changes, and unchanged normal database and evidence directory integrity. **Phase 5.8 and Phase 5 integration acceptance are closed.**
+
+Production readiness is **not** claimed. Comprehensive endpoint runtime testing, live Ollama verification, Tamil/Tanglish accuracy evaluation, and performance baselines belong to **Phase 6**. Security/hardening work (e.g., officer lifecycle APIs, tamper-evident audit, immutable signed reports, telemetry, notifications) belongs to **Phase 7** or separately approved backend proposals.
