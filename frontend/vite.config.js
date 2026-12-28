@@ -17,6 +17,21 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-react', test: /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/, priority: 30 },
+              { name: 'vendor-charts', test: /[\\/]node_modules[\\/](recharts|d3-.*|victory-vendor)[\\/]/, priority: 25 },
+              { name: 'vendor-flow', test: /[\\/]node_modules[\\/]@xyflow[\\/]/, priority: 25 },
+              { name: 'vendor-i18n', test: /[\\/]node_modules[\\/](i18next|react-i18next)[\\/]/, priority: 20 },
+              { name: 'vendor-icons', test: /[\\/]node_modules[\\/]lucide-react[\\/]/, priority: 20 },
+            ],
+          },
+        },
+      },
+    },
     server: {
       host: '127.0.0.1',
       port: 5173,
