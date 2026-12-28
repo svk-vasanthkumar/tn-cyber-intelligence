@@ -188,6 +188,18 @@ export function ConnectedInvestigationDetailPage() {
               <Link className="btn outline" to={`/evidence?caseId=${encodeURIComponent(uid)}`}>
                 {t('shell.evidence')}
               </Link>
+              {(officer?.role === 'administrator' || officer?.role === 'reviewer') && (
+                <Link className="btn outline" to={`/reviews/${encodeURIComponent(uid)}`}>
+                  {t('shell.reviews')}
+                </Link>
+              )}
+              {investigation &&
+                (investigation.status === 'completed' ||
+                  investigation.status === 'partial') && (
+                  <Link className="btn outline" to={`/reports/${encodeURIComponent(uid)}`}>
+                    {t('apiReports.openReport')}
+                  </Link>
+                )}
             </>
           )}
           {canCancel && (
