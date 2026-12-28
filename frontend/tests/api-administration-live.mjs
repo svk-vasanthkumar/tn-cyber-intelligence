@@ -124,6 +124,19 @@ try {
   const original = Buffer.from('{"fixture":"Phase 5.8"}\n')
   const data = { kind: 'json', source: 'Phase 5.8 integration fixture', content_base64: original.toString('base64') }
   await api(uploadPath, 403, { token: analyst, data })
+  await api(uploadPath, 403, { token: reviewer, data })
+  await api(uploadPath, 401, { data })
+  await api('/investigations/missing/evidence', 404, { token: investigator, data })
+  for (const invalid of [{ kind: 'unknown' }, { source: '' }, { source: undefined }, { content_base64: '!!!!' }]) {
+    await api(uploadPath, 422, { token: investigator, data: { ...data, ...invalid } })
+  }
+  for (const size of [4_194_304, 4_194_305]) {
+    const boundary = await api(uploadPath, size === 4_194_304 ? 201 : 422, {
+      token: investigator,
+      data: { kind: 'synthetic_html', source: 'Size boundary', content_base64: Buffer.alloc(size, 'x').toString('base64') },
+    })
+    if (size === 4_194_304) assert.equal(boundary.size, size)
+  }
   await api(uploadPath, 422, { token: investigator, data: { ...data, content_base64: '' } })
   const uploaded = await api(uploadPath, 201, { token: investigator, data })
   assert.equal(uploaded.size, original.length)
@@ -155,12 +168,51 @@ try {
   await uploadForm.getByRole('checkbox').check()
   await uploadForm.getByRole('button', { name: 'Upload evidence' }).click()
   await uploadPage.getByText('The uploaded bytes match the stored digest and the backend integrity check passed.').waitFor()
+  async function scanUpload(page) {
+    const form = page.locator('form').filter({ has: page.locator('input[type=file]') })
+    await form.waitFor()
+    await form.locator('input[type=file]').setInputFiles({
+      name: 'long-filename-'.repeat(12) + '.json', mimeType: 'application/json', buffer: original,
+    })
+    await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' })
+    for (const width of [1920, 1440, 1366, 1024, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Upload overflow at ${width}px`)
+      const violations = await page.evaluate(async () => (await window.axe.run({
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      })).violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target)]))
+      assert.deepEqual(violations, [], `Upload axe at ${width}px`)
+    }
+    await form.locator('input[type=file]').focus()
+    await page.keyboard.press('Tab')
+    assert.equal(await page.locator(':focus').getAttribute('name'), 'kind')
+  }
+  await scanUpload(uploadPage)
+  await uploadPage.evaluate(() => localStorage.setItem('tnci.preferences',
+    JSON.stringify({ language: 'ta', size: 115, theme: 'dark', reduced: true, sidebarCollapsed: false })))
+  await uploadPage.goto(origin + '/login')
+  await uploadPage.locator('input[autocomplete="username"]').fill('phase57.investigator')
+  await uploadPage.locator('input[type=password]').fill(password)
+  await uploadPage.locator('form button[type=submit]').click()
+  await uploadPage.waitForURL('**/dashboard')
+  await uploadPage.evaluate((uid) => {
+    window.history.pushState({}, '', '/evidence?caseId=' + encodeURIComponent(uid))
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, investigation.id)
+  assert.equal(await uploadPage.locator('html').getAttribute('lang'), 'ta')
+  await scanUpload(uploadPage)
+  console.log('Upload accessibility: 12 axe scans, zero violations across six widths in English and Tamil.')
   await uploadPage.close()
   await api(`/investigations/${investigation.id}/review`, 200, {
     token: reviewer, data: { decision: 'approved', comment: 'Synthetic review approved.' },
   })
   await api(uploadPath, 409, { token: investigator, data })
   await api(`/investigations/${investigation.id}/report`, 200, { token: analyst })
+  const pdf = await fetch(`${base}/investigations/${investigation.id}/report.pdf`, {
+    headers: { Authorization: `Bearer ${analyst}` },
+  })
+  assert.equal(pdf.status, 200)
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-')
   const stats = await api('/dashboard', 200, { token: admin })
   const evidence = await api(`/investigations/${investigation.id}/evidence`, 200, { token: admin })
   assert.ok(evidence.some((item) => item.id === uploaded.id && item.digest === uploaded.digest))
