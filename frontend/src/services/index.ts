@@ -2,14 +2,22 @@ import type { Services } from './contracts/service'
 import { runtimeConfig, type DataMode } from '../config/runtime'
 import { mockServices } from './mock/adapter'
 import { getRevision as mockGetRevision, subscribe as mockSubscribe } from './mock/database'
-import { createApiHealthService, createApiServices } from './http/adapter'
+import {
+  createApiAuthService,
+  createApiHealthService,
+  createApiServices,
+} from './http/adapter'
+import { apiSession } from './http/apiSession'
 
 export const dataSource: DataMode = runtimeConfig.dataMode
 
 export const services: Services =
-  dataSource === 'api' ? createApiServices(runtimeConfig) : mockServices
+  dataSource === 'api'
+    ? createApiServices(runtimeConfig, apiSession)
+    : mockServices
 
-export const apiHealth = createApiHealthService(runtimeConfig)
+export const apiHealth = createApiHealthService(runtimeConfig, apiSession)
+export const apiAuth = createApiAuthService(runtimeConfig, apiSession)
 
 export const getRevision = () => (dataSource === 'api' ? 0 : mockGetRevision())
 
@@ -18,3 +26,4 @@ export const subscribe = (listener: () => void) =>
 
 export { runtimeConfig } from '../config/runtime'
 export { API_CAPABILITIES } from './http/capabilities'
+export { apiSession } from './http/apiSession'
