@@ -17,3 +17,4 @@ Phase 5.5 integrates real evidence metadata, backend integrity verification, exa
 - **Controlled disposable tamper test**: Verified on a temporary SQLite DB — flipping 1 byte flipped `GET /evidence/{eid}/verify` to `{ intact: false }` and blocked `GET /evidence/{eid}/download` with HTTP `409`.
 - The disposable UI tamper demonstration remains strictly **mock-only**. Real backend evidence is never modified from the frontend.
 - `POST /api/v1/investigations/{uid}/evidence` (upload) remains deferred.
+- **Phase 5.6 link**: Backend review approval (`POST /api/v1/investigations/{uid}/review`) enforces complete and intact SQLite evidence artifacts server-side; flipping 1 byte in a disposable DB returns HTTP `409 Complete and intact evidence required` and records `approval_integrity_failure` in `audit_events`. See [API_OFFICER_REVIEW.md](API_OFFICER_REVIEW.md).
