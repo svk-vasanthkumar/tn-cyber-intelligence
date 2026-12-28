@@ -35,12 +35,41 @@ import { ApiFeaturePendingPage } from '../features/connection/ApiFeaturePendingP
 import type { Module } from '../config/navigation'
 
 const MODULE_PLANNED_PHASE: Readonly<Record<string, string>> = {
-  reviews: '5.8',
-  reports: '5.8',
   officers: '5.9',
   audit: '5.9',
   systemStatus: '5.9',
 }
+
+const LazyConnectedReviewQueuePage = lazy(async () => ({
+  default: (
+    await import('../features/reviews/connected/ConnectedReviewQueuePage')
+  ).ConnectedReviewQueuePage,
+}))
+const LazyConnectedReviewDetailPage = lazy(async () => ({
+  default: (
+    await import('../features/reviews/connected/ConnectedReviewDetailPage')
+  ).ConnectedReviewDetailPage,
+}))
+const LazyConnectedReviewHistoryPage = lazy(async () => ({
+  default: (
+    await import('../features/reviews/connected/ConnectedReviewHistoryPage')
+  ).ConnectedReviewHistoryPage,
+}))
+const LazyConnectedReportListPage = lazy(async () => ({
+  default: (
+    await import('../features/reports/connected/ConnectedReportListPage')
+  ).ConnectedReportListPage,
+}))
+const LazyConnectedReportGeneratePage = lazy(async () => ({
+  default: (
+    await import('../features/reports/connected/ConnectedReportGeneratePage')
+  ).ConnectedReportGeneratePage,
+}))
+const LazyConnectedReportDetailPage = lazy(async () => ({
+  default: (
+    await import('../features/reports/connected/ConnectedReportDetailPage')
+  ).ConnectedReportDetailPage,
+}))
 
 const LazyConnectedIntelligenceOverviewPage = lazy(async () => ({
   default: (
@@ -451,11 +480,19 @@ const router = createBrowserRouter([
                         </Suspense>
                       ) : module.id === 'reviews' ? (
                         <Suspense fallback={<LoadingSpinner />}>
-                          <LazyReviewQueuePage />
+                          {dataSource === 'api' ? (
+                            <LazyConnectedReviewQueuePage />
+                          ) : (
+                            <LazyReviewQueuePage />
+                          )}
                         </Suspense>
                       ) : module.id === 'reports' ? (
                         <Suspense fallback={<LoadingSpinner />}>
-                          <LazyReportListPage />
+                          {dataSource === 'api' ? (
+                            <LazyConnectedReportListPage />
+                          ) : (
+                            <LazyReportListPage />
+                          )}
                         </Suspense>
                       ) : module.id === 'officers' ? (
                         <Suspense fallback={<LoadingSpinner />}>
@@ -752,7 +789,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={reviewsModule}>
                     <CapabilityGate module={reviewsModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyReviewHistoryPage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedReviewHistoryPage />
+                        ) : (
+                          <LazyReviewHistoryPage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -768,7 +809,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={reviewsModule}>
                     <CapabilityGate module={reviewsModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyReviewDetailPage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedReviewDetailPage />
+                        ) : (
+                          <LazyReviewDetailPage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -784,7 +829,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={reportsModule}>
                     <CapabilityGate module={reportsModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyReportGeneratePage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedReportGeneratePage />
+                        ) : (
+                          <LazyReportGeneratePage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
@@ -800,7 +849,11 @@ const router = createBrowserRouter([
                   <RequirePermission module={reportsModule}>
                     <CapabilityGate module={reportsModule}>
                       <Suspense fallback={<LoadingSpinner />}>
-                        <LazyReportPreviewPage />
+                        {dataSource === 'api' ? (
+                          <LazyConnectedReportDetailPage />
+                        ) : (
+                          <LazyReportPreviewPage />
+                        )}
                       </Suspense>
                     </CapabilityGate>
                   </RequirePermission>
