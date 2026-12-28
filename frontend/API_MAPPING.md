@@ -65,3 +65,8 @@ Bearer rules are resolved from app/core/security.py and explicit route decorator
 ## Phase 5.2 real FastAPI authentication
 
 - `POST /api/v1/auth/login` and `POST /api/v1/auth/logout` are now **integrated** in API mode via `apiAuth.login()` / `apiAuth.logout()` (`src/services/http/dto/auth.ts`, `mappers/auth.ts`, memory-only `apiSession.ts`). Verified against real local FastAPI using an isolated temporary SQLite DB (`TN_DB_PATH`). No `/auth/me` or refresh-token endpoint exists in the backend.
+
+## Phase 5.3 real complaints, bulk import, indicators & correlation
+
+- **10 additional backend operations are now integrated** in `VITE_DATA_MODE=api` (total integrated: **13 / 37** operations: `health`, `login`, `logout`, `POST/GET /complaints/`, `GET /complaints/{id}`, `POST /uploads/complaints`, `POST /indicators/extract/{id}`, `GET /indicators/`, `POST /correlation/extract-pending`, `GET /correlation/shared-indicators`, `GET /correlation/clusters`, `GET /correlation/graph`).
+- Verified against real isolated FastAPI (`TN_DB_PATH` temporary SQLite DB). See [API_COMPLAINTS.md](API_COMPLAINTS.md) and [API_INTELLIGENCE.md](API_INTELLIGENCE.md).
