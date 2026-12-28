@@ -1,4 +1,5 @@
 import { ServiceError } from '../../../services/contracts/service'
+import { ApiError } from '../../../services/http/errors'
 import type { OfficerRole } from '../../../types/domain/models'
 
 export function canMutateApiData(role: OfficerRole | undefined): boolean {
@@ -6,6 +7,7 @@ export function canMutateApiData(role: OfficerRole | undefined): boolean {
 }
 
 export function apiErrorTranslationKey(error: unknown): string {
+  if (error instanceof ApiError) return apiErrorTranslationKey(error.toServiceError())
   if (error instanceof ServiceError) {
     switch (error.code) {
       case 'unauthorised':
