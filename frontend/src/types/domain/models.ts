@@ -22,7 +22,7 @@ export interface Officer {
 export interface AuthenticationSession {
   officer: Officer
   issuedAt: IsoDate
-  source: 'mock'
+  source: 'mock' | 'api'
 }
 export const categories = [
   'banking',
