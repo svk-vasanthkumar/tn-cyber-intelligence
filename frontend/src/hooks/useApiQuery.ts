@@ -7,6 +7,7 @@ export interface ApiQueryState<T> {
   loading: boolean
   errorKey: string | null
   reload: () => void
+  updatedAt?: string
 }
 
 /**
@@ -18,15 +19,19 @@ export function useApiQuery<T>(
   cacheKey: string,
   fetcher: (signal: AbortSignal) => Promise<T>,
   enabled = true,
+  retainOnRefresh = false,
 ): ApiQueryState<T> {
   const officerKey = useAuth((s) => s.officer?.id ?? '')
   const [tick, setTick] = useState(0)
-  const fullKey = `${officerKey}\0${cacheKey}\0${tick}`
+  const scope = `${officerKey}\0${cacheKey}`
+  const fullKey = `${scope}\0${tick}`
 
   const [state, setState] = useState<{
     completedKey: string
     data: T | null
     errorKey: string | null
+    scope?: string
+    updatedAt?: string
   }>({ completedKey: '', data: null, errorKey: null })
 
   useEffect(() => {
@@ -36,15 +41,17 @@ export function useApiQuery<T>(
     fetcher(controller.signal).then(
       (data) => {
         if (!active || controller.signal.aborted) return
-        setState({ completedKey: fullKey, data, errorKey: null })
+        setState({ completedKey: fullKey, data, errorKey: null, scope, updatedAt: new Date().toISOString() })
       },
       (err) => {
         if (!active || controller.signal.aborted) return
-        setState({
+        setState((previous) => ({
           completedKey: fullKey,
-          data: null,
+          scope,
+          data: retainOnRefresh && previous.scope === scope ? previous.data : null,
+          updatedAt: retainOnRefresh && previous.scope === scope ? previous.updatedAt : undefined,
           errorKey: apiErrorTranslationKey(err),
-        })
+        }))
       },
     )
     return () => {
@@ -60,8 +67,10 @@ export function useApiQuery<T>(
   }
 
   const isCurrent = state.completedKey === fullKey
+  const showData = isCurrent || (retainOnRefresh && state.scope === scope)
   return {
-    data: isCurrent ? state.data : null,
+    data: showData ? state.data : null,
+    updatedAt: showData ? state.updatedAt : undefined,
     loading: !isCurrent,
     errorKey: isCurrent ? state.errorKey : null,
     reload,
