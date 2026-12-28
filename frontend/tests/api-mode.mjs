@@ -82,7 +82,7 @@ try {
     )
   })
 
-  await page.goto(apiOrigin + '/dashboard')
+  await page.goto(apiOrigin + '/connection')
   await page.getByRole('heading', { name: 'Backend Connection Status', level: 1 }).waitFor()
   await page.getByText('Reachable').waitFor()
   await page.getByText('connected').waitFor()
