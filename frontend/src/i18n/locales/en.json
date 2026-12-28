@@ -2168,5 +2168,28 @@
       "notifications": "Notifications",
       "prototypeControls": "Prototype simulation & reset"
     }
+  },
+  "apiAuth": {
+    "modeBadge": "API Mode (FastAPI backend)",
+    "loginSubtitle": "Sign in with your real FastAPI officer credentials. Demo accounts are disabled in API mode.",
+    "modeNotice": "Connected to real backend authentication (POST /api/v1/auth/login). Mock sessions and LocalStorage demo accounts are never used.",
+    "invalidCredentials": "Invalid username or password, or account is inactive.",
+    "backendUnavailable": "FastAPI backend is unreachable. Check /connection for backend health status.",
+    "rateLimited": "Too many sign-in attempts. Please wait a minute before retrying.",
+    "timeout": "Authentication request timed out. Please retry.",
+    "securityHeading": "Session token policy",
+    "memoryOnlyNote": "Access tokens are held strictly in memory (never written to LocalStorage or sessionStorage). Reloading the browser clears the session and requires signing in again. Sign-out revokes the token server-side via POST /api/v1/auth/logout.",
+    "loginHelpBody": "Use your enrolled FastAPI officer username and passphrase. Contact your system administrator if your account is inactive or needs enrollment.",
+    "workspaceTitle": "Authenticated API Workspace",
+    "workspaceDescription": "Real officer authentication is active. Business modules remain capability-gated until their Phase 5 API integration.",
+    "noSyntheticNotice": "No synthetic complaints, dashboard counts, or mock records are loaded in API mode.",
+    "sessionHeading": "Active backend session",
+    "tokenStorage": "Token storage",
+    "memoryOnly": "In-memory only (cleared on reload)",
+    "tokenExpiresAt": "Token expires (IST)",
+    "identityDisclosure": "FastAPI SessionInfo returns username-scoped identity, role, and expiry without display name, rank, or department metadata.",
+    "pendingTitle": "API Integration Pending",
+    "pendingNotice": "This module is not yet integrated with the real FastAPI backend (target: Phase {{phase}}).",
+    "pendingBody": "Mock data is intentionally disabled in API mode to prevent synthetic records from mixing with real backend sessions."
   }
 }
