@@ -18,6 +18,7 @@ import {
 import { IconButton } from '../ui/Controls'
 import { DropdownMenu, Tooltip } from '../ui/Overlays'
 import { useAuth } from '../../store/auth'
+import { dataSource } from '../../services'
 import { GovernmentIdentity } from './GovernmentIdentity'
 
 export function SkipToContent() {
@@ -124,25 +125,27 @@ export function AppHeader({
             </IconButton>
           </div>
           <div className="shell-command-actions">
-            <Tooltip text={t('shell.notifications')}>
-              <IconButton
-                label={
-                  t('shell.notifications') +
-                  ' · ' +
-                  t('shell.unreadCount', { count: unread })
-                }
-                aria-expanded={notificationsOpen}
-                aria-haspopup="dialog"
-                onClick={onNotifications}
-              >
-                <Bell />
-                {unread > 0 && (
-                  <span className="shell-count" aria-hidden="true">
-                    {unread}
-                  </span>
-                )}
-              </IconButton>
-            </Tooltip>
+            {dataSource !== 'api' && (
+              <Tooltip text={t('shell.notifications')}>
+                <IconButton
+                  label={
+                    t('shell.notifications') +
+                    ' · ' +
+                    t('shell.unreadCount', { count: unread })
+                  }
+                  aria-expanded={notificationsOpen}
+                  aria-haspopup="dialog"
+                  onClick={onNotifications}
+                >
+                  <Bell />
+                  {unread > 0 && (
+                    <span className="shell-count" aria-hidden="true">
+                      {unread}
+                    </span>
+                  )}
+                </IconButton>
+              </Tooltip>
+            )}
             <OfficerProfileMenu />
           </div>
         </div>
