@@ -200,4 +200,13 @@ The verification-report commit changes only `frontend/FRONTEND_VERIFICATION.md`.
 | `20ccb25fbe5eee6c455cf6c1e807d72264e0f319` | `frontend/tests/api-intelligence.mjs` | test(intelligence): verify Tamil connected dashboard heading |
 | `1ce0c445dacb9391b7e4cb4e5c053c53ce8864fb` | `frontend/tests/api-evidence.mjs` | test(evidence): bind browser fixture to an available loopback port |
 
-The Phase 5.8 outstanding checks extend the registered `test:api-administration-live` suite. Run `npm run test:api-administration-live` from `frontend/`. The previously verified 46-check aggregate and 15-test backend regression remain the application baseline.
+The Phase 5.8 outstanding checks extend the registered `test:api-administration-live` suite and add `test:api-route-acceptance` ([API_ROUTE_VERIFICATION.md](API_ROUTE_VERIFICATION.md)).
+
+## Phase 5.8 closure verification
+
+- **Defect fixed (`fba9af2`)**: `ConnectedEvidenceDetailPage.tsx` now scopes `verifyResult`, `browserSha`, `actionError`, `copied`, `verifying`, and `downloading` state to `officerId + caseId + evidenceId` with a `useRef`/`useEffect` stale-async guard, preventing previous verification banners from leaking across client-side `evidenceId` navigation.
+- **New route & invalid-identifier suite (`test:api-route-acceptance`)**: **PASS** (exit code `0`, **210.7s**). Verified all **49** registered routes × **5** session states (**245/245** combinations), memory-only refresh-to-login behavior for all four roles, mid-session `401` expiry redirect, **41/41** invalid-identifier / query-parameter / stale-state scenarios across all **17** parameterized routes, zero uncaught JavaScript errors, zero mock DB initialization, and zero token leaks to web storage. Uses controlled actual-contract HTTP fixtures; real FastAPI authorization checks remain in `test:api-administration-live`.
+- **Aggregate frontend verification (`npm run verify:frontend`)**: **PASS** — **47 / 47 passed** (exit code `0`, **29m8s** sequential), including `lint` (**28.1s**), `build` (**56.9s**, `dist/assets/index-_LYr2V9w.js` **1,773.66 kB** / **471.40 kB** gzip), `test:api-evidence` (**18.9s**), `test:api-administration-live` (**88.4s**, real isolated FastAPI + SQLite + Vite proxy + 12 upload axe scans), and `test:api-route-acceptance` (**210.7s**).
+- **Previously verified backend regression**: **15 / 15 passed** (`4.989s`, unchanged backend source and dependencies).
+- **Data integrity**: Normal database SHA-256 unchanged (`27DA8F52D41B3C8D8FAB5EC8E34FAB7978DC3304C6FF6B1B3CA33B1EFAAE597F`) and normal evidence directory empty (`0` files).
+- **Status**: Phase 5.8 (**P58-01** through **P58-09**) and Phase 5 integration acceptance are **CLOSED** (**30/37** directly integrated, **30/30** applicable direct operations). Comprehensive endpoint runtime testing and live Ollama verification belong to **Phase 6**; production hardening remains **Phase 7**. Production readiness is **not** claimed.
