@@ -14,6 +14,7 @@ import { PrototypeData } from '../features/PrototypeData'
 import { useAuth } from '../store/auth'
 import { usePermission } from '../hooks/usePermission'
 import { allows } from '../services/mock/permissions'
+import { dataSource } from '../services'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 
 export function Dashboard() {
@@ -150,14 +151,16 @@ export function SettingsPage() {
       </section>
       <Card className="shell-panel">
         <h2>{t('auth.session')}</h2>
-        <p>{t('auth.expireHint')}</p>
-        <div>
-          <Button tone="outline" onClick={expire}>
-            {t('auth.expireNow')}
-          </Button>
-        </div>
+        <p>{t(dataSource === 'api' ? 'apiAuth.memoryOnlyNote' : 'auth.expireHint')}</p>
+        {dataSource !== 'api' && (
+          <div>
+            <Button tone="outline" onClick={expire}>
+              {t('auth.expireNow')}
+            </Button>
+          </div>
+        )}
       </Card>
-      {administer && <PrototypeData />}
+      {dataSource !== 'api' && administer && <PrototypeData />}
     </>
   )
 }
