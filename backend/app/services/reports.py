@@ -30,8 +30,8 @@ FONT = Path(os.getenv("WINDIR", "C:/Windows")) / "Fonts" / "Nirmala.ttc"
 font_lock = Lock()
 
 
-def text_lines(line: str):
-    """Shape Tamil runs separately so a Latin prefix cannot select Latin shaping."""
+def text_runs(line: str):
+    """Shape Tamil runs separately and preserve logical text for /ActualText."""
     font = None
     if TAMIL.search(line) and FONT.is_file():
         try:
@@ -45,7 +45,7 @@ def text_lines(line: str):
         for piece in wrap(
             json.dumps(line, ensure_ascii=True)[1:-1], 94, break_on_hyphens=False
         ):
-            yield [(0, "Courier", piece)]
+            yield [(0, "Courier", piece, None)]
         return
     runs = []
     x = 0
@@ -64,7 +64,7 @@ def text_lines(line: str):
                     yield runs
                     runs = []
                     x = 0
-                runs.append((x, "TNTamil", shaped))
+                runs.append((x, "TNTamil", shaped, part))
                 x += width
                 continue
         plain = json.dumps(part, ensure_ascii=True)[1:-1]
@@ -74,10 +74,54 @@ def text_lines(line: str):
                 yield runs
                 runs = []
                 x = 0
-            runs.append((x, "Courier", piece))
+            runs.append((x, "Courier", piece, None))
             x += width
     if runs:
         yield runs
+
+
+def text_lines(line: str):
+    """Shape Tamil runs separately so a Latin prefix cannot select Latin shaping."""
+    for runs in text_runs(line):
+        yield [(offset, font, piece) for offset, font, piece, _ in runs]
+
+
+def _format_value(value, indent: int = 0) -> list[str]:
+    """Format nested dicts/lists into readable labeled lines instead of raw repr()."""
+    pad = "  " * indent
+    if value is None:
+        return [f"{pad}None recorded"]
+    if isinstance(value, dict):
+        if not value:
+            return [f"{pad}None recorded"]
+        lines = []
+        for k, v in value.items():
+            label = str(k).replace("_", " ").capitalize()
+            if isinstance(v, (dict, list)) and v:
+                lines.append(f"{pad}{label}:")
+                lines.extend(_format_value(v, indent + 1))
+            elif isinstance(v, list):
+                lines.append(f"{pad}{label}: []")
+            else:
+                lines.append(f"{pad}{label}: {v}")
+        return lines
+    if isinstance(value, list):
+        if not value:
+            return [f"{pad}None recorded"]
+        if all(not isinstance(item, (dict, list)) for item in value):
+            return [f"{pad}" + ", ".join(str(item) for item in value)]
+        lines = []
+        for item in value:
+            sub = _format_value(item, indent + 1)
+            if sub:
+                lines.append(f"{pad}- {sub[0].lstrip()}")
+                lines.extend(sub[1:])
+        return lines
+    return [f"{pad}{value}"]
+
+
+def _actual_text_hex(text: str) -> str:
+    return (b"\xfe\xff" + text.encode("utf-16-be")).hex().upper()
 
 
 def pdf(report: dict) -> bytes:
@@ -108,7 +152,7 @@ def pdf(report: dict) -> bytes:
     for key, value in report.items():
         if key in ("id", "classification"):
             continue
-        if y < 95:
+        if y < 165:
             canvas.showPage()
             y = page()
         canvas.setFillColorRGB(0.02, 0.37, 0.4)
@@ -117,23 +161,32 @@ def pdf(report: dict) -> bytes:
         y -= 18
         rows = value if isinstance(value, list) else [value]
         for row in rows or ["None recorded"]:
-            if isinstance(row, dict):
-                line = "   |   ".join(
-                    f"{k.replace('_', ' ').capitalize()} = {v}"
-                    for k, v in row.items()
-                    if v is not None
-                )
-            else:
-                line = str(row) if row is not None else "None recorded"
-            for runs in text_lines(line):
+            logical_lines = (
+                _format_value(row)
+                if isinstance(row, dict)
+                else [str(row) if row is not None else "None recorded"]
+            )
+            block_runs = [runs for ln in logical_lines for runs in text_runs(ln)]
+            block_height = len(block_runs) * 14 + 4
+            if block_height <= 640 and y - block_height < 54:
+                canvas.showPage()
+                y = page()
+            for runs in block_runs:
                 if y < 54:
                     canvas.showPage()
                     y = page()
                 canvas.setFillColorRGB(0.09, 0.15, 0.23)
-                for offset, font, piece in runs:
+                for offset, font, piece, logical in runs:
                     canvas.setFont(font, 9)
-                    canvas.drawString(40 + offset, y, piece)
-                y -= 15
+                    if logical is not None:
+                        canvas._code.append(
+                            f"/Span << /ActualText <{_actual_text_hex(logical)}> >> BDC"
+                        )
+                        canvas.drawString(40 + offset, y, piece)
+                        canvas._code.append("EMC")
+                    else:
+                        canvas.drawString(40 + offset, y, piece)
+                y -= 14
             y -= 4
         y -= 9
     canvas.save()
