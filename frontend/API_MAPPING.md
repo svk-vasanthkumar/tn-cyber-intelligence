@@ -60,4 +60,8 @@ Bearer rules are resolved from app/core/security.py and explicit route decorator
 ## Phase 5.1 real API integration foundation
 
 - `GET /api/v1/health` is now **integrated** via `apiHealth.check()` (`src/services/http/dto/health.ts`, `src/services/http/mappers/health.ts`) when `VITE_DATA_MODE=api`. Verified against real local FastAPI using an isolated temporary SQLite DB (`TN_DB_PATH`) and same-origin Vite dev proxy.
-- All other 36 operations remain **pending** (Phase 5.2+) and reject explicitly with `ServiceError('not_integrated')` (`501`) in API mode without falling back to mock services. See [API_CLIENT.md](API_CLIENT.md) and [DATA_MODES.md](DATA_MODES.md).
+- All other 34 operations remain **pending** (Phase 5.3+) and reject explicitly with `ServiceError('not_integrated')` (`501`) in API mode without falling back to mock services. See [API_AUTHENTICATION.md](API_AUTHENTICATION.md), [API_CLIENT.md](API_CLIENT.md), and [DATA_MODES.md](DATA_MODES.md).
+
+## Phase 5.2 real FastAPI authentication
+
+- `POST /api/v1/auth/login` and `POST /api/v1/auth/logout` are now **integrated** in API mode via `apiAuth.login()` / `apiAuth.logout()` (`src/services/http/dto/auth.ts`, `mappers/auth.ts`, memory-only `apiSession.ts`). Verified against real local FastAPI using an isolated temporary SQLite DB (`TN_DB_PATH`). No `/auth/me` or refresh-token endpoint exists in the backend.
