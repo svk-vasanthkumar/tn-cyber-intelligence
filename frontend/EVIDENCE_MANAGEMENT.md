@@ -24,3 +24,7 @@ Phase 4.13 implements frontend-only synthetic evidence artifact generation, real
 - `TamperDemonstration` mutates only an isolated in-memory copy and never touches persisted evidence or original SHA-256 digests.
 - LocalStorage quota is bounded (`maxArtifactBytes: 256 KiB`, `maxPreviewChars: 8,000`, `maxBatchVerify: 20`).
 - Officer review decisions and investigation report generation are implemented in Phase 4.14 — see [OFFICER_REVIEW.md](OFFICER_REVIEW.md) and [REPORT_GENERATION.md](REPORT_GENERATION.md).
+
+## API Mode (Phase 5.5)
+
+- When `VITE_DATA_MODE=api`, `/evidence`, `/evidence/:evidenceId`, and `/evidence/integrity` connect directly to FastAPI SQLite BLOB artifacts (`GET /investigations/{uid}/evidence`, `GET /evidence/{eid}/{verify,download}`) with independent browser Web Crypto SHA-256 verification. See [API_EVIDENCE.md](API_EVIDENCE.md).
