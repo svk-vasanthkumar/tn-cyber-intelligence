@@ -114,8 +114,8 @@ try {
   assert.ok(!storageCheck.allSession.includes('tok_browser_fixture'))
 
   // 4. Capability gating on unintegrated business route & RBAC denial on admin route
-  await page.locator('a[href="/evidence"]').first().click()
-  await page.getByRole('heading', { name: 'Evidence', level: 1 }).waitFor()
+  await page.locator('a[href="/reports"]').first().click()
+  await page.getByRole('heading', { name: 'Reports', level: 1 }).waitFor()
   await page.getByText(/not yet integrated with the real FastAPI backend/i).first().waitFor()
   await page.locator('a[href="/admin/officers"]').count().then((n) => assert.equal(n, 0))
   await page.waitForTimeout(100)
