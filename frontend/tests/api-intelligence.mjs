@@ -187,7 +187,7 @@ try {
   await page.locator('input[autocomplete="username"]').fill('analyst.api')
   await page.locator('input[type="password"]').fill('SyntheticPass1234!')
   await page.locator('form button[type="submit"]').click()
-  await page.getByRole('heading', { name: 'அங்கீகரிக்கப்பட்ட API பணியிடம்', level: 1 }).waitFor()
+  await page.getByRole('heading', { name: 'முகப்புப் பலகை', level: 1 }).waitFor()
   await page.locator('a[href="/intelligence/correlation"]').first().click()
   await page.getByText('phish-demo[.]example').first().waitFor()
   await axe('api correlation dark tamil 115')
