@@ -35,9 +35,6 @@ import { ApiFeaturePendingPage } from '../features/connection/ApiFeaturePendingP
 import type { Module } from '../config/navigation'
 
 const MODULE_PLANNED_PHASE: Readonly<Record<string, string>> = {
-  investigations: '5.5',
-  newInvestigation: '5.5',
-  agents: '5.5',
   riskAssessment: '5.6',
   evidence: '5.7',
   reviews: '5.8',
@@ -46,6 +43,27 @@ const MODULE_PLANNED_PHASE: Readonly<Record<string, string>> = {
   audit: '5.9',
   systemStatus: '5.9',
 }
+
+const LazyConnectedInvestigationListPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/connected/ConnectedInvestigationListPage')
+  ).ConnectedInvestigationListPage,
+}))
+const LazyConnectedInvestigationCreatePage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/connected/ConnectedInvestigationCreatePage')
+  ).ConnectedInvestigationCreatePage,
+}))
+const LazyConnectedInvestigationDetailPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/connected/ConnectedInvestigationDetailPage')
+  ).ConnectedInvestigationDetailPage,
+}))
+const LazyConnectedAgentMonitorPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/connected/ConnectedAgentMonitorPage')
+  ).ConnectedAgentMonitorPage,
+}))
 
 const LazyConnectedComplaintListPage = lazy(async () => ({
   default: (
@@ -358,12 +376,28 @@ const router = createBrowserRouter([
                           )}
                         </Suspense>
                       ) : module.id === 'investigations' ? (
-                        <InvestigationListPage />
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedInvestigationListPage />
+                          </Suspense>
+                        ) : (
+                          <InvestigationListPage />
+                        )
                       ) : module.id === 'newInvestigation' ? (
-                        <InvestigationCreatePage />
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedInvestigationCreatePage />
+                          </Suspense>
+                        ) : (
+                          <InvestigationCreatePage />
+                        )
                       ) : module.id === 'agents' ? (
                         <Suspense fallback={<LoadingSpinner />}>
-                          <LazyAgentMonitorPage />
+                          {dataSource === 'api' ? (
+                            <LazyConnectedAgentMonitorPage />
+                          ) : (
+                            <LazyAgentMonitorPage />
+                          )}
                         </Suspense>
                       ) : module.id === 'riskAssessment' ? (
                         <Suspense fallback={<LoadingSpinner />}>
@@ -495,7 +529,13 @@ const router = createBrowserRouter([
                 element: (
                   <RequirePermission module={investigationsModule}>
                     <CapabilityGate module={investigationsModule}>
-                      <InvestigationDetailPage />
+                      {dataSource === 'api' ? (
+                        <Suspense fallback={<LoadingSpinner />}>
+                          <LazyConnectedInvestigationDetailPage />
+                        </Suspense>
+                      ) : (
+                        <InvestigationDetailPage />
+                      )}
                     </CapabilityGate>
                   </RequirePermission>
                 ),
