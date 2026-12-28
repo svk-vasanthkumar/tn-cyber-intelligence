@@ -171,14 +171,23 @@ def health() -> Health:
 
 def fallback(text: str) -> Suggestion:
     patterns = {
-        "phishing": "phish|password|otp|கடவுச்சொல்|ஓடிபி",
-        "investment": "invest|முதலீடு|mudhaleedu",
-        "payment": "upi|payment|பணம்|panam",
+        "phishing": r"\b(?:phish\w*|password|otp)\b|கடவுச்சொல்|ஓடிபி",
+        "investment": r"\binvest\w*\b|முதலீடு|\bmudhaleedu\b",
+        "payment": (
+            r"\b(?:upi|payment)\b|பணம்|\bpanam\b"
+            r"|\brefund\s+(?:link|fee|scam|claim|portal|request|upi|qr|charge)\b"
+            r"|\bfake\s+refund\b"
+            r"|\b(?:click|open|visit|verify|urgent).{0,25}\brefund\b"
+        ),
     }
     flags = {
-        "urgency": "urgent|immediately|உடனே|udane",
-        "credential_request": "share otp|enter password|கடவுச்சொல்|ஓடிபி|otp share",
-        "advance_fee": "advance fee|முன்பணம்|munpanam",
+        "urgency": r"\burgent\b|\bimmediately\b|உடனே|\budane\b",
+        "credential_request": (
+            r"\b(?:share|send|enter|give|provide)\s+(?:your\s+|the\s+)?(?:otp|password|pin)\b"
+            r"|\botp\s+(?:share|anup\w*|kud\w*)\b"
+            r"|கடவுச்சொல்|ஓடிபி"
+        ),
+        "advance_fee": r"\badvance\s+fee\b|முன்பணம்|\bmunpanam\b",
     }
     return Suggestion(
         summary=text[:400],
