@@ -333,6 +333,7 @@
   width: 100%;
   min-width: 0;
   min-height: 15.5rem;
+  overflow-x: clip;
 }
 
 .dash-chart-tooltip {
