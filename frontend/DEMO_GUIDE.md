@@ -39,7 +39,7 @@ All four unmodified seeded accounts share the public demonstration password **`D
 - **Tamper Detection**: Open `/evidence/integrity` to run controlled synthetic tamper demonstration and verify review approval blocks (`409`) on SHA-256 mismatch.
 - **Safe Prototype Reset**: Open `/admin/system` → **Reload sample dataset** → **Confirm replacement** to cleanly restore the baseline seed and cancel active simulation timers (display preferences stay preserved).
 
-## 5. Real FastAPI API-Mode Quickstart (Phases 5.1–5.4)
+## 5. Real FastAPI API-Mode Quickstart (Phases 5.1–5.6)
 
 ```powershell
 # Terminal 1 — Isolated FastAPI backend
@@ -56,4 +56,4 @@ $env:VITE_API_BASE_URL = "/api/v1"
 npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-See [API_AUTHENTICATION.md](API_AUTHENTICATION.md), [API_COMPLAINTS.md](API_COMPLAINTS.md), [API_INTELLIGENCE.md](API_INTELLIGENCE.md), [API_INVESTIGATIONS.md](API_INVESTIGATIONS.md), [API_AGENT_EXECUTION.md](API_AGENT_EXECUTION.md), [API_SPECIALIST_INTELLIGENCE.md](API_SPECIALIST_INTELLIGENCE.md), [API_RISK_ASSESSMENT.md](API_RISK_ASSESSMENT.md), and [API_EVIDENCE.md](API_EVIDENCE.md).
+See [API_AUTHENTICATION.md](API_AUTHENTICATION.md), [API_COMPLAINTS.md](API_COMPLAINTS.md), [API_INTELLIGENCE.md](API_INTELLIGENCE.md), [API_INVESTIGATIONS.md](API_INVESTIGATIONS.md), [API_AGENT_EXECUTION.md](API_AGENT_EXECUTION.md), [API_SPECIALIST_INTELLIGENCE.md](API_SPECIALIST_INTELLIGENCE.md), [API_RISK_ASSESSMENT.md](API_RISK_ASSESSMENT.md), [API_EVIDENCE.md](API_EVIDENCE.md), [API_OFFICER_REVIEW.md](API_OFFICER_REVIEW.md), and [API_REPORTS.md](API_REPORTS.md).
