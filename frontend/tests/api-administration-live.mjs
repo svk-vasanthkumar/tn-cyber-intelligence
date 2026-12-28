@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { once } from 'node:events'
+import { randomBytes } from 'node:crypto'
+import { createServer } from 'vite'
+import { chromium } from 'playwright-core'
+
+const backend = fileURLToPath(new URL('../../backend/', import.meta.url))
+const python = process.env.TN_TEST_PYTHON || path.join(backend, process.platform === 'win32' ? 'venv/Scripts/python.exe' : 'venv/bin/python')
+const temp = await mkdtemp(path.join(tmpdir(), 'tnci-phase57-'))
+const password = randomBytes(24).toString('hex')
+const env = {
+  ...process.env, TN_DB_PATH: path.join(temp, 'isolated.sqlite3'), TN_OLLAMA_ENABLED: '0',
+  TN_TEST_ARTIFACTS: temp, TN_TEST_PASSPHRASE: password,
+}
+const server = spawn(python, ['-u', '-c', `
+import os
+import socket
+from pathlib import Path
+from app.core import config
+
+root = Path(os.environ["TN_TEST_ARTIFACTS"])
+config.UPLOAD_DIR = root / "uploads"
+config.EVIDENCE_DIR = root / "evidence"
+from migrate import migrate
+migrate(config.DB_PATH)
+from app.core.database import SessionLocal
+from app.core.security import NewOfficer, enroll
+with SessionLocal() as db:
+    enroll(db, NewOfficer(username="phase57.admin", password=os.environ.pop("TN_TEST_PASSPHRASE"), role="administrator"), "bootstrap")
+
+import uvicorn
+from main import app
+with socket.socket() as listener:
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    print(f"PORT {listener.getsockname()[1]}", flush=True)
+    uvicorn.Server(uvicorn.Config(app, log_level="error", access_log=False)).run(sockets=[listener])
+`], { cwd: backend, env, stdio: ['ignore', 'pipe', 'inherit'] })
+
+let vite
+let browser
+const apiPrefix = '/api/v1'
+const adminUser = 'phase57.admin'
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+try {
+  const port = await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('FastAPI startup timed out')), 30000)
+    function fail(error) {
+      clearTimeout(timeout)
+      reject(error)
+    }
+    server.once('error', fail)
+    server.once('exit', (code) => fail(new Error(`FastAPI exited with status ${code}`)))
+    let output = ''
+    server.stdout.on('data', (chunk) => {
+      output += chunk.toString()
+      const match = /^PORT (\d+)$/m.exec(output)
+      if (match) {
+        clearTimeout(timeout)
+        resolve(Number(match[1]))
+      }
+    })
+  })
+  const target = `http://127.0.0.1:${port}`
+  process.env.VITE_DATA_MODE = 'api'
+  process.env.VITE_API_BASE_URL = apiPrefix
+  vite = await createServer({
+    logLevel: 'error',
+    server: { port: 0, proxy: { [apiPrefix]: { target, changeOrigin: false } } },
+  })
+  await vite.listen()
+  const origin = `http://127.0.0.1:${vite.httpServer.address().port}`
+  const base = origin + apiPrefix
+
+  async function api(endpoint, expected, { data, token, method = data ? 'POST' : 'GET' } = {}) {
+    const response = await fetch(base + endpoint, {
+      method,
+      headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(data && { 'Content-Type': 'application/json' }) },
+      body: data ? JSON.stringify(data) : undefined,
+    })
+    assert.equal(response.status, expected, endpoint)
+    return response.json()
+  }
+
+  const login = (username) => api('/auth/login', 200, { data: { username, password } })
+  const schema = await (await fetch(target + '/openapi.json')).json()
+  const methods = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace'])
+  assert.equal(Object.values(schema.paths).flatMap((entry) => Object.keys(entry).filter((key) => methods.has(key))).length, 37)
+  await api('/health', 200)
+  const admin = (await login(adminUser)).access_token
+  for (const role of ['investigator', 'reviewer', 'analyst']) {
+    const username = 'phase57.' + role
+    assert.deepEqual(await api('/auth/officers', 201, { token: admin, data: { username, password, role } }), { username, role })
+  }
+  await api('/auth/officers', 409, { token: admin, data: { username: 'phase57.analyst', password, role: 'analyst' } })
+  const investigator = (await login('phase57.investigator')).access_token
+  const reviewer = (await login('phase57.reviewer')).access_token
+  const analyst = (await login('phase57.analyst')).access_token
+  for (const token of [investigator, reviewer, analyst]) {
+    await api('/auth/officers', 403, { token, data: { username: 'phase57.denied', password, role: 'analyst' } })
+    await api('/audit', 403, { token })
+    await api('/dashboard', 200, { token })
+  }
+  const complaint = await api('/complaints/', 201, {
+    token: investigator, data: {
+      complaint_ref: 'PHASE57-001', description: 'Synthetic report mentions https://example.test/fixture and demo@example.test.',
+      category: 'Synthetic',
+    },
+  })
+  await api('/indicators/extract/' + complaint.id, 200, { token: investigator, method: 'POST' })
+  const investigation = await api('/investigations', 202, { token: investigator, data: { complaint_id: complaint.id } })
+  for (let i = 0; i < 60; i++) {
+    const current = await api('/investigations/' + investigation.id, 200, { token: reviewer })
+    if (['completed', 'partial', 'failed'].includes(current.status)) break
+    await wait(250)
+  }
+  await api(`/investigations/${investigation.id}/review`, 200, {
+    token: reviewer, data: { decision: 'approved', comment: 'Synthetic review approved.' },
+  })
+  await api(`/investigations/${investigation.id}/report`, 200, { token: analyst })
+  const stats = await api('/dashboard', 200, { token: admin })
+  const evidence = await api(`/investigations/${investigation.id}/evidence`, 200, { token: admin })
+  const audit = await api('/audit?skip=0&limit=200', 200, { token: admin })
+  assert.deepEqual(await api('/audit?skip=1&limit=1', 200, { token: admin }), audit.slice(1, 2))
+  await api('/audit?limit=201', 422, { token: admin })
+  for (const action of ['create_investigator', 'create_reviewer', 'create_analyst', 'denied', 'approved']) {
+    assert.ok(audit.some((event) => event.action === action), action)
+  }
+  const persisted = spawnSync(python, ['-c', `
+import os, sqlite3, json
+with sqlite3.connect(os.environ["TN_DB_PATH"]) as db:
+    counts = {table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+              for table in ("complaints", "indicators", "cases", "artifacts", "audit_events")}
+    print(json.dumps(counts))
+`], { cwd: backend, env, encoding: 'utf8' })
+  assert.equal(persisted.status, 0, persisted.stderr)
+  const counts = JSON.parse(persisted.stdout)
+  assert.equal(stats.total_complaints, counts.complaints)
+  assert.equal(stats.total_indicators, counts.indicators)
+  assert.equal(Object.values(stats.investigations).reduce((total, n) => total + n, 0), counts.cases)
+  assert.equal(evidence.length, counts.artifacts)
+  assert.equal(audit.length, counts.audit_events)
+  assert.equal(stats.ollama.available, false)
+  assert.equal(stats.ollama.reason, 'disabled')
+  await api('/auth/logout', 200, { token: admin, method: 'POST' })
+  await api('/audit', 401, { token: admin })
+  console.log('Real FastAPI workflow, dashboard totals, audit persistence, RBAC, health and logout passed.')
+
+  browser = await chromium.launch({ channel: 'chrome' })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  await page.goto(origin + '/login')
+  async function browserLogin(username) {
+    await page.getByRole('textbox', { name: /username/i }).fill(username)
+    await page.getByLabel('Password', { exact: true }).fill(password)
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  }
+  async function navigate(endpoint) {
+    await page.evaluate((url) => {
+      window.history.pushState({}, '', url)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }, endpoint)
+  }
+  async function signOut() {
+    await page.locator('.shell-officer .menu-trigger').click()
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+    await page.getByRole('heading', { name: 'Officer sign-in' }).waitFor()
+  }
+  async function axe() {
+    if (!(await page.evaluate(() => Boolean(window.axe)))) {
+      await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' })
+    }
+    const violations = await page.evaluate(async () => (await window.axe.run({
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+    })).violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target)]))
+    assert.deepEqual(violations, [])
+  }
+
+  await browserLogin(adminUser)
+  const complaints = page.locator('.dash-stat-card').filter({ hasText: 'Total complaints' })
+  await complaints.getByText(String(counts.complaints), { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await page.getByText('Last successful refresh').waitFor()
+  await axe()
+  await navigate('/admin/officers')
+  await page.getByRole('link', { name: /create officer/i }).first().click()
+  await axe()
+  for (const duplicate of [false, true]) {
+    await page.getByLabel('Officer username', { exact: true }).fill('phase57.browser')
+    await page.getByLabel('Password', { exact: true }).fill(password)
+    await page.getByLabel('Repeat password').fill(password)
+    await page.getByLabel('I confirm creation', { exact: false }).check()
+    await page.getByRole('button', { name: /create officer/i }).click()
+    await page.getByText(duplicate ? /already exists/i : /account created for phase57.browser/i).waitFor()
+    assert.equal(await page.getByLabel('Password', { exact: true }).inputValue(), '')
+  }
+  await navigate('/admin/audit')
+  const event = page.getByRole('row').filter({ hasText: 'create_investigator' }).filter({ hasText: 'phase57.browser' })
+  await event.waitFor()
+  await page.getByLabel(/filter loaded records/i).fill('phase57.browser')
+  await axe()
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: /export .* loaded records as JSON/i }).click()
+  const download = await downloadPromise
+  assert.equal(download.suggestedFilename(), 'audit-loaded-records.json')
+  const exported = []
+  for await (const chunk of await download.createReadStream()) exported.push(chunk)
+  const records = JSON.parse(Buffer.concat(exported).toString('utf8'))
+  assert.ok(records.some(({ action, target }) => action === 'create_investigator' && target === 'phase57.browser'))
+  assert.ok(records.every((record) => Object.keys(record).sort().join(',') === 'action,actor,createdAt,id,target'))
+  await event.getByRole('link').click()
+  await page.getByText('phase57.browser', { exact: true }).waitFor()
+  await navigate('/admin/audit/999999')
+  await page.getByText(/direct links and refresh/i).waitFor()
+  assert.equal(await page.getByText('phase57.browser', { exact: true }).count(), 0)
+  await navigate('/admin/system')
+  await page.getByText('connected', { exact: true }).waitFor()
+  await page.getByText('disabled', { exact: true }).waitFor()
+  await axe()
+  await signOut()
+
+  for (const role of ['investigator', 'reviewer', 'analyst']) {
+    await browserLogin('phase57.' + role)
+    if (role === 'investigator') await page.getByRole('link', { name: /new complaint/i }).first().waitFor()
+    if (role === 'reviewer') await page.getByText('Recent cases awaiting review').waitFor()
+    if (role === 'analyst') {
+      await page.getByText('Total indicators', { exact: true }).waitFor()
+      assert.equal(await page.locator('a[href="/complaints/new"]').count(), 0)
+      for (const width of [1920, 1440, 1366, 1024, 768, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1, null, { timeout: 3000 })
+      }
+      await page.setViewportSize({ width: 1440, height: 900 })
+    }
+    await navigate('/admin/officers/new')
+    await page.getByRole('heading', { name: 'Access denied', exact: false }).waitFor()
+    assert.equal(await page.evaluate(() => localStorage.getItem('tnci.mock.database')), null)
+    await signOut()
+  }
+  await page.evaluate(() => localStorage.setItem('tnci.preferences',
+    JSON.stringify({ language: 'ta', size: 115, theme: 'dark', reduced: true, sidebarCollapsed: false })))
+  await page.reload()
+  await page.locator('input[autocomplete="username"]').fill(adminUser)
+  await page.locator('input[type="password"]').fill(password)
+  await page.locator('form button[type="submit"]').click()
+  await page.waitForURL('**/dashboard')
+  await page.locator('.dash-stat-card').first().waitFor()
+  assert.equal(await page.locator('html').getAttribute('lang'), 'ta')
+  await axe()
+  await navigate('/admin/officers/new')
+  await page.getByRole('main').locator('form').waitFor()
+  await axe()
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1, null, { timeout: 3000 })
+  console.log('Real browser-through-Vite-proxy dashboard, officer creation, audit, health and role journeys passed.')
+} finally {
+  await browser?.close()
+  await vite?.close()
+  if (server.pid && server.exitCode === null && server.signalCode === null) {
+    const stopped = once(server, 'exit')
+    server.kill()
+    await stopped
+  }
+  await rm(temp, { recursive: true, force: true, maxRetries: 3 })
+}
