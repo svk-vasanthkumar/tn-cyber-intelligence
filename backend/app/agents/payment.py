@@ -25,7 +25,7 @@ PROVIDERS = set(
     .split(",")
 )
 KEYWORDS = re.compile(
-    r"\b(?:upi|refund|payment|transfer|deposit|advance fee|qr code|wallet|crypto|pay)\b|பணம்|கட்டணம்",
+    r"\b(?:upi|refund|payment|transfer|deposit|advance fee|munpanam|qr code|wallet|crypto|pay)\b|பணம்|கட்டணம்|முன்பணம்",
     re.I,
 )
 
@@ -113,7 +113,7 @@ def analyze_payment(data: Payment) -> PaymentResult:
         for m in PATTERNS[kind].finditer(text)
     }
     words = sorted(set(KEYWORDS.findall(text.lower())))
-    if "advance fee" in words:
+    if any(term in words for term in ("advance fee", "முன்பணம்", "munpanam")):
         flags.add("advance_fee")
     return PaymentResult(
         source="submitted text/QR",
