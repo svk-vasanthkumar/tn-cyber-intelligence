@@ -50,3 +50,7 @@ The future integration must use the actual FastAPI login and logout contract, se
 - Newly created and password-reset synthetic accounts derive random 16-byte salted **PBKDF2-SHA256** hashes (`120,000` iterations) via Web Crypto; unmodified seed accounts continue using `Demo@123`. Production uses server-side Argon2id.
 - `SessionRecord.accountVersion` is compared against `Officer.sessionVersion` inside `currentOfficer(db)`. Role changes, deactivation, and password resets bump `sessionVersion` so stale elevated sessions invalidate across open tabs.
 - Last-administrator protection (`409 conflict`) and self-deactivation/self-demotion guards (`403 forbidden`) are enforced inside Web Locks-serialized transactions. See [ADMINISTRATION.md](ADMINISTRATION.md).
+
+## Phase 5.2 real FastAPI authentication mode
+
+When `VITE_DATA_MODE=api`, authentication connects directly to `POST /api/v1/auth/login` (Argon2id, opaque bearer token) and `POST /api/v1/auth/logout` (server-side revocation). Tokens stay strictly in memory (`apiSession.ts`) with monotonic `sessionEpoch` stale-`401` protection, server-authoritative `expires_at` timers, capability-gated business routes, and zero mock fallback. See [API_AUTHENTICATION.md](API_AUTHENTICATION.md).
