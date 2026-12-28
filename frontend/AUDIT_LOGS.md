@@ -24,3 +24,7 @@ Browser-stored audit events are synthetic prototype data and **must not** be rep
 ## Test Coverage
 
 Covered by `npm run test:audit` (`frontend/tests/audit.mjs`).
+
+## Connected audit repository
+
+API mode shows actual administrator-only event pages, with current-page search, in-session detail, and loaded-page JSON export. See [Connected audit repository](API_AUDIT.md) for the source fields and governance limits.
