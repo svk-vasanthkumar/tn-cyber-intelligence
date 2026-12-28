@@ -2724,5 +2724,20 @@
       "evidenceTypes": "Evidence by type",
       "agents": "Agent steps by status"
     }
+  },
+  "evidenceUpload": {
+    "title": "Upload evidence",
+    "lifecycle": "Investigation: {{status}}. Review: {{review}}.",
+    "notice": "This file becomes investigation evidence. Choose a file from 1 byte to 4 MiB. Keep credentials and local paths out of the source.",
+    "file": "Evidence file",
+    "confirm": "I confirm that this file belongs in this investigation.",
+    "cancel": "Cancel request",
+    "locked": "Uploads require a completed or partial investigation awaiting review.",
+    "invalid": "Choose a nonempty file up to 4 MiB with a valid filename and enter a source.",
+    "uploading": "Uploading and checking evidence…",
+    "verified": "The uploaded bytes match the stored digest and the backend integrity check passed.",
+    "mismatch": "The stored evidence did not pass both integrity checks.",
+    "unverified": "The upload was recorded. The integrity check could not be completed.",
+    "uncertain": "Upload was not confirmed. Check the refreshed evidence list for the source and SHA-256 before retrying. The server may have saved the file even if you cancelled."
   }
 }
