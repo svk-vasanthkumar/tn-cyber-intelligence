@@ -40,6 +40,12 @@ const suites = [
   'test:api-agents-client',
   'test:api-investigations',
   'test:api-agents',
+  'test:api-specialists-client',
+  'test:api-risk-client',
+  'test:api-evidence-client',
+  'test:api-specialists',
+  'test:api-risk',
+  'test:api-evidence',
 ]
 
 function runCommand(args, label) {
