@@ -1,7 +1,10 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiEvidence, apiInvestigations } from '../../../services'
+import { EVIDENCE_UPLOAD_KINDS, EVIDENCE_UPLOAD_LIMIT, type EvidenceUploadKind } from '../../../services/http/adapter'
+import { useAuth } from '../../../store/auth'
 import { useApiQuery } from '../../../hooks/useApiQuery'
 import { formatIstDateTime } from '../../dashboard/utils/format'
 import { Alert, Card } from '../../../components/ui/Display'
@@ -20,8 +23,15 @@ export function ConnectedEvidenceListPage() {
   )
 
   const selectedCaseId = paramCaseId || (invPage?.items[0]?.id ?? '')
+  const officer = useAuth((state) => state.officer)
+  const mayUpload = officer?.role === 'administrator' || officer?.role === 'investigator'
+  const { data: investigation } = useApiQuery(
+    `evidence-upload-case:${selectedCaseId}`,
+    (signal) => apiInvestigations.get(selectedCaseId, signal),
+    mayUpload && Boolean(selectedCaseId),
+  )
 
-  const { data: items, loading, errorKey } = useApiQuery(
+  const { data: items, loading, errorKey, reload } = useApiQuery(
     `evidence-manifest:${selectedCaseId}`,
     (signal) => apiEvidence.list(selectedCaseId, signal),
     Boolean(selectedCaseId),
@@ -68,6 +78,17 @@ export function ConnectedEvidenceListPage() {
           </select>
         </div>
 
+        {mayUpload && investigation?.id === selectedCaseId && (
+          <EvidenceUpload
+            key={`${officer?.id}:${selectedCaseId}`}
+            uid={selectedCaseId}
+            status={investigation.status}
+            review={investigation.reviewStatus}
+            refresh={reload}
+
+          />
+        )}
+
         {loading && <LoadingSpinner />}
         {!loading && errorKey && <Alert tone="error">{t(errorKey)}</Alert>}
         {!loading && !errorKey && items && items.length === 0 && (
@@ -108,5 +129,94 @@ export function ConnectedEvidenceListPage() {
         )}
       </Card>
     </div>
+  )
+}
+
+function EvidenceUpload({ uid, status, review, refresh }: {
+  uid: string
+  status: string
+  review: string
+  refresh: () => void
+
+}) {
+  const { t } = useTranslation()
+  const active = useRef<AbortController | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [digest, setDigest] = useState('')
+  const [artifactId, setArtifactId] = useState('')
+  const eligible = review === 'pending' && ['completed', 'partial'].includes(status)
+  useEffect(() => () => active.current?.abort(), [])
+
+  async function upload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!eligible || active.current) return
+    const form = event.currentTarget
+    const values = new FormData(form)
+    const file = values.get('file')
+    const source = String(values.get('source') ?? '').trim()
+    const kind = values.get('kind') as EvidenceUploadKind
+    setArtifactId('')
+    setDigest('')
+    if (!(file instanceof File) || !file.size || file.size > EVIDENCE_UPLOAD_LIMIT
+        || /[\\/:]/.test(file.name) || [...file.name].some((character) => character.charCodeAt(0) < 32) || !source) {
+      setMessage('invalid')
+      return
+    }
+    const request = new AbortController()
+    active.current = request
+    setBusy(true)
+    setMessage('uploading')
+    let persisted = false
+    try {
+      const bytes = await file.arrayBuffer()
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+      const expected = Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('')
+      if (request.signal.aborted) throw new Error('cancelled')
+      setDigest(expected)
+      const artifact = await apiEvidence.upload(uid, kind, source, new Blob([bytes]), request.signal)
+      if (request.signal.aborted) throw new Error('cancelled')
+      persisted = true
+      setArtifactId(artifact.id)
+      setDigest(artifact.digest)
+      form.reset()
+      const check = await apiEvidence.verify(artifact.id, request.signal)
+      setMessage(check.intact && artifact.digest === expected ? 'verified' : 'mismatch')
+    } catch {
+      setMessage(persisted ? 'unverified' : 'uncertain')
+
+    } finally {
+      active.current = null
+      setBusy(false)
+      refresh()
+      const confirmation = form.elements.namedItem('confirmation')
+      if (confirmation instanceof HTMLInputElement) confirmation.checked = false
+    }
+  }
+
+  return (
+    <section className="stack">
+      <h2>{t('evidenceUpload.title')}</h2>
+      <p>{t('evidenceUpload.lifecycle', { status, review })}</p>
+      {eligible ? (
+        <form className="stack" onSubmit={upload}>
+          <p>{t('evidenceUpload.notice')}</p>
+          <fieldset className="stack" disabled={busy}>
+            <legend>{t('evidenceUpload.title')}</legend>
+            <label className="field">{t('evidenceUpload.file')}<input type="file" name="file" required /></label>
+            <label className="field">{t('apiEvidence.colKind')}
+              <select name="kind">{EVIDENCE_UPLOAD_KINDS.map((kind) => <option key={kind}>{kind}</option>)}</select>
+            </label>
+            <label className="field">{t('apiEvidence.colSource')}<input name="source" maxLength={250} required /></label>
+            <label><input type="checkbox" name="confirmation" required /> {t('evidenceUpload.confirm')}</label>
+            <button className="btn primary" type="submit">{t('evidenceUpload.title')}</button>
+          </fieldset>
+          {busy && <button className="btn outline" type="button" onClick={() => active.current?.abort()}>{t('evidenceUpload.cancel')}</button>}
+        </form>
+      ) : <p>{t('evidenceUpload.locked')}</p>}
+      {message && <p role="status">{t(`evidenceUpload.${message}`)}</p>}
+      {digest && <p style={{ overflowWrap: 'anywhere' }}>SHA-256 <code>{digest}</code></p>}
+      {artifactId && <Link to={`/evidence/${artifactId}?caseId=${encodeURIComponent(uid)}`}>{t('apiEvidence.colId')} {artifactId}</Link>}
+    </section>
   )
 }
