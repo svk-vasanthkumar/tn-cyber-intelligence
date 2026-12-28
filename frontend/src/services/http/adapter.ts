@@ -2,6 +2,9 @@ import type { RuntimeConfig } from '../../config/runtime'
 import { ServiceError, type Services } from '../contracts/service'
 import { ApiSessionManager, apiSession } from './apiSession'
 import { createApiClient } from './client'
+import { validateAuditPage, validateDashboard, validateOfficer } from './dto/administration'
+import { mapAuditEvent, mapDashboard } from './mappers/administration'
+import type { OfficerRole } from '../../types/domain/models'
 import {
   validateBackendLogoutResponseDto,
   validateBackendSessionInfoDto,
@@ -111,6 +114,56 @@ import { mapBackendHealthDto, type BackendHealthResult } from './mappers/health'
 import { nullTokenProvider, type TokenProvider } from './tokenProvider'
 
 const LONG_MUTATION_TIMEOUT_MS = 60_000
+
+async function administrationResponse(
+  tokenProvider: TokenProvider,
+  request: () => Promise<unknown>,
+) {
+  const epoch = tokenProvider.getEpoch?.()
+  const response = await request()
+  if (tokenProvider.getEpoch?.() !== epoch) {
+    throw new ApiError('cancelled', 0, 'cancelled', 'The active officer session changed.')
+  }
+  return response
+}
+
+export function createApiOfficersService(config: RuntimeConfig, tokenProvider: TokenProvider = apiSession) {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async create(input: { username: string; password: string; role: OfficerRole }, signal?: AbortSignal) {
+      const { username, password, role } = input
+      const response = await administrationResponse(tokenProvider, () =>
+        client.post('/auth/officers', { username, password, role }, { signal }))
+      const officer = validateOfficer(response)
+      if (officer.username !== username || officer.role !== role) {
+        throw new ApiError('invalid_response', 201, 'internal', 'Unexpected created officer.')
+      }
+      return officer
+    },
+  }
+}
+
+export function createApiAuditService(config: RuntimeConfig, tokenProvider: TokenProvider = apiSession) {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async list(skip = 0, limit = 50, signal?: AbortSignal) {
+      const response = await administrationResponse(tokenProvider, () =>
+        client.get('/audit', { query: { skip, limit }, signal }))
+      return validateAuditPage(response).map(mapAuditEvent)
+    },
+  }
+}
+
+export function createApiDashboardService(config: RuntimeConfig, tokenProvider: TokenProvider = apiSession) {
+  const client = createApiClient(config, tokenProvider)
+  return {
+    async summary(since?: string, signal?: AbortSignal) {
+      const response = await administrationResponse(tokenProvider, () =>
+        client.get('/dashboard', { query: { since }, signal }))
+      return mapDashboard(validateDashboard(response))
+    },
+  }
+}
 
 function notIntegrated(feature: string): () => Promise<never> {
   return () => Promise.reject(new ServiceError('not_integrated', { feature }))
