@@ -83,5 +83,8 @@ def document(uid: str, request: Request, db: Session = Depends(get_db)) -> Respo
     return Response(
         data,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{uid}.pdf"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{uid}.pdf"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
