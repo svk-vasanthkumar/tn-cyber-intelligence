@@ -199,3 +199,5 @@ The verification-report commit changes only `frontend/FRONTEND_VERIFICATION.md`.
 | `bb2260ac8ca0ddb19632cf274644b7acf860e8bc` | `frontend/tests/api-complaints.mjs` | test(complaints): verify Tamil connected dashboard heading |
 | `20ccb25fbe5eee6c455cf6c1e807d72264e0f319` | `frontend/tests/api-intelligence.mjs` | test(intelligence): verify Tamil connected dashboard heading |
 | `1ce0c445dacb9391b7e4cb4e5c053c53ce8864fb` | `frontend/tests/api-evidence.mjs` | test(evidence): bind browser fixture to an available loopback port |
+
+The Phase 5.8 outstanding checks extend the registered `test:api-administration-live` suite. Run `npm run test:api-administration-live` from `frontend/`. The previously verified 46-check aggregate and 15-test backend regression remain the application baseline.
