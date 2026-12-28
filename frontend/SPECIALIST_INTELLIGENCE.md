@@ -57,3 +57,7 @@ npm.cmd run test:specialists
 ## Phase 4.13 handoff
 
 Risk scoring and digital evidence generation are implemented in Phase 4.13 — see [RISK_ASSESSMENT.md](RISK_ASSESSMENT.md) and [EVIDENCE_MANAGEMENT.md](EVIDENCE_MANAGEMENT.md). Officer review decisions and official report exports remain deferred to Phase 4.14.
+
+## API Mode (Phase 5.5)
+
+- When `VITE_DATA_MODE=api`, `/investigations/:investigationId/intelligence` and its `website`, `domain`, `payment`, and `context` views display persisted results from `GET /api/v1/investigations/{uid}/results` with defanged values and strict offline provenance. See [API_SPECIALIST_INTELLIGENCE.md](API_SPECIALIST_INTELLIGENCE.md).
