@@ -89,7 +89,7 @@ try {
   await page.locator('input[autocomplete="username"]').fill('analyst.api')
   await page.locator('input[type="password"]').fill('SyntheticPass1234!')
   await page.locator('form button[type="submit"]').click()
-  await page.getByRole('heading', { name: 'Authenticated API Workspace', level: 1 }).waitFor()
+  await page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
 
   await page.locator('a[href="/investigations/agents"]').first().click()
   await page.getByText(/3 of 10 agent steps recorded as terminal/i).waitFor()
