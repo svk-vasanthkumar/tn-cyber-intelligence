@@ -99,7 +99,7 @@ try {
   await page.getByRole('textbox', { name: /username/i }).fill('fixture_analyst')
   await page.getByLabel('Password', { exact: true }).fill('FixtureStrongPass#2026')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await page.getByRole('heading', { name: 'Authenticated API Workspace', level: 1 }).waitFor()
+  await page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
   await page.getByText('fixture_analyst').first().waitFor()
   await axe('api auth workspace light')
 
