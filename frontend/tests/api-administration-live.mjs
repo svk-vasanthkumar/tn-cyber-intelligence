@@ -135,6 +135,27 @@ try {
   })
   assert.equal(downloaded.status, 200)
   assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), original)
+  browser = await chromium.launch({ channel: 'chrome' })
+  const uploadPage = await browser.newPage()
+  await uploadPage.goto(origin + '/login')
+  await uploadPage.getByRole('textbox', { name: /username/i }).fill('phase57.investigator')
+  await uploadPage.getByLabel('Password', { exact: true }).fill(password)
+  await uploadPage.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await uploadPage.waitForURL('**/dashboard')
+  await uploadPage.evaluate((uid) => {
+    window.history.pushState({}, '', '/evidence?caseId=' + encodeURIComponent(uid))
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, investigation.id)
+  await uploadPage.getByLabel('Evidence file').setInputFiles({
+    name: 'synthetic.json', mimeType: 'application/json', buffer: original,
+  })
+  const uploadForm = uploadPage.locator('form').filter({ has: uploadPage.getByLabel('Evidence file') })
+  await uploadForm.locator('select[name="kind"]').selectOption('json')
+  await uploadForm.locator('input[name="source"]').fill('Browser fixture')
+  await uploadForm.getByRole('checkbox').check()
+  await uploadForm.getByRole('button', { name: 'Upload evidence' }).click()
+  await uploadPage.getByText('The uploaded bytes match the stored digest and the backend integrity check passed.').waitFor()
+  await uploadPage.close()
   await api(`/investigations/${investigation.id}/review`, 200, {
     token: reviewer, data: { decision: 'approved', comment: 'Synthetic review approved.' },
   })
@@ -170,7 +191,6 @@ with sqlite3.connect(os.environ["TN_DB_PATH"]) as db:
   await api('/audit', 401, { token: admin })
   console.log('Real FastAPI workflow, dashboard totals, audit persistence, RBAC, health and logout passed.')
 
-  browser = await chromium.launch({ channel: 'chrome' })
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   await page.goto(origin + '/login')
   async function browserLogin(username) {
