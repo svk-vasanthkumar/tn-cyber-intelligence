@@ -17,6 +17,7 @@ from app.models.workflow import Audit, Case
 from app.services.collector import cancel_job, collect_website, create_job
 from app.services.domain_intel import collect_domain_intelligence
 from app.services.evidence import preserve_collected_evidence
+from app.services.website_intel import create_or_update_website_intel
 
 router = APIRouter(prefix="/collection", tags=["Collection"])
 
@@ -90,6 +91,20 @@ def collect_site(
                 source_refs=[result.get("source", "controlled_collector")],
             )
             result["payment_analysis"] = pay_summary
+            wi = create_or_update_website_intel(
+                db,
+                complaint_id=case.complaint_id,
+                original_url=data.url,
+                final_url=result.get("final_url"),
+                case_id=data.case_id,
+                website_title=result.get("title") or "",
+                website_text=result.get("visible_text") or "",
+                website_flags=result.get("flags") or [],
+                payment_result=pay_summary,
+                redirect_count=len(result.get("redirect_chain") or []),
+                evidence_ids=evidence_ids,
+            )
+            result["website_intel_id"] = wi.id
 
     result.pop("_binary_evidence", None)
     result["preserved_evidence_ids"] = evidence_ids
