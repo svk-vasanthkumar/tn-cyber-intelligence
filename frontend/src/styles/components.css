@@ -447,16 +447,19 @@ dialog.drawer {
   border-bottom: var(--edge);
   flex-wrap: wrap;
 }
-[role='tab'] {
+[role='tab']:not(.btn) {
   padding: 0.7rem 1rem;
   font-weight: 600;
   color: var(--muted);
   font-size: var(--table);
   border-bottom: 3px solid transparent;
 }
-[role='tab'][aria-selected='true'] {
+[role='tab'][aria-selected='true']:not(.btn) {
   color: var(--primary);
   border-color: var(--primary);
+}
+.btn.primary[role='tab'][aria-selected='true'] {
+  color: var(--on-primary);
 }
 [role='tabpanel'] {
   padding: 1rem;
