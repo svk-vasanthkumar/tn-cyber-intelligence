@@ -5,6 +5,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -28,12 +29,13 @@ export function SkipToContent() {
 
 export function UtilityBar() {
   const { t } = useTranslation()
+  const isApi = dataSource === 'api'
   return (
     <div className="utility shell-utility">
       <div className="frame">
         <div className="demo">
-          <FlaskConical />
-          {t('demo')}
+          {isApi ? <ShieldCheck aria-hidden="true" /> : <FlaskConical aria-hidden="true" />}
+          {t(isApi ? 'apiAuth.operationalEnv' : 'demo')}
         </div>
         <div className="tools">
           <SkipToContent />
@@ -71,8 +73,14 @@ export function OfficerProfileMenu() {
         ]}
       />
       <small>
-        {t('auth.roles.' + officer.role)} · <bdi>{officer.username}</bdi> ·{' '}
-        <bdi>{officer.id}</bdi> · {t('auth.active')}
+        {t('auth.roles.' + officer.role)} · <bdi>{officer.username}</bdi>
+        {officer.id !== officer.username && (
+          <>
+            {' '}
+            · <bdi>{officer.id}</bdi>
+          </>
+        )}{' '}
+        · {t(dataSource === 'api' ? 'auth.activeOperational' : 'auth.active')}
       </small>
     </div>
   )
