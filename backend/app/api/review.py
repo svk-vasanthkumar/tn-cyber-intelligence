@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.investigations import find
 from app.core.database import get_db
 from app.core.security import access
+from app.models.processing import ReviewAction
 from app.models.workflow import Audit, Case, Review
 from app.services.evidence import intact, manifest
 
@@ -35,6 +36,10 @@ def review(
     uid: str, data: Decision, request: Request, db: Session = Depends(get_db)
 ) -> Verdict:
     case = find(db, uid)
+    if case.created_by and case.created_by == request.state.actor:
+        db.add(Audit(actor=request.state.actor, action="self_review_denied", target=uid))
+        db.commit()
+        raise HTTPException(403, "Independent reviewer required")
     changed = db.execute(
         update(Case)
         .where(
@@ -75,7 +80,17 @@ def review(
             raise HTTPException(409, "Complete and intact evidence required")
     item = Review(case_id=uid, actor=request.state.actor, **data.model_dump())
     db.add_all(
-        [item, Audit(actor=request.state.actor, action=data.decision, target=uid)]
+        [
+            item,
+            ReviewAction(
+                case_id=uid,
+                actor=request.state.actor,
+                decision=data.decision,
+                remarks=data.comment,
+                enforcement_approved=False,
+            ),
+            Audit(actor=request.state.actor, action=data.decision, target=uid),
+        ]
     )
     db.commit()
     return Verdict.model_validate(item)
