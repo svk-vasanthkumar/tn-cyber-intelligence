@@ -440,8 +440,8 @@ with sqlite3.connect(os.environ["TN_DB_PATH"]) as db:
   await page.getByText(/direct links and refresh/i).waitFor()
   assert.equal(await page.getByText('phase57.browser', { exact: true }).count(), 0)
   await navigate('/admin/system')
-  await page.getByText('connected', { exact: true }).waitFor()
-  await page.getByText('disabled', { exact: true }).waitFor()
+  await page.getByText(/^connected$/i).waitFor()
+  await page.getByText(/^disabled$/i).waitFor()
   await axe()
   await signOut()
 
