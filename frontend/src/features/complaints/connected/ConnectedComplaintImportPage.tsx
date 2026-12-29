@@ -38,6 +38,42 @@ const CSV_TEMPLATE =
   ].join('\r\n') +
   '\r\n'
 
+const NCRP_COLUMN_ALIASES: Record<string, string[]> = {
+  complaint_ref: [
+    'complaint_ref',
+    'acknowledgement no',
+    'acknowledgement no.',
+    'acknowledgment no',
+    'ack no',
+    'ack_no',
+    'complaint id',
+    'complaint_id',
+    'ncrp id',
+    'reference no',
+  ],
+  description: [
+    'description',
+    'crime additional information',
+    'additional information',
+    'incident details',
+    'complaint description',
+    'modus operandi',
+    'suspect details',
+    'suspect name',
+    'suspect mobile',
+    'suspect phone',
+    'suspect email',
+    'suspect url',
+    'suspect website',
+    'suspect social handle',
+    'suspect upi',
+    'suspect upi id',
+    'suspect account',
+    'suspect bank account',
+    'suspect wallet',
+  ],
+}
+
 interface ClientPreview {
   headers: string[]
   rows: string[][]
@@ -97,9 +133,10 @@ export function ConnectedComplaintImportPage() {
         const headers = (parsed.data[0] ?? []).map((h) =>
           String(h ?? '').trim().toLowerCase(),
         )
-        const missing = API_UPLOAD_LIMITS.requiredColumns.filter(
-          (col) => !headers.includes(col),
-        )
+        const missing = API_UPLOAD_LIMITS.requiredColumns.filter((col) => {
+          const accepted = NCRP_COLUMN_ALIASES[col] ?? [col]
+          return !accepted.some((alias) => headers.includes(alias))
+        })
         setPreview({
           headers,
           rows: parsed.data.slice(1, 6),
