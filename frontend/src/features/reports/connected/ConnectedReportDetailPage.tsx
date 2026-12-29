@@ -38,12 +38,71 @@ function renderIndicatorValue(item: unknown): string {
   return String(item ?? '')
 }
 
-function prettyJson(value: unknown): string {
-  try {
-    return JSON.stringify(value, null, 2)
-  } catch {
-    return String(value ?? '')
+function humanizeField(raw: string): string {
+  return raw
+    .replace(/_/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+function StructuredDataView({ value, depth = 0 }: { value: unknown; depth?: number }) {
+  if (value === null || value === undefined || value === '') {
+    return <span>—</span>
   }
+  if (typeof value === 'boolean') {
+    return <span>{value ? 'Yes' : 'No'}</span>
+  }
+  if (typeof value === 'number' || typeof value === 'string') {
+    return <span style={{ overflowWrap: 'anywhere' }}>{String(value)}</span>
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return <span>—</span>
+    if (value.every((item) => item === null || typeof item !== 'object')) {
+      return (
+        <ul className="stack" style={{ paddingLeft: '1.25rem', margin: 0, gap: '0.25rem' }}>
+          {value.map((item, idx) => (
+            <li key={idx} style={{ overflowWrap: 'anywhere' }}>
+              {item === null || item === undefined ? '—' : String(item)}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    return (
+      <div className="stack" style={{ gap: '0.6rem' }}>
+        {value.map((item, idx) => (
+          <div
+            key={idx}
+            style={{
+              padding: '0.6rem 0.75rem',
+              border: 'var(--edge)',
+              borderRadius: 'var(--radius)',
+              background: 'var(--bg)',
+            }}
+          >
+            <StructuredDataView value={item} depth={depth + 1} />
+          </div>
+        ))}
+      </div>
+    )
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+  if (entries.length === 0) return <span>—</span>
+  return (
+    <dl className="conn-kv" style={{ gap: depth > 0 ? '0.5rem' : '0.75rem' }}>
+      {entries.map(([key, val]) => {
+        const isComplex = val !== null && typeof val === 'object'
+        return (
+          <div key={key} style={isComplex ? { gridColumn: '1 / -1' } : undefined}>
+            <dt>{humanizeField(key)}</dt>
+            <dd>
+              <StructuredDataView value={val} depth={depth + 1} />
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
+  )
 }
 
 export function ConnectedReportDetailPage() {
@@ -172,7 +231,7 @@ export function ConnectedReportDetailPage() {
               </span>
             </div>
             <dl className="conn-kv">
-              <div>
+              <div style={{ gridColumn: 'span 2' }}>
                 <dt>{t('apiInvestigations.colUid')}</dt>
                 <dd className="conn-mono">{report.id}</dd>
               </div>
@@ -295,45 +354,45 @@ export function ConnectedReportDetailPage() {
             <h2>{t('apiReports.structuredSectionsHeading')}</h2>
             <details>
               <summary>{t('apiReports.sectionObservedSubmission')}</summary>
-              <pre style={{ overflowX: 'auto', fontSize: '0.8rem' }}>
-                {prettyJson(report.observedSubmission)}
-              </pre>
+              <div style={{ paddingTop: '0.75rem' }}>
+                <StructuredDataView value={report.observedSubmission} />
+              </div>
             </details>
             <details>
               <summary>{t('apiReports.sectionOfflineAnalysis')}</summary>
-              <pre style={{ overflowX: 'auto', fontSize: '0.8rem' }}>
-                {prettyJson(report.offlineAnalysis)}
-              </pre>
+              <div style={{ paddingTop: '0.75rem' }}>
+                <StructuredDataView value={report.offlineAnalysis} />
+              </div>
             </details>
             <details>
               <summary>{t('apiReports.sectionAutomatedSuggestions')}</summary>
-              <pre style={{ overflowX: 'auto', fontSize: '0.8rem' }}>
-                {prettyJson(report.automatedSuggestions)}
-              </pre>
+              <div style={{ paddingTop: '0.75rem' }}>
+                <StructuredDataView value={report.automatedSuggestions} />
+              </div>
             </details>
             <details>
               <summary>{t('apiReports.sectionPriority')}</summary>
-              <pre style={{ overflowX: 'auto', fontSize: '0.8rem' }}>
-                {prettyJson(report.priority)}
-              </pre>
+              <div style={{ paddingTop: '0.75rem' }}>
+                <StructuredDataView value={report.priority} />
+              </div>
             </details>
             <details>
               <summary>{t('apiReports.sectionLinkedGroups', { count: report.linkedGroups.length })}</summary>
-              <pre style={{ overflowX: 'auto', fontSize: '0.8rem' }}>
-                {prettyJson(report.linkedGroups)}
-              </pre>
+              <div style={{ paddingTop: '0.75rem' }}>
+                <StructuredDataView value={report.linkedGroups} />
+              </div>
             </details>
             <details>
               <summary>{t('apiReports.sectionUnknown', { count: report.unknownItems.length })}</summary>
-              <pre style={{ overflowX: 'auto', fontSize: '0.8rem' }}>
-                {prettyJson(report.unknownItems)}
-              </pre>
+              <div style={{ paddingTop: '0.75rem' }}>
+                <StructuredDataView value={report.unknownItems} />
+              </div>
             </details>
             <details>
               <summary>{t('apiReports.sectionExecutions', { count: report.executions.length })}</summary>
-              <pre style={{ overflowX: 'auto', fontSize: '0.8rem' }}>
-                {prettyJson(report.executions)}
-              </pre>
+              <div style={{ paddingTop: '0.75rem' }}>
+                <StructuredDataView value={report.executions} />
+              </div>
             </details>
           </Card>
         </>
