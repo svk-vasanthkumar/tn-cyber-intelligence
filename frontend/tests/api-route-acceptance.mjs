@@ -784,6 +784,7 @@ async function main() {
     await page.getByRole('button', { name: /verify on backend/i }).click()
     await page.getByText(/verification passed|intact/i).first().waitFor()
     await spaNavigate(page, `/evidence/${MISSING_EVIDENCE_ID}?caseId=${VALID_UID}`)
+    await page.getByText(MISSING_EVIDENCE_ID).waitFor()
     const leakedVerifyCount = await page.getByText(/verification passed/i).count()
     invalidResults.push({
       name: 'evidence detail stale verify banner after client switch',
