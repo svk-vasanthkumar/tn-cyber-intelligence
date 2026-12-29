@@ -93,14 +93,14 @@ try {
   await page.locator('a[href="/reviews"]').first().click()
   await page.getByRole('heading', { name: 'Officer Review Queue', level: 1 }).waitFor()
   await page.getByText('uid-rev1').first().waitFor()
-  await page.getByText(/Self-review is not currently enforced server-side/i).waitFor()
+  await page.getByText(/Independent officer review is enforced server-side/i).waitFor()
   assert.equal(await page.evaluate(() => localStorage.getItem('tnci.mock.database')), null)
   await axe('api reviews queue light')
 
   // History
   await page.locator('a[href="/reviews/history"]').first().click()
   await page.getByRole('heading', { name: 'Review Status List', level: 1 }).waitFor()
-  await page.getByText(/No dedicated historical review-revision endpoint/i).waitFor()
+  await page.getByText(/displays each investigation's current review status/i).waitFor()
   await axe('api reviews history light')
 
   // Detail & decision submission
