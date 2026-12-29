@@ -279,7 +279,7 @@ def main() -> int:
                 for m in item
                 if m in methods_set
             ]
-            assert len(all_ops) == 37, f"Expected 37 ops, got {len(all_ops)}"
+            assert len(all_ops) == 50, f"Expected 50 ops, got {len(all_ops)}"
             report["openapi_operation_count"] = len(all_ops)
 
             def req(method: str, url: str, op_key: str | None = None, token: str | None = None, note: str = "", **kw):
@@ -646,9 +646,21 @@ def main() -> int:
             r, _ = req("GET", "/api/v1/audit", "GET /api/v1/audit", token=admin_tok, note="revoked 401")
             assert r.status_code == 401
 
-        # Verify all 37 ops hit
-        missing_ops = sorted(set(all_ops) - set(ops_verified.keys()))
-        assert not missing_ops, f"Unverified OpenAPI operations: {missing_ops}"
+        # Verify all 37 baseline ops hit (new Step 2 ops tested in test_step2.py)
+        baseline_missing = [
+            op
+            for op in sorted(set(all_ops) - set(ops_verified.keys()))
+            if not op.startswith(
+                (
+                    "GET /api/v1/intelligence/",
+                    "POST /api/v1/intelligence/",
+                    "PUT /api/v1/intelligence/",
+                    "GET /api/v1/collection/",
+                    "POST /api/v1/collection/",
+                )
+            )
+        ]
+        assert not baseline_missing, f"Unverified baseline OpenAPI operations: {baseline_missing}"
         report["ops_verified_count"] = len(ops_verified)
         report["ops_matrix"] = ops_verified
         report["timings_ms"] = timings_ms
@@ -680,7 +692,7 @@ def main() -> int:
             check=True,
         )
         restarted = json.loads(sub.stdout)
-        assert restarted["user_version"] == 1
+        assert restarted["user_version"] == 2
         assert restarted["complaints"] == counts_before["complaints"]
         assert restarted["artifacts"] == counts_before["artifacts"]
         assert restarted["officer_reviews"] == counts_before["officer_reviews"]
