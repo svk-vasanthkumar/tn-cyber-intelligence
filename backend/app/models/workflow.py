@@ -19,6 +19,7 @@ class Case(Base):
     status: Mapped[str] = mapped_column(default="queued", index=True)
     review_status: Mapped[str] = mapped_column(default="pending", index=True)
     result: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_by: Mapped[str | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=now, index=True)
     updated_at: Mapped[datetime] = mapped_column(default=now, onupdate=now)
 
