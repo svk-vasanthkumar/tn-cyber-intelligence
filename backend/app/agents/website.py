@@ -70,12 +70,17 @@ class Snapshot(HTMLParser):
         if tag == "form":
             self.forms += 1
         action = a.get("formaction") or (a.get("action") if tag == "form" else None)
-        if action and (
-            urlsplit(urljoin(self.base, action)).netloc.lower()
-            != urlsplit(self.url).netloc.lower()
-            or urlsplit(urljoin(self.base, action)).scheme != urlsplit(self.url).scheme
-        ):
-            self.flags.add("external_action")
+        if action:
+            target = urlsplit(urljoin(self.base, action))
+            origin = urlsplit(self.url)
+            t_port = target.port or {"https": 443, "http": 80}.get(target.scheme)
+            o_port = origin.port or {"https": 443, "http": 80}.get(origin.scheme)
+            if (
+                target.scheme != origin.scheme
+                or (target.hostname or "").lower() != (origin.hostname or "").lower()
+                or t_port != o_port
+            ):
+                self.flags.add("external_action")
         if tag in ("input", "form", "button"):
             fields = " ".join(
                 a.get(k, "") for k in ("type", "name", "autocomplete", "id", "action")
