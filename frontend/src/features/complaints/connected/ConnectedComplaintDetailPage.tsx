@@ -181,6 +181,25 @@ export function ConnectedComplaintDetailPage() {
                 {complaint.description}
               </p>
             </div>
+            {complaint.sourceMetadata && Object.keys(complaint.sourceMetadata).length > 0 && (
+              <div className="stack">
+                <h3>{t('v3.complaints.sourceMetadataHeading')}</h3>
+                <dl className="conn-kv">
+                  {Object.entries(complaint.sourceMetadata).map(([key, val]) => (
+                    <div key={key}>
+                      <dt>{key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</dt>
+                      <dd style={{ overflowWrap: 'anywhere' }}>
+                        {val === null || val === undefined || val === ''
+                          ? '—'
+                          : typeof val === 'object'
+                            ? JSON.stringify(val)
+                            : String(val)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
           </Card>
 
           <Card className="shell-panel stack">
@@ -222,7 +241,7 @@ export function ConnectedComplaintDetailPage() {
                       const key = encodeApiIndicatorKey(ind.indicatorType, norm)
                       return (
                         <tr key={ind.id}>
-                          <td>{ind.indicatorType}</td>
+                          <td>{ind.indicatorType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</td>
                           <td className="conn-mono">
                             <Link to={`/intelligence/indicators/${encodeURIComponent(key)}`}>
                               {defangApiIndicator(norm)}
