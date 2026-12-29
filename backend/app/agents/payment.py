@@ -49,8 +49,11 @@ def checksum(wallet: str) -> str:
         return "unchecked candidate"
     alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
     number = 0
-    for ch in wallet:
-        number = number * 58 + alphabet.index(ch)
+    try:
+        for ch in wallet:
+            number = number * 58 + alphabet.index(ch)
+    except ValueError:
+        return "invalid Base58Check"
     raw = b"\0" * (len(wallet) - len(wallet.lstrip("1"))) + number.to_bytes(
         (number.bit_length() + 7) // 8
     )
@@ -60,6 +63,21 @@ def checksum(wallet: str) -> str:
         if len(raw) == 25 and raw[0] in (0, 5) and digest[:4] == raw[-4:]
         else "invalid Base58Check"
     )
+
+
+def extract_vpas(text: str) -> list[str]:
+    """Extract normalized candidate UPI VPAs without running wallet/keyword scans."""
+    matches: list[str] = []
+    for uri in re.findall(r"upi://pay\?[^\s<>]+", text, re.IGNORECASE):
+        try:
+            payees = parse_qs(urlsplit(uri).query, max_num_fields=50).get("pa", [])
+            if len(payees) == 1 and VPA.fullmatch(payees[0]):
+                matches.append(payees[0].lower())
+        except ValueError:
+            continue
+    plain = re.sub(r"upi://pay\?[^\s<>]+", " ", text, flags=re.IGNORECASE)
+    matches.extend(m.group().lower() for m in VPA.finditer(plain))
+    return matches
 
 
 def decode_png(value: str) -> str:
