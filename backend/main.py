@@ -28,9 +28,12 @@ from app.core.config import (
     PROJECT_VERSION,
     UPLOAD_DIR,
 )
+from sqlalchemy.orm import Session
+
 from app.core.database import engine
 from app.core.security import BodyLimit, authorize
 from app.core.security import router as auth_router
+from app.services.workflow import recover_interrupted
 
 
 @asynccontextmanager
@@ -42,6 +45,9 @@ async def lifespan(app: FastAPI):
     with engine.connect() as conn:
         if conn.exec_driver_sql("PRAGMA user_version").scalar() != 1:
             raise RuntimeError("Run python migrate.py before startup")
+
+    with Session(engine) as db:
+        recover_interrupted(db)
 
     yield
 
@@ -56,6 +62,9 @@ app = FastAPI(
 )
 
 
+# Register BodyLimit before CORSMiddleware so 413 responses carry CORS headers.
+app.add_middleware(BodyLimit)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -63,10 +72,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
-
-
-# Register API routers
-app.add_middleware(BodyLimit)
 
 
 @app.exception_handler(RequestValidationError)
