@@ -167,3 +167,151 @@ def history(cid: int, db: Session = Depends(get_db)) -> list[History]:
         )
         for a, c in rows
     ]
+
+
+EXTENDED_WEBSITE_WEIGHTS: dict[str, int] = {
+    **policy.weights,
+    "password_field": 15,
+    "login": 6,
+    "payment_form": 10,
+    "confirmed_blacklisted": 30,
+    "reported_blacklist": 18,
+    "previously_actioned": 22,
+    "previous_complaints": 15,
+    "lookalike_domain": 16,
+    "suspicious_redirect": 12,
+    "shared_ip": 8,
+    "shared_ns": 6,
+    "shared_cert": 10,
+}
+
+
+def get_active_website_config(
+    db: Session | None = None,
+) -> tuple[dict[str, int], list[int], str]:
+    import json as _json
+
+    from app.models.processing import ScoringConfig
+
+    if db is not None:
+        cfg = db.scalar(
+            select(ScoringConfig)
+            .where(ScoringConfig.scope == "website", ScoringConfig.active.is_(True))
+            .order_by(ScoringConfig.id.desc())
+        )
+        if cfg:
+            return dict(cfg.weights), list(cfg.thresholds), cfg.version_tag
+    raw = _json.dumps(
+        {"w": EXTENDED_WEBSITE_WEIGHTS, "t": list(policy.thresholds)}, sort_keys=True
+    ).encode("utf-8")
+    return (
+        dict(EXTENDED_WEBSITE_WEIGHTS),
+        list(policy.thresholds),
+        "web-v1-" + hashlib.sha256(raw).hexdigest()[:12],
+    )
+
+
+def assess_website_risk(
+    *,
+    website_flags: list[str] | None = None,
+    domain_flags: list[str] | None = None,
+    payment_risk_pct: float = 0.0,
+    blacklist_status: str = "Unknown",
+    previous_complaints: int = 0,
+    previous_actions: list[str] | None = None,
+    lookalike_count: int = 0,
+    redirect_count: int = 0,
+    infra_relation_types: list[str] | None = None,
+    context_flags: list[str] | None = None,
+    weights: dict[str, int] | None = None,
+    thresholds: list[int] | None = None,
+    config_version: str | None = None,
+    evidence_refs: list[str] | None = None,
+) -> dict:
+    """Extended B(i)/B(j) website risk profile with separate red-flag count & weighted score."""
+    import json as _json
+
+    w = dict(weights or EXTENDED_WEBSITE_WEIGHTS)
+    t = list(thresholds or policy.thresholds)
+    ver = config_version or (
+        "web-v1-"
+        + hashlib.sha256(
+            _json.dumps({"w": w, "t": t}, sort_keys=True).encode("utf-8")
+        ).hexdigest()[:12]
+    )
+
+    reasons: list[dict] = []
+    seen: set[str] = set()
+
+    def add(key: str, dimension: str, ref: str) -> None:
+        if key in seen or key not in w:
+            return
+        seen.add(key)
+        reasons.append(
+            {
+                "flag": key,
+                "dimension": dimension,
+                "points": w[key],
+                "reason": key.replace("_", " "),
+                "evidence_ref": ref,
+            }
+        )
+
+    for f in website_flags or ():
+        add(f, "website", "website.flags")
+    for f in domain_flags or ():
+        add(f, "domain", "domain.flags")
+    for f in context_flags or ():
+        add(f, "context", "context.flags")
+    for rel in infra_relation_types or ():
+        if rel in ("shared_ip", "shared_ns", "shared_cert"):
+            add(rel, "infrastructure", f"infrastructure.{rel}")
+
+    if blacklist_status == "Confirmed Blacklisted":
+        add("confirmed_blacklisted", "intelligence", "blacklist.confirmed")
+    elif blacklist_status in ("Reported", "Suspected"):
+        add("reported_blacklist", "intelligence", "blacklist.reported")
+    if previous_actions:
+        add("previously_actioned", "history", "history.actions")
+    if previous_complaints > 0:
+        add("previous_complaints", "history", "history.complaints")
+    if lookalike_count > 0:
+        add("lookalike_domain", "domain", "correlation.lookalikes")
+    if redirect_count > 0:
+        add("suspicious_redirect", "website", "website.redirect_chain")
+
+    applicable = len(w)
+    base_points = sum(r["points"] for r in reasons)
+    # Include bounded contribution from payment risk percentage (up to 30 pts)
+    payment_pts = round(min(30.0, max(0.0, payment_risk_pct) * 0.30), 2)
+    if payment_pts > 0:
+        reasons.append(
+            {
+                "flag": "payment_risk_contribution",
+                "dimension": "payment",
+                "points": payment_pts,
+                "reason": f"weighted payment risk ({payment_risk_pct:.1f}%)",
+                "evidence_ref": "payment_risk.payment_risk_pct",
+            }
+        )
+    weighted_score = round(min(100.0, base_points + payment_pts), 2)
+    red_flag_count = len(seen)
+    red_flag_pct = round((red_flag_count / max(1, applicable)) * 100.0, 2)
+    risk_level = ("Low", "Medium", "High", "Critical")[
+        sum(weighted_score >= thr for thr in t)
+    ]
+
+    return {
+        "scoring_config_version": ver,
+        "red_flag_count": red_flag_count,
+        "applicable_criteria": applicable,
+        "weighted_risk_score": weighted_score,
+        "red_flag_pct": red_flag_pct,
+        "risk_level": risk_level,
+        "payment_risk_pct": round(payment_risk_pct, 2),
+        "reasons": reasons,
+        "evidence_references": list(evidence_refs or []),
+        "interpretation": (
+            "Provisional review risk score only. Risk scores are NOT fraud probabilities."
+        ),
+    }
