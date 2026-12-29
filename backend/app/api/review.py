@@ -51,10 +51,17 @@ def review(
         expected = set(case.result.get("evidence", [])) | set(
             case.result.get("input_evidence", [])
         )
+        all_intact = True
+        for f in files:
+            ok = intact(f)
+            db.expire(f, ["content"])
+            if not ok:
+                all_intact = False
+                break
         if (
             not case.result.get("evidence")
             or not expected.issubset({f.id for f in files})
-            or not all(intact(f) for f in files)
+            or not all_intact
         ):
             db.rollback()
             db.add(
