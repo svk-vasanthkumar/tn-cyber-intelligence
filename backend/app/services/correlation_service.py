@@ -208,3 +208,184 @@ def get_relationship_graph(
         "nodes": list(nodes.values()),
         "edges": edges
     }
+
+
+def _persist_relation(
+    db: Session,
+    *,
+    relation_type: str,
+    pivot_value: str,
+    source_entity: str,
+    target_entity: str,
+    provenance: dict,
+    source: str,
+    case_id: str | None = None,
+) -> bool:
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+    from app.models.intelligence import InfrastructureRelation
+
+    a, b = sorted((source_entity, target_entity))
+    if a == b:
+        return False
+    stmt = (
+        sqlite_insert(InfrastructureRelation)
+        .values(
+            case_id=case_id,
+            relation_type=relation_type,
+            pivot_value=pivot_value,
+            source_entity=a,
+            target_entity=b,
+            provenance=provenance,
+            source=source,
+        )
+        .on_conflict_do_nothing(
+            index_elements=[
+                "relation_type",
+                "pivot_value",
+                "source_entity",
+                "target_entity",
+            ]
+        )
+    )
+    return bool(db.execute(stmt).rowcount)
+
+
+def correlate_infrastructure(
+    db: Session,
+    records: list[dict],
+    *,
+    case_id: str | None = None,
+    source: str = "infrastructure_correlation",
+) -> list[dict]:
+    """Compute and persist B(m) infrastructure edges with provenance.
+
+    Supports shared_ip, shared_ns, shared_cert, historical_domain_ip,
+    registration_link, redirect_domain and shared_payment.
+    """
+    from collections import defaultdict
+    from itertools import combinations
+
+    buckets: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for rec in records:
+        host = str(rec.get("host", "")).strip().lower()
+        if not host:
+            continue
+        for ip in rec.get("ips", ()) or ():
+            buckets[("shared_ip", str(ip))].add(host)
+        for ns in rec.get("nameservers", ()) or ():
+            buckets[("shared_ns", str(ns).lower())].add(host)
+        cert = rec.get("cert_sha256")
+        if cert:
+            buckets[("shared_cert", str(cert).lower())].add(host)
+        for hip in rec.get("historical_ips", ()) or ():
+            buckets[("historical_domain_ip", str(hip))].add(host)
+        reg = rec.get("registrar")
+        if reg:
+            buckets[("registration_link", str(reg).lower())].add(host)
+        for abuse in rec.get("abuse_contacts", ()) or ():
+            buckets[("registration_link", str(abuse).lower())].add(host)
+        for redir in rec.get("redirects_to", ()) or ():
+            target = str(redir).strip().lower()
+            if target and target != host:
+                buckets[("redirect_domain", f"{host}->{target}")].update((host, target))
+        for pay in rec.get("payment_identifiers", ()) or ():
+            buckets[("shared_payment", str(pay).lower())].add(host)
+
+    edges: list[dict] = []
+    for (rel_type, pivot), entities in sorted(buckets.items()):
+        if len(entities) < 2:
+            continue
+        sorted_entities = sorted(entities)
+        for src_ent, dst_ent in combinations(sorted_entities, 2):
+            prov = {
+                "relation_type": rel_type,
+                "pivot_value": pivot,
+                "entities": [src_ent, dst_ent],
+                "source": source,
+            }
+            _persist_relation(
+                db,
+                relation_type=rel_type,
+                pivot_value=pivot,
+                source_entity=src_ent,
+                target_entity=dst_ent,
+                provenance=prov,
+                source=source,
+                case_id=case_id,
+            )
+            edges.append(
+                {
+                    "relation_type": rel_type,
+                    "pivot_value": pivot,
+                    "source_entity": src_ent,
+                    "target_entity": dst_ent,
+                    "provenance": prov,
+                    "note": "Shared hosting or infrastructure alone does not establish malicious association.",
+                }
+            )
+    db.commit()
+    return edges
+
+
+def list_infrastructure_relations(
+    db: Session,
+    *,
+    relation_type: str | None = None,
+    pivot_value: str | None = None,
+    case_id: str | None = None,
+    skip: int = 0,
+    limit: int = 50,
+) -> dict:
+    from app.models.intelligence import InfrastructureRelation
+
+    filters = []
+    if relation_type:
+        filters.append(InfrastructureRelation.relation_type == relation_type)
+    if pivot_value:
+        filters.append(InfrastructureRelation.pivot_value == pivot_value)
+    if case_id:
+        filters.append(InfrastructureRelation.case_id == case_id)
+    total = (
+        db.scalar(
+            select(func.count()).select_from(InfrastructureRelation).where(*filters)
+        )
+        or 0
+    )
+    rows = list(
+        db.scalars(
+            select(InfrastructureRelation)
+            .where(*filters)
+            .order_by(InfrastructureRelation.id.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+    )
+    return {"total": total, "items": rows}
+
+
+def enrich_correlations_with_intelligence(db: Session, correlations: list[dict]) -> list[dict]:
+    """Attach persistent IndicatorStatus and BlacklistEntry metadata to correlation items."""
+    from app.services.blacklist_service import lookup_blacklist
+    from app.models.intelligence import IndicatorStatus
+
+    enriched = []
+    for item in correlations:
+        ind_type = item["indicator_type"]
+        val = item["normalized_value"]
+        st = db.scalar(
+            select(IndicatorStatus).where(
+                IndicatorStatus.indicator_type == ind_type,
+                IndicatorStatus.normalized_value == val,
+            )
+        )
+        bl = lookup_blacklist(db, ind_type, val)
+        enriched.append(
+            {
+                **item,
+                "intelligence_status": st.status if st else "Previously Reported",
+                "blacklist_status": bl["status"],
+                "previous_actions": st.previous_actions if st else [],
+            }
+        )
+    return enriched
