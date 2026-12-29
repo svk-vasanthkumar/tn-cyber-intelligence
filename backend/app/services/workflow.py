@@ -20,7 +20,11 @@ from app.models import Complaint
 from app.models.workflow import Case, Step
 from app.schemas.complaint import ComplaintResponse
 from app.schemas.indicator import IndicatorResponse
-from app.services.correlation_service import get_correlations
+from app.services.correlation_service import (
+    correlate_infrastructure,
+    enrich_correlations_with_intelligence,
+    get_correlations,
+)
 from app.services.indicator_service import extract_complaint_indicators
 
 log = logging.getLogger(__name__)
@@ -141,6 +145,20 @@ def _make_node(name: str) -> Callable[[Cursor], Cursor]:
         step.attempts = attempt
         step.elapsed_ms = int((monotonic() - start) * 1000)
         case.result = dict(state, failed_agents=failed.copy())
+        if name == "domain" and step.status == "completed":
+            domain_items = state.get("domain") or []
+            if len(domain_items) >= 2:
+                infra_records = [
+                    {
+                        "host": item["host"],
+                        "ips": list((item.get("addresses") or {}).keys()),
+                        "nameservers": item.get("nameservers") or [],
+                    }
+                    for item in domain_items
+                ]
+                correlate_infrastructure(
+                    db, infra_records, case_id=uid, source="workflow"
+                )
         db.commit()
         if name in failed and name in {"complaint", "indicators"}:
             return {"next": END}
@@ -222,7 +240,8 @@ def execute(db: Session, uid: str) -> None:
         ]
 
     def links() -> list:
-        return get_correlations(db, complaint_id=cid)
+        groups = get_correlations(db, complaint_id=cid)
+        return enrich_correlations_with_intelligence(db, groups)
 
     def values(*kinds: str) -> list[str]:
         return [x["value"] for x in state["indicators"] if x["indicator_type"] in kinds]
@@ -255,10 +274,11 @@ def execute(db: Session, uid: str) -> None:
 
     def payment() -> dict:
         forms, snapshot_chunks = _website_payment_signals()
-        combined = text()
-        if snapshot_chunks:
-            combined = (combined + "\n" + "\n".join(snapshot_chunks))[:50000]
-        result = analyze_payment(Payment(text=combined)).model_dump(mode="json")
+        site_url = next((u for u in values("url")[:50] if u in snapshots), None)
+        html_joined = "\n".join(snapshot_chunks)[:250000] if snapshot_chunks else None
+        result = analyze_payment(
+            Payment(text=text(), site_url=site_url, html=html_joined)
+        ).model_dump(mode="json")
         shared = [
             x["normalized_value"]
             for x in state.get("correlation", [])
