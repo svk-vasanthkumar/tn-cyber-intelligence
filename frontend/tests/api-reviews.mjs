@@ -3,8 +3,6 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 
-const apiPort = 5183
-const apiOrigin = `http://127.0.0.1:${apiPort}`
 const widths = [1920, 1440, 1366, 1024, 768, 390]
 
 const sampleBytes = Buffer.from('{"artifact":"synthetic-review"}\n', 'utf8')
@@ -13,8 +11,9 @@ const eid = 'e'.repeat(32)
 
 process.env.VITE_DATA_MODE = 'api'
 process.env.VITE_API_BASE_URL = '/api/v1'
-const vite = await createServer({ logLevel: 'silent', server: { host: '127.0.0.1', port: apiPort, strictPort: true } })
+const vite = await createServer({ logLevel: 'silent', server: { host: '127.0.0.1', port: 0 } })
 await vite.listen()
+const apiOrigin = `http://127.0.0.1:${vite.httpServer.address().port}`
 
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
