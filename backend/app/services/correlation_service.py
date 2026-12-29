@@ -68,29 +68,52 @@ def extract_pending_complaints(
 def get_correlations(
     db: Session,
     min_complaints: int = 2,
-    indicator_type: str | None = None
+    indicator_type: str | None = None,
+    complaint_id: int | None = None,
 ):
+    shared_stmt = select(
+        Indicator.indicator_type,
+        Indicator.normalized_value,
+    ).where(Indicator.normalized_value.is_not(None))
+
+    if indicator_type:
+        shared_stmt = shared_stmt.where(Indicator.indicator_type == indicator_type)
+
+    if complaint_id is not None:
+        mine = (
+            select(Indicator.indicator_type, Indicator.normalized_value)
+            .where(
+                Indicator.complaint_id == complaint_id,
+                Indicator.normalized_value.is_not(None),
+            )
+            .subquery()
+        )
+        shared_stmt = shared_stmt.join(
+            mine,
+            (Indicator.indicator_type == mine.c.indicator_type)
+            & (Indicator.normalized_value == mine.c.normalized_value),
+        )
+
+    shared = (
+        shared_stmt.group_by(Indicator.indicator_type, Indicator.normalized_value)
+        .having(func.count(func.distinct(Indicator.complaint_id)) >= min_complaints)
+        .subquery()
+    )
 
     query = (
         select(
             Indicator.indicator_type,
             Indicator.normalized_value,
             Complaint.id.label("complaint_id"),
-            Complaint.complaint_ref
+            Complaint.complaint_ref,
         )
         .join(
-            Complaint,
-            Complaint.id == Indicator.complaint_id
+            shared,
+            (Indicator.indicator_type == shared.c.indicator_type)
+            & (Indicator.normalized_value == shared.c.normalized_value),
         )
-        .where(
-            Indicator.normalized_value.is_not(None)
-        )
+        .join(Complaint, Complaint.id == Indicator.complaint_id)
     )
-
-    if indicator_type:
-        query = query.where(
-            Indicator.indicator_type == indicator_type
-        )
 
     rows = db.execute(query).mappings().all()
 
