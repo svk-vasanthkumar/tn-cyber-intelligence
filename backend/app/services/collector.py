@@ -242,15 +242,77 @@ def _classify_page_failure(
     return None
 
 
+def _find_headless_browser() -> str | None:
+    import os
+    import shutil
+
+    for name in ("chromium", "chrome", "msedge"):
+        found = shutil.which(name)
+        if found:
+            return found
+    for path in (
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    ):
+        if os.path.isfile(path):
+            return path
+    return None
+
+
 def _capture_screenshot_if_enabled(url: str) -> tuple[bytes | None, str]:
-    """Optional lightweight browser hook. Stays disabled by default; never downloads browsers."""
+    """Opt-in isolated headless Edge/Chrome capture. Disabled by default; never downloads browsers."""
     if not browser_collection_enabled():
         return None, "disabled"
+    browser = _find_headless_browser()
+    if not browser:
+        return None, "browser_unavailable"
     if not _BROWSER_SEM.acquire(blocking=False):
         return None, "busy"
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    tmp = Path(tempfile.mkdtemp(prefix="tnci-shot-"))
     try:
-        return None, "browser_unavailable"
+        out_png = tmp / "shot.png"
+        profile = tmp / "profile"
+        profile.mkdir()
+        cmd = [
+            browser,
+            "--headless=new",
+            "--disable-gpu",
+            "--no-first-run",
+            "--disable-extensions",
+            "--disable-sync",
+            "--disable-background-networking",
+            "--incognito",
+            "--disable-popup-blocking",
+            "--window-size=1280,720",
+            f"--user-data-dir={profile}",
+            f"--screenshot={out_png}",
+            url,
+        ]
+        subprocess.run(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
+            check=False,
+        )
+        if out_png.is_file():
+            raw = out_png.read_bytes()
+            if 0 < len(raw) <= 4 * 1024 * 1024 and raw.startswith(b"\x89PNG\r\n\x1a\n"):
+                return raw, "captured"
+        return None, "capture_failed"
+    except subprocess.TimeoutExpired:
+        return None, "timeout"
+    except OSError:
+        return None, "browser_error"
     finally:
+        shutil.rmtree(tmp, ignore_errors=True)
         _BROWSER_SEM.release()
 
 
