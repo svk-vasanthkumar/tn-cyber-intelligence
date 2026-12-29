@@ -444,8 +444,10 @@ dialog.drawer {
 }
 [role='tablist'] {
   display: flex;
-  border-bottom: var(--edge);
   flex-wrap: wrap;
+}
+[role='tablist']:not(.row) {
+  border-bottom: var(--edge);
 }
 [role='tab']:not(.btn) {
   padding: 0.7rem 1rem;
