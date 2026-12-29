@@ -124,7 +124,7 @@ export function CategoryBarChart({
             ) : (
               <BarChart
                 data={enriched}
-                margin={{ top: 12, right: 16, left: -8, bottom: isTamil ? 36 : 24 }}
+                margin={{ top: 12, right: 24, left: 0, bottom: isTamil ? 36 : 24 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -137,11 +137,11 @@ export function CategoryBarChart({
                   axisLine={{ stroke: palette.grid }}
                   tickLine={false}
                   interval={0}
-                  angle={data.length > 5 ? -25 : 0}
+                  angle={data.length > 5 ? -28 : 0}
                   textAnchor={data.length > 5 ? 'end' : 'middle'}
-                  height={data.length > 5 ? 52 : 30}
+                  height={data.length > 5 ? 58 : 30}
                   tickFormatter={(v: string) =>
-                    truncateAxisLabel(v, isTamil ? 12 : 14)
+                    truncateAxisLabel(v, isTamil ? 11 : 12)
                   }
                 />
                 <YAxis
