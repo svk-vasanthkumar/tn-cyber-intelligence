@@ -49,10 +49,10 @@ const ROLE_PERMISSION = {
 const ROUTE_INVENTORY = [
   // Public routes (2)
   { pattern: '/design-system', path: '/design-system', auth: 'public', permission: 'none', expectedHeading: /design system|foundation/i, marker: 'Foundation' },
-  { pattern: '/connection', path: '/connection', auth: 'public', permission: 'none', expectedHeading: /connection/i, marker: 'healthy' },
+  { pattern: '/connection', path: '/connection', auth: 'public', permission: 'none', expectedHeading: /connectivity|connection/i, marker: 'healthy' },
 
   // Guest-only routes (2)
-  { pattern: '/login', path: '/login', auth: 'guest', permission: 'none', expectedHeading: /officer sign-in/i, marker: 'POST /api/v1/auth/login' },
+  { pattern: '/login', path: '/login', auth: 'guest', permission: 'none', expectedHeading: /officer sign-in/i, marker: 'Connected to live officer authentication' },
   { pattern: '/session-expired', path: '/session-expired', auth: 'guest', permission: 'none', expectedHeading: /session expired/i },
 
   // Index redirect (1)
@@ -81,7 +81,7 @@ const ROUTE_INVENTORY = [
 
   // Additional explicit & parameterized routes (25)
   { pattern: '/complaints/:complaintId', path: `/complaints/${VALID_COMPLAINT_ID}`, auth: 'authenticated', permission: 'read', expectedHeading: /CMP-FIX-001/i, marker: 'Synthetic narrative' },
-  { pattern: '/complaints/:complaintId/edit', path: `/complaints/${VALID_COMPLAINT_ID}/edit`, auth: 'authenticated', permission: 'investigate', expectedHeading: /edit complaint/i, marker: /not supported/i },
+  { pattern: '/complaints/:complaintId/edit', path: `/complaints/${VALID_COMPLAINT_ID}/edit`, auth: 'authenticated', permission: 'investigate', expectedHeading: /edit complaint/i, marker: /read-only/i },
   { pattern: '/intelligence/indicators/:indicatorId', path: `/intelligence/indicators/${encodeURIComponent(VALID_IND_KEY)}`, auth: 'authenticated', permission: 'read', expectedHeading: /indicator/i, marker: 'fixture-phish[.]example' },
   { pattern: '/intelligence/correlation/:clusterId', path: `/intelligence/correlation/${VALID_CLUSTER_ID}`, auth: 'authenticated', permission: 'read', expectedHeading: /CLU-FIX-001/i, marker: 'fixture-phish[.]example' },
   { pattern: '/investigations/:investigationId', path: `/investigations/${VALID_UID}`, auth: 'authenticated', permission: 'read', expectedHeading: new RegExp(VALID_UID.slice(0, 12), 'i'), marker: 'context' },
@@ -102,7 +102,7 @@ const ROUTE_INVENTORY = [
   { pattern: '/admin/officers/:officerId/edit', path: `/admin/officers/${VALID_OFFICER_ID}/edit`, auth: 'authenticated', permission: 'administer', expectedHeading: /Officer Management/i, marker: 'Create Officer' },
   { pattern: '/admin/officers/:officerId', path: `/admin/officers/${VALID_OFFICER_ID}`, auth: 'authenticated', permission: 'administer', expectedHeading: /Officer Management/i, marker: 'Create Officer' },
   { pattern: '/admin/audit/:eventId', path: `/admin/audit/${VALID_AUDIT_ID}`, auth: 'authenticated', permission: 'administer', expectedHeading: /Audit Event Details/i, marker: /direct links and refresh/i },
-  { pattern: '/notifications', path: '/notifications', auth: 'authenticated', permission: 'capability-gate', expectedHeading: /API Integration Pending/i, marker: /not yet integrated with the real FastAPI backend/i },
+  { pattern: '/notifications', path: '/notifications', auth: 'authenticated', permission: 'capability-gate', expectedHeading: /Feature Unavailable/i, marker: /not available in the current connected deployment/i },
   { pattern: '/access-denied', path: '/access-denied', auth: 'authenticated', permission: 'access-denied', expectedHeading: /access denied/i },
   { pattern: '*', path: '/unknown-phase58-route', auth: 'authenticated', permission: 'not-found', expectedHeading: /page not found/i },
 ]
@@ -619,13 +619,13 @@ async function main() {
     await checkInvalid({
       name: 'complaint edit malformed',
       path: '/complaints/abc/edit',
-      expectText: /not supported/i,
+      expectText: /read-only/i,
       expectLink: '/complaints',
     })
     await checkInvalid({
       name: 'complaint edit nonexistent',
       path: `/complaints/${MISSING_COMPLAINT_ID}/edit`,
-      expectText: /not supported/i,
+      expectText: /read-only/i,
       expectLink: '/complaints',
     })
 
@@ -689,7 +689,7 @@ async function main() {
     await checkInvalid({
       name: 'investigation create invalid complaintId query',
       path: '/investigations/new?complaintId=invalid',
-      expectText: /Select persisted complaint/i,
+      expectText: /Select registered complaint/i,
       expectLink: '/investigations',
     })
 
@@ -873,7 +873,7 @@ async function main() {
     await checkInvalid({
       name: 'unsupported capability route',
       path: '/notifications',
-      expectText: /not yet integrated with the real FastAPI backend/i,
+      expectText: /not available in the current connected deployment/i,
       expectLink: '/dashboard',
     })
     await checkInvalid({
