@@ -1,4 +1,5 @@
 from sqlalchemy import func, select
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from app.agents.extraction_agent import ExtractionAgent
@@ -17,42 +18,41 @@ def extract_complaint_indicators(db: Session, complaint_id: int):
 
     extracted = agent.extract(complaint.description)
 
-    existing = db.scalars(
-        select(Indicator).where(Indicator.complaint_id == complaint_id)
-    ).all()
+    existing_keys = set(
+        db.execute(
+            select(Indicator.indicator_type, Indicator.normalized_value).where(
+                Indicator.complaint_id == complaint_id
+            )
+        ).all()
+    )
 
-    existing_keys = {(item.indicator_type, item.normalized_value) for item in existing}
-
-    newly_saved = 0
+    to_insert = []
     duplicates = 0
 
+    for item in extracted:
+        key = (item["indicator_type"], item["normalized_value"])
+
+        if key in existing_keys:
+            duplicates += 1
+            continue
+
+        existing_keys.add(key)
+        to_insert.append({"complaint_id": complaint_id, **item})
+
+    newly_saved = 0
+
     try:
-        for item in extracted:
-            key = (item["indicator_type"], item["normalized_value"])
-
-            if key in existing_keys:
-                duplicates += 1
-                continue
-
-            from sqlalchemy.dialects.sqlite import insert
-
-            statement = (
-                insert(Indicator)
-                .values(complaint_id=complaint_id, **item)
-                .on_conflict_do_nothing(
-                    index_elements=[
-                        "complaint_id",
-                        "indicator_type",
-                        "normalized_value",
-                    ]
-                )
+        if to_insert:
+            statement = insert(Indicator).on_conflict_do_nothing(
+                index_elements=[
+                    "complaint_id",
+                    "indicator_type",
+                    "normalized_value",
+                ]
             )
-            if not db.execute(statement).rowcount:
-                duplicates += 1
-                continue
-
-            existing_keys.add(key)
-            newly_saved += 1
+            inserted = db.execute(statement, to_insert).rowcount or 0
+            newly_saved = max(0, inserted)
+            duplicates += len(to_insert) - newly_saved
 
         complaint.status = "extracted"
 
