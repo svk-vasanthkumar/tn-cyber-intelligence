@@ -169,7 +169,23 @@ def run_monitoring_check(
         db.flush()
 
         alerts_created = 0
+        open_alerts = list(
+            db.scalars(
+                select(MonitoringAlert).where(
+                    MonitoringAlert.target_id == target.id,
+                    MonitoringAlert.acknowledged.is_(False),
+                )
+            )
+        )
+        open_keys = {
+            (a.change_type, str((a.details or {}).get("current")))
+            for a in open_alerts
+        }
         for ch in changes:
+            dedupe_key = (ch["field"], str(ch["current"]))
+            if dedupe_key in open_keys:
+                continue
+            open_keys.add(dedupe_key)
             db.add(
                 MonitoringAlert(
                     target_id=target.id,
