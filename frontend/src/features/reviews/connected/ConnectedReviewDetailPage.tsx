@@ -246,7 +246,7 @@ export function ConnectedReviewDetailPage() {
           <Card className="shell-panel stack">
             <h2>{t('apiReviews.caseSummaryHeading')}</h2>
             <dl className="conn-kv">
-              <div>
+              <div style={{ gridColumn: 'span 2' }}>
                 <dt>{t('apiInvestigations.colUid')}</dt>
                 <dd className="conn-mono">{investigation.id}</dd>
               </div>
