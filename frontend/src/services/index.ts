@@ -21,6 +21,12 @@ import {
   createApiServices,
   createApiUploadsService,
 } from './http/adapter'
+import {
+  createApiCollectionService,
+  createApiIntelligenceService,
+  createApiMonitoringService,
+  createApiProcessingService,
+} from './http/v3Services'
 import { apiSession } from './http/apiSession'
 
 export const dataSource: DataMode = runtimeConfig.dataMode
@@ -46,6 +52,10 @@ export const apiReports = createApiReportsService(runtimeConfig, apiSession)
 export const apiAudit = createApiAuditService(runtimeConfig, apiSession)
 export const apiDashboard = createApiDashboardService(runtimeConfig, apiSession)
 export const apiOfficers = createApiOfficersService(runtimeConfig, apiSession)
+export const apiIntelligence = createApiIntelligenceService(runtimeConfig, apiSession)
+export const apiCollection = createApiCollectionService(runtimeConfig, apiSession)
+export const apiProcessing = createApiProcessingService(runtimeConfig, apiSession)
+export const apiMonitoring = createApiMonitoringService(runtimeConfig, apiSession)
 
 export const getRevision = () => (dataSource === 'api' ? 0 : mockGetRevision())
 
