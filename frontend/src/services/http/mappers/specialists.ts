@@ -2,6 +2,8 @@ import type {
   ApiContextObservation,
   ApiDomainObservation,
   ApiPaymentObservation,
+  ApiPaymentRedFlag,
+  ApiPaymentRiskSummary,
   ApiSpecialistBundle,
   ApiWebsiteObservation,
 } from '../dto/specialists'
@@ -77,6 +79,75 @@ function mapDomain(raw: unknown): ApiDomainObservation | null {
   }
 }
 
+function formatEvidenceValue(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (Array.isArray(value)) return value.map((v) => String(v)).join(', ')
+  if (typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`)
+      .join('; ')
+  }
+  return String(value)
+}
+
+function mapPaymentRisk(raw: unknown): ApiPaymentRiskSummary | null {
+  const rec = asRecord(raw)
+  if (!rec) return null
+  const flagsRaw = Array.isArray(rec.red_flags) ? rec.red_flags : []
+  const redFlags: ApiPaymentRedFlag[] = flagsRaw
+    .map((item) => {
+      const f = asRecord(item)
+      if (!f) return null
+      const code = typeof f.flag === 'string' ? f.flag : typeof f.code === 'string' ? f.code : null
+      if (!code) return null
+      return {
+        code,
+        reason: typeof f.reason === 'string' ? f.reason : typeof f.label === 'string' ? f.label : code,
+        weight: typeof f.weight === 'number' && Number.isFinite(f.weight) ? f.weight : 0,
+        evidence: formatEvidenceValue(f.evidence),
+      }
+    })
+    .filter((f): f is ApiPaymentRedFlag => f !== null)
+  const rawPct =
+    typeof rec.payment_risk_pct === 'number' && Number.isFinite(rec.payment_risk_pct)
+      ? rec.payment_risk_pct
+      : 0
+  return {
+    paymentModes: asStringArray(rec.payment_modes),
+    gatewayDomains: asStringArray(rec.gateway_domains),
+    beneficiaryVisibility:
+      typeof rec.beneficiary_visibility === 'string' ? rec.beneficiary_visibility : 'unknown',
+    beneficiaries: asStringArray(rec.beneficiaries),
+    anonymousPayment: rec.anonymous_payment === true,
+    suspiciousPayment: rec.suspicious_payment === true,
+    gatewayVerificationStatus:
+      typeof rec.illegal_or_unauthorised_gateway === 'string'
+        ? rec.illegal_or_unauthorised_gateway
+        : 'Requires Verification',
+    redFlags,
+    redFlagCount:
+      typeof rec.red_flag_count === 'number' && Number.isFinite(rec.red_flag_count)
+        ? rec.red_flag_count
+        : redFlags.length,
+    applicableCriteria:
+      typeof rec.applicable_criteria === 'number' && Number.isFinite(rec.applicable_criteria)
+        ? rec.applicable_criteria
+        : 16,
+    paymentRiskPct: rawPct,
+    paymentRiskLevel:
+      typeof rec.payment_risk_level === 'string' ? rec.payment_risk_level : 'Unknown',
+    scoringConfigVersion:
+      typeof rec.scoring_config_version === 'string' ? rec.scoring_config_version : null,
+    reasons: asStringArray(rec.reasons),
+    humanVerificationStatus:
+      typeof rec.human_verification_status === 'string' ? rec.human_verification_status : 'pending',
+    unknown: asStringArray(rec.unknown),
+    interpretation: typeof rec.interpretation === 'string' ? rec.interpretation : null,
+  }
+}
+
 function mapPayment(raw: unknown): ApiPaymentObservation | null {
   const rec = asRecord(raw)
   if (!rec) return null
@@ -91,6 +162,11 @@ function mapPayment(raw: unknown): ApiPaymentObservation | null {
     shared: asStringArray(rec.shared),
     flags: asStringArray(rec.flags),
     unknown: asStringArray(rec.unknown),
+    paymentMethods: asStringArray(rec.payment_methods),
+    gatewayDomains: asStringArray(rec.gateway_domains),
+    beneficiaries: asStringArray(rec.beneficiaries),
+    observedEvidence: asStringArray(rec.observed_evidence),
+    suspectedFindings: asStringArray(rec.suspected_findings),
     accountVerified: null,
   }
 }
@@ -129,6 +205,7 @@ export function mapSpecialistBundleFromResults(
     ? rawResults.domain.map(mapDomain).filter((d): d is ApiDomainObservation => d !== null)
     : null
   const payment = mapPayment(rawResults.payment)
+  const paymentRisk = mapPaymentRisk(rawResults.payment_risk)
   const context = mapContext(rawResults.context)
   return {
     complaintRef: complaint && typeof complaint.complaint_ref === 'string' ? complaint.complaint_ref : null,
@@ -136,9 +213,12 @@ export function mapSpecialistBundleFromResults(
     websites,
     domains,
     payment,
+    paymentRisk,
     context,
     riskRaw: rawResults.risk ?? null,
     evidenceIds: asStringArray(rawResults.evidence),
+    websiteIntelIds: asStringArray(rawResults.website_intel_ids),
+    classificationIds: asStringArray(rawResults.classification_ids),
     failedAgents: asStringArray(rawResults.failed_agents),
   }
 }
