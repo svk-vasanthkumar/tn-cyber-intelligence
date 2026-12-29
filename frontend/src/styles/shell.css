@@ -101,22 +101,22 @@
 }
 .shell-nav-group + .shell-nav-group {
   border-top: var(--edge);
-  margin-top: var(--s2);
-  padding-top: var(--s2);
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
 }
 .shell-nav h2 {
-  font-size: 0.75rem;
-  padding: 0.45rem 0.55rem;
+  font-size: 0.72rem;
+  padding: 0.3rem 0.55rem;
   text-transform: uppercase;
   color: var(--muted);
 }
 .shell-nav a {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.5rem 0.55rem;
+  gap: 0.55rem;
+  padding: 0.38rem 0.55rem;
   border-radius: var(--radius);
-  min-height: 2.35rem;
+  min-height: 2.05rem;
   color: var(--ink);
   font-size: var(--table);
 }
