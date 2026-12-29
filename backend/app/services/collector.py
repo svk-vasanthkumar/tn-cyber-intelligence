@@ -284,10 +284,17 @@ def _capture_screenshot_if_enabled(url: str) -> tuple[bytes | None, str]:
             browser,
             "--headless=new",
             "--disable-gpu",
+            "--disable-dev-shm-usage",
             "--no-first-run",
+            "--no-default-browser-check",
             "--disable-extensions",
+            "--disable-default-apps",
+            "--disable-component-update",
             "--disable-sync",
+            "--disable-translate",
             "--disable-background-networking",
+            "--disable-features=DownloadBubble,DownloadBubbleV2,TranslateUI",
+            "--mute-audio",
             "--incognito",
             "--disable-popup-blocking",
             "--window-size=1280,720",
@@ -295,20 +302,30 @@ def _capture_screenshot_if_enabled(url: str) -> tuple[bytes | None, str]:
             f"--screenshot={out_png}",
             url,
         ]
-        subprocess.run(
+        proc = subprocess.Popen(
             cmd,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            timeout=15,
-            check=False,
         )
+        try:
+            proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            if os.name == "nt":
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+            else:
+                proc.kill()
+            proc.wait(timeout=5)
+            return None, "timeout"
         if out_png.is_file():
             raw = out_png.read_bytes()
             if 0 < len(raw) <= 4 * 1024 * 1024 and raw.startswith(b"\x89PNG\r\n\x1a\n"):
                 return raw, "captured"
         return None, "capture_failed"
-    except subprocess.TimeoutExpired:
-        return None, "timeout"
     except OSError:
         return None, "browser_error"
     finally:
