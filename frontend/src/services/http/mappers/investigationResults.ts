@@ -21,6 +21,10 @@ export interface ApiInvestigationResultsSummary {
   readonly websiteCount: number | null
   readonly domainCount: number | null
   readonly hasPayment: boolean
+  readonly paymentRiskPct: number | null
+  readonly paymentRedFlagCount: number | null
+  readonly websiteIntelIds: string[]
+  readonly classificationIds: string[]
   readonly context: ApiContextAnalysisSummary | null
   readonly riskScore: number | null
   readonly riskLevel: string | null
@@ -75,6 +79,7 @@ export function mapBackendInvestigationResultsDto(
 ): ApiInvestigationResultsSummary {
   const complaint = asRecord(raw.complaint)
   const risk = asRecord(raw.risk)
+  const paymentRisk = asRecord(raw.payment_risk)
   return {
     failedAgents: asStringArray(raw.failed_agents),
     complaintRef:
@@ -86,6 +91,16 @@ export function mapBackendInvestigationResultsDto(
     websiteCount: Array.isArray(raw.website) ? raw.website.length : null,
     domainCount: Array.isArray(raw.domain) ? raw.domain.length : null,
     hasPayment: asRecord(raw.payment) !== null,
+    paymentRiskPct:
+      paymentRisk && typeof paymentRisk.payment_risk_pct === 'number' && Number.isFinite(paymentRisk.payment_risk_pct)
+        ? paymentRisk.payment_risk_pct
+        : null,
+    paymentRedFlagCount:
+      paymentRisk && typeof paymentRisk.red_flag_count === 'number' && Number.isFinite(paymentRisk.red_flag_count)
+        ? paymentRisk.red_flag_count
+        : null,
+    websiteIntelIds: asStringArray(raw.website_intel_ids),
+    classificationIds: asStringArray(raw.classification_ids),
     context: mapContext(raw.context),
     riskScore:
       risk && typeof risk.score === 'number' && Number.isFinite(risk.score)
