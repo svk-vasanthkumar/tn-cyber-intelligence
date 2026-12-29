@@ -79,8 +79,12 @@ def login(
 ) -> SessionInfo:
     host = request.client.host if request.client else "local"
     with lock:
-        bucket = attempts.setdefault(host, deque())
         current = time.monotonic()
+        if len(attempts) > 256:
+            stale = [k for k, v in attempts.items() if not v or current - v[-1] > 60]
+            for k in stale:
+                attempts.pop(k, None)
+        bucket = attempts.setdefault(host, deque())
         while bucket and current - bucket[0] > 60:
             bucket.popleft()
         if len(bucket) >= 15:
@@ -141,7 +145,8 @@ def authorize(
     request.state.actor = officer.username
     request.state.role = officer.role
     request.state.key = key
-    endpoint = request.scope["endpoint"].__name__
+    endpoint_obj = request.scope.get("endpoint")
+    endpoint = getattr(endpoint_obj, "__name__", str(endpoint_obj))
     allowed = {"administrator"}
     default_roles = (
         ("investigator", "reviewer", "analyst")
@@ -200,6 +205,20 @@ class BodyLimit:
                 message["headers"].append((b"x-content-type-options", b"nosniff"))
             await send(message)
 
+        limit = 6 * 1024 * 1024
+        for name, value in scope.get("headers", ()):
+            if name == b"content-length":
+                try:
+                    if int(value) > limit:
+                        return await JSONResponse({"detail": "Body too large"}, 413)(
+                            scope, receive, secure
+                        )
+                except ValueError:
+                    return await JSONResponse({"detail": "Invalid Content-Length"}, 400)(
+                        scope, receive, secure
+                    )
+                break
+
         chunks = []
         size = 0
         while True:
@@ -207,7 +226,7 @@ class BodyLimit:
             if event["type"] == "http.disconnect":
                 return
             size += len(event.get("body", b""))
-            if size > 6 * 1024 * 1024:
+            if size > limit:
                 return await JSONResponse({"detail": "Body too large"}, 413)(
                     scope, receive, secure
                 )
