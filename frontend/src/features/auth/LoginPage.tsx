@@ -45,8 +45,7 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
             {t('brand')} ·{' '}
             {dataSource === 'api'
               ? t('apiAuth.modeBadge')
-              : t('shell.prototype')}{' '}
-            · {t('shell.version', { version: '0.0.0' })}
+              : `${t('shell.prototype')} · ${t('shell.version', { version: '0.0.0' })}`}
           </small>
           <a href="#login-help">{t('shell.help')}</a>
         </div>
@@ -172,13 +171,6 @@ export function LoginPage() {
                 </Button>
               )}
           </form>
-          {isApiMode && (
-            <div className="row">
-              <Link className="btn outline" to="/connection">
-                {t('connection.title')}
-              </Link>
-            </div>
-          )}
         </Card>
         <div className="stack">
           {!isApiMode ? (
