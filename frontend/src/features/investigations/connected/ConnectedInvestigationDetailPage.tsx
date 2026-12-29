@@ -4,6 +4,7 @@ import { Activity, RefreshCw, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   apiAgents,
+  apiEvidence,
   apiInvestigationResults,
   apiInvestigations,
 } from '../../../services'
@@ -59,6 +60,7 @@ export function ConnectedInvestigationDetailPage() {
     investigation: ApiInvestigation
     executions: ApiAgentExecution[]
     results: ApiInvestigationResultsSummary | null
+    liveEvidenceCount: number | null
   } | null>(null)
   const [errorState, setErrorState] = useState<{
     scopeKey: string
@@ -81,15 +83,17 @@ export function ConnectedInvestigationDetailPage() {
           apiAgents.list(uid, signal),
         ])
         let results: ApiInvestigationResultsSummary | null = null
+        let liveEvidenceCount: number | null = null
         if (inv.status === 'completed' || inv.status === 'partial') {
-          try {
-            results = await apiInvestigationResults.get(uid, signal)
-          } catch {
-            results = null
-          }
+          const [resOutcome, evOutcome] = await Promise.all([
+            apiInvestigationResults.get(uid, signal).catch(() => null),
+            apiEvidence.list(uid, signal).catch(() => null),
+          ])
+          results = resOutcome
+          liveEvidenceCount = evOutcome ? evOutcome.length : null
         }
         if (signal.aborted) return
-        setSnapshot({ scopeKey, investigation: inv, executions: execs, results })
+        setSnapshot({ scopeKey, investigation: inv, executions: execs, results, liveEvidenceCount })
         setErrorState(null)
         setStaleWarning(false)
       } catch (err) {
@@ -332,9 +336,40 @@ export function ConnectedInvestigationDetailPage() {
                 </div>
                 <div>
                   <dt>{t('apiInvestigations.evidenceCountLabel')}</dt>
-                  <dd>{currentSnapshot.results.evidenceCount ?? '—'}</dd>
+                  <dd>
+                    {currentSnapshot.liveEvidenceCount ??
+                      currentSnapshot.results.evidenceCount ??
+                      '—'}
+                  </dd>
                 </div>
+                {currentSnapshot.results.paymentRiskPct !== null && (
+                  <div>
+                    <dt>{t('v3.payment.riskPctLabel')}</dt>
+                    <dd>
+                      {currentSnapshot.results.paymentRiskPct}% (
+                      {currentSnapshot.results.paymentRedFlagCount ?? 0} flags)
+                    </dd>
+                  </div>
+                )}
               </dl>
+              {(currentSnapshot.results.websiteIntelIds.length > 0 ||
+                currentSnapshot.results.classificationIds.length > 0) && (
+                <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+                  {currentSnapshot.results.websiteIntelIds.length > 0 && (
+                    <Link
+                      className="btn outline"
+                      to={`/investigations/website-intel?complaintId=${investigation.complaintId}`}
+                    >
+                      {t('v3.nav.websiteIntel')} ({currentSnapshot.results.websiteIntelIds.length})
+                    </Link>
+                  )}
+                  {currentSnapshot.results.classificationIds.length > 0 && (
+                    <Link className="btn outline" to="/reviews/classifications">
+                      {t('v3.nav.classifications')} ({currentSnapshot.results.classificationIds.length})
+                    </Link>
+                  )}
+                </div>
+              )}
               {currentSnapshot.results.context?.summary && (
                 <div className="stack">
                   <h3>{t('apiInvestigations.contextSummaryHeading')}</h3>
