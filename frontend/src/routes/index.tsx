@@ -14,24 +14,14 @@ import { API_CAPABILITIES, dataSource } from '../services'
 import { ApiFeaturePendingPage } from '../features/connection/ApiFeaturePendingPage'
 import type { Module } from '../config/navigation'
 
-const NotificationsPage = lazy(async () => ({
-  default: (await import('../components/layout/NotificationPanel')).NotificationsPage,
-}))
-const AccessDeniedPage = lazy(async () => ({
-  default: (await import('../pages/WorkspacePages')).AccessDeniedPage,
-}))
-const Dashboard = lazy(async () => ({
-  default: (await import('../pages/WorkspacePages')).Dashboard,
-}))
-const ModulePlaceholder = lazy(async () => ({
-  default: (await import('../pages/WorkspacePages')).ModulePlaceholder,
-}))
-const NotFoundPage = lazy(async () => ({
-  default: (await import('../pages/WorkspacePages')).NotFoundPage,
-}))
-const SettingsPage = lazy(async () => ({
-  default: (await import('../pages/WorkspacePages')).SettingsPage,
-}))
+import { NotificationsPage } from '../components/layout/NotificationPanel'
+import {
+  AccessDeniedPage,
+  Dashboard,
+  ModulePlaceholder,
+  NotFoundPage,
+  SettingsPage,
+} from '../pages/WorkspacePages'
 const ComplaintListPage = lazy(async () => ({
   default: (await import('../features/complaints/ComplaintListPage')).ComplaintListPage,
 }))
