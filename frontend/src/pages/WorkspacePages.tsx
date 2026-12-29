@@ -52,7 +52,7 @@ export function ModulePlaceholder({ module }: { module: Module }) {
               <Link to={item.path}>{t('shell.' + item.id)}</Link>
             </li>
           ))}
-          {module.id === 'help' && (
+          {dataSource !== 'api' && module.id === 'help' && (
             <li>
               <Link to="/design-system">{t('shell.helpDesign')}</Link>
             </li>
@@ -81,19 +81,23 @@ export function SettingsPage() {
       {officer && (
         <Card className="shell-panel stack">
           <h2>{t('admin.settings.accountTitle')}</h2>
-          <dl className="adm-kv">
-            <div>
-              <dt>{t('admin.officers.displayName')}</dt>
-              <dd>{officer.name}</dd>
-            </div>
+          <dl className="conn-kv">
+            {officer.name !== officer.username && (
+              <div>
+                <dt>{t('admin.officers.displayName')}</dt>
+                <dd>{officer.name}</dd>
+              </div>
+            )}
             <div>
               <dt>{t('admin.officers.username')}</dt>
-              <dd className="adm-mono">{officer.username}</dd>
+              <dd className="conn-mono">{officer.username}</dd>
             </div>
-            <div>
-              <dt>{t('admin.officers.officerId')}</dt>
-              <dd className="adm-mono">{officer.id}</dd>
-            </div>
+            {officer.id !== officer.username && (
+              <div>
+                <dt>{t('admin.officers.officerId')}</dt>
+                <dd className="conn-mono">{officer.id}</dd>
+              </div>
+            )}
             <div>
               <dt>{t('admin.officers.role')}</dt>
               <dd>{t('auth.roles.' + officer.role)}</dd>
@@ -150,7 +154,7 @@ export function SettingsPage() {
         </Card>
       </section>
       <Card className="shell-panel">
-        <h2>{t('auth.session')}</h2>
+        <h2>{t(dataSource === 'api' ? 'apiAuth.sessionHeading' : 'auth.session')}</h2>
         <p>{t(dataSource === 'api' ? 'apiAuth.memoryOnlyNote' : 'auth.expireHint')}</p>
         {dataSource !== 'api' && (
           <div>
