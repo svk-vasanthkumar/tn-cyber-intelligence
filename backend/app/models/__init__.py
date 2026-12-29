@@ -9,6 +9,17 @@ from app.models.intelligence import (
     IntelligenceCache,
 )
 from app.models.investigation import Investigation
+from app.models.processing import (
+    ClassificationRecord,
+    DraftNotice,
+    MonitoringAlert,
+    MonitoringSnapshot,
+    MonitoringTarget,
+    NoticeTemplate,
+    ReviewAction,
+    ScoringConfig,
+    WebsiteIntelligence,
+)
 from app.models.risk_assessment import RiskAssessment
 from app.models.workflow import Assessment, Case, Step
 
@@ -26,4 +37,13 @@ __all__ = [
     "IntelligenceCache",
     "InfrastructureRelation",
     "CollectionJob",
+    "ScoringConfig",
+    "WebsiteIntelligence",
+    "ClassificationRecord",
+    "ReviewAction",
+    "NoticeTemplate",
+    "DraftNotice",
+    "MonitoringTarget",
+    "MonitoringSnapshot",
+    "MonitoringAlert",
 ]
