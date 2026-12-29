@@ -127,7 +127,7 @@ class CollectionJob(Base):
 
     __tablename__ = "collection_jobs"
     __table_args__ = (
-        Index("ix_collection_jobs_status", "status", "created_at"),
+        Index("ix_collection_jobs_status_created", "status", "created_at"),
     )
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: uuid4().hex)
