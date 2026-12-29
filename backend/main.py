@@ -11,11 +11,13 @@ from app.agents.payment import router as payment_router
 from app.agents.risk import router as risk_router
 from app.agents.website import router as website_router
 from app.api.artifacts import router as artifacts_router
+from app.api.collection import router as collection_router
 from app.api.complaints import router as complaint_router
 from app.api.correlation import router as correlation_router
 from app.api.dashboard import router as dashboard_router
 from app.api.health import router as health_router
 from app.api.indicators import router as indicator_router
+from app.api.intelligence import router as intelligence_router
 from app.api.investigations import router as investigations_router
 from app.api.reports import router as reports_router
 from app.api.review import router as review_router
@@ -33,6 +35,7 @@ from sqlalchemy.orm import Session
 from app.core.database import engine
 from app.core.security import BodyLimit, authorize
 from app.core.security import router as auth_router
+from app.services.collector import recover_interrupted_jobs
 from app.services.workflow import recover_interrupted
 
 
@@ -43,11 +46,12 @@ async def lifespan(app: FastAPI):
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
 
     with engine.connect() as conn:
-        if conn.exec_driver_sql("PRAGMA user_version").scalar() != 1:
+        if conn.exec_driver_sql("PRAGMA user_version").scalar() != 2:
             raise RuntimeError("Run python migrate.py before startup")
 
     with Session(engine) as db:
         recover_interrupted(db)
+        recover_interrupted_jobs(db)
 
     yield
 
@@ -113,5 +117,7 @@ for router in (
     reports_router,
     review_router,
     dashboard_router,
+    intelligence_router,
+    collection_router,
 ):
     app.include_router(router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
