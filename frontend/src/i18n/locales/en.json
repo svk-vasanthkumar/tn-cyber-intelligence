@@ -2009,7 +2009,7 @@
     },
     "settings": {
       "accountTitle": "Personal account",
-      "readOnlyAccountNote": "Personal role elevation, profile editing and self-service password change are disabled in this prototype. Administrators manage officer accounts under Administration."
+      "readOnlyAccountNote": "Personal role elevation, profile editing and self-service password change are disabled here. Administrators manage officer accounts under Administration."
     },
     "notifications": {
       "pageDescription": "Recipient-scoped operational notifications stored locally. No external email or SMS delivery is performed.",
@@ -2030,9 +2030,11 @@
   },
   "help": {
     "title": "Help Centre",
-    "description": "Operational guidance, role capabilities, workflow explanations and prototype limitations.",
+    "description": "Operational guidance, role capabilities, workflow explanations and system limitations.",
     "prototypeDisclaimer": "This is a synthetic hackathon prototype for demonstration purposes, not an operational Tamil Nadu Police service or emergency reporting portal.",
-  "operationalDisclaimer": "This local-first cyber intelligence workspace assists officers with preliminary triage and evidence review. Automated findings require independent human verification before enforcement action.",
+    "operationalDisclaimer": "This local-first cyber intelligence workspace assists officers with preliminary triage and evidence review. Automated findings require independent human verification before enforcement action.",
+    "operationalLimitationsTitle": "System scope and limitations",
+    "operationalLimitationsBody": "This connected workspace supports local-first triage, correlation, evidence verification, risk assessment, and draft notice preparation. External website collection and periodic monitoring remain disabled by default until explicitly authorised. Automated scores and AI outputs require independent officer review before action.",
     "searchLabel": "Search help topics",
     "searchPlaceholder": "Search workflows, roles, PDF, evidence or troubleshooting",
     "topicCount": "{{count}} topic(s)",
