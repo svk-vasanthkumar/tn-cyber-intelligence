@@ -178,7 +178,11 @@ export function HelpCentrePage() {
                 open={index === 0 || Boolean(query.trim())}
               >
                 <summary>
-                  <span>{t(`help.topics.${topic.id}.title`)}</span>
+                  <span>
+                    {dataSource === 'api' && topic.id === 'limitations'
+                      ? t('help.operationalLimitationsTitle')
+                      : t(`help.topics.${topic.id}.title`)}
+                  </span>
                   <span className="row" style={{ gap: '0.5rem' }}>
                     <span className="help-tag">
                       {t(`help.categories.${topic.category}`)}
@@ -187,7 +191,11 @@ export function HelpCentrePage() {
                   </span>
                 </summary>
                 <div className="help-item-body">
-                  <p>{t(`help.topics.${topic.id}.body`)}</p>
+                  <p>
+                    {dataSource === 'api' && topic.id === 'limitations'
+                      ? t('help.operationalLimitationsBody')
+                      : t(`help.topics.${topic.id}.body`)}
+                  </p>
                   {topic.links && topic.links.length > 0 && (
                     <div className="help-links">
                       {topic.links
