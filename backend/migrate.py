@@ -10,7 +10,22 @@ import app.models  # noqa: F401
 from app.core.config import DB_PATH
 from app.core.database import Base
 
-VERSION = 1
+VERSION = 2
+
+V2_INDEXES = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_indicator_per_complaint ON indicators(complaint_id,indicator_type,normalized_value)",
+    "CREATE INDEX IF NOT EXISTS ix_indicators_corr_cover ON indicators(indicator_type,normalized_value,complaint_id)",
+    "CREATE INDEX IF NOT EXISTS ix_complaints_status_id ON complaints(status,id)",
+    "CREATE INDEX IF NOT EXISTS ix_complaints_created_at ON complaints(created_at)",
+    "CREATE INDEX IF NOT EXISTS ix_indicators_created_at ON indicators(created_at)",
+    "CREATE INDEX IF NOT EXISTS ix_cases_status_review ON cases(status,review_status)",
+    "CREATE INDEX IF NOT EXISTS ix_agent_runs_status_started ON agent_runs(status,started_at)",
+    "CREATE INDEX IF NOT EXISTS ix_artifacts_created_at ON artifacts(created_at)",
+    "CREATE INDEX IF NOT EXISTS ix_blacklist_lookup ON blacklist_entries(indicator_type,normalized_value,active)",
+    "CREATE INDEX IF NOT EXISTS ix_infra_pivot ON infrastructure_relations(relation_type,pivot_value)",
+    "CREATE INDEX IF NOT EXISTS ix_intel_cache_exp ON intelligence_cache(expires_at)",
+    "CREATE INDEX IF NOT EXISTS ix_collection_jobs_status ON collection_jobs(status,created_at)",
+)
 
 
 def migrate(path: Path) -> Path | None:
@@ -21,11 +36,11 @@ def migrate(path: Path) -> Path | None:
             version = source.execute("PRAGMA user_version").fetchone()[0]
             if version == VERSION:
                 return None
-            if version:
+            if version not in (0, 1):
                 raise RuntimeError("Unsupported schema version")
             directory = path.parent / "backups"
             directory.mkdir(exist_ok=True)
-            backup = directory / f"{path.stem}-{uuid4().hex}.sqlite3"
+            backup = directory / f"{path.stem}-v{version}-{uuid4().hex}.sqlite3"
             copy = sqlite3.connect(backup)
             try:
                 source.backup(copy)
@@ -43,17 +58,22 @@ def migrate(path: Path) -> Path | None:
             for table in Base.metadata.sorted_tables:
                 if inspector.has_table(table.name):
                     columns = {c["name"] for c in inspector.get_columns(table.name)}
-                    if set(table.columns.keys()) - columns:
+                    missing = set(table.columns.keys()) - columns
+                    if table.name == "complaints" and missing == {"source_metadata"}:
+                        connection.exec_driver_sql(
+                            "ALTER TABLE complaints ADD COLUMN source_metadata JSON"
+                        )
+                        continue
+                    if missing:
                         raise RuntimeError(
                             f"Unexpected existing schema for {table.name}"
                         )
             Base.metadata.create_all(connection)
-            connection.exec_driver_sql(
-                "CREATE UNIQUE INDEX IF NOT EXISTS uq_indicator_per_complaint ON indicators(complaint_id,indicator_type,normalized_value)"
-            )
+            for ddl in V2_INDEXES:
+                connection.exec_driver_sql(ddl)
             if connection.exec_driver_sql("PRAGMA foreign_key_check").first():
                 raise RuntimeError("Foreign key check failed")
-            connection.exec_driver_sql("PRAGMA user_version=1")
+            connection.exec_driver_sql(f"PRAGMA user_version={VERSION}")
             connection.commit()
     finally:
         engine.dispose()
