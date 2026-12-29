@@ -37,11 +37,46 @@ class Migration(unittest.TestCase):
             p = Path(tmp) / "fresh.db"
             migrate(p)
             c = sqlite3.connect(p)
-            self.assertEqual(c.execute("pragma user_version").fetchone()[0], 1)
+            self.assertEqual(c.execute("pragma user_version").fetchone()[0], 2)
             self.assertTrue(
                 any(row[2] for row in c.execute("pragma index_list(indicators)"))
             )
+            tables = {
+                r[0]
+                for r in c.execute(
+                    "select name from sqlite_master where type='table'"
+                ).fetchall()
+            }
+            for expected in (
+                "indicator_statuses",
+                "blacklist_entries",
+                "intelligence_cache",
+                "infrastructure_relations",
+                "collection_jobs",
+            ):
+                self.assertIn(expected, tables)
             c.close()
+
+    def test_v1_to_v2_upgrade(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "v1.db"
+            migrate(p)
+            # Simulate an existing v1 database without source_metadata column
+            c = sqlite3.connect(p)
+            c.execute("PRAGMA user_version=1")
+            c.execute("INSERT INTO complaints (complaint_ref, description, source, status, created_at) VALUES ('V1-001', 'Legacy v1 record', 'manual', 'pending', '2026-01-01 00:00:00')")
+            c.commit()
+            c.close()
+            backup = migrate(p)
+            self.assertIsNotNone(backup)
+            c = sqlite3.connect(p)
+            self.assertEqual(c.execute("pragma user_version").fetchone()[0], 2)
+            self.assertEqual(
+                c.execute("select complaint_ref from complaints").fetchone()[0],
+                "V1-001",
+            )
+            c.close()
+            self.assertIsNone(migrate(p))
 
     def test_unsupported_shape(self):
         with tempfile.TemporaryDirectory() as tmp:
