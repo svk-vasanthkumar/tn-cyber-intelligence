@@ -1,0 +1,5 @@
+Acknowledgement No.,Category,Sub Category,Crime Additional Information,Suspect Mobile,Suspect URL,Suspect UPI ID,Suspect Social Handle,State,District
+NCRP-SYN-0001,Online Financial Fraud,UPI Fraud,"Caller asked for OTP immediately and shared payment link https://fake-pay-syn.example/kyc.",9876543210,https://fake-pay-syn.example/login,scam-syn@ybl,@syn_scammer_ig,Tamil Nadu,Chennai
+NCRP-SYN-0002,Cyber Crime,Social Media Fraud,"Instagram account promoted fake investment scheme. Telegram @syn_invest_group promised double return.",9876543211,https://instagram.com/syn_invest_page,invest-syn@oksbi,https://t.me/syn_invest_group,Tamil Nadu,Coimbatore
+NCRP-SYN-0001,Online Financial Fraud,UPI Fraud,"Duplicate acknowledgement number row.",9876543210,,,,Tamil Nadu,Chennai
+,Online Financial Fraud,UPI Fraud,"Missing acknowledgement number row.",,,,,Tamil Nadu,Madurai
