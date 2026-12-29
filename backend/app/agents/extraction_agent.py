@@ -107,8 +107,9 @@ class ExtractionAgent:
 
                 occupied.append(match.span())
 
-        from app.agents.payment import Payment, analyze_payment
+        if "@" in text:
+            from app.agents.payment import extract_vpas
 
-        for vpa in analyze_payment(Payment(text=text[:50000])).identifiers:
-            add_indicator("upi", vpa)
+            for vpa in extract_vpas(text[:50000]):
+                add_indicator("upi", vpa)
         return results
