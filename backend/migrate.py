@@ -24,7 +24,7 @@ V2_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_blacklist_lookup ON blacklist_entries(indicator_type,normalized_value,active)",
     "CREATE INDEX IF NOT EXISTS ix_infra_pivot ON infrastructure_relations(relation_type,pivot_value)",
     "CREATE INDEX IF NOT EXISTS ix_intel_cache_exp ON intelligence_cache(expires_at)",
-    "CREATE INDEX IF NOT EXISTS ix_collection_jobs_status ON collection_jobs(status,created_at)",
+    "CREATE INDEX IF NOT EXISTS ix_collection_jobs_status_created ON collection_jobs(status,created_at)",
 )
 
 
