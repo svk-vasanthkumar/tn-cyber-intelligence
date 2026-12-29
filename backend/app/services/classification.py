@@ -37,11 +37,11 @@ TAXONOMY: dict[str, dict[str, str]] = {
 
 # Multilingual (English / Tamil / Tanglish) rule patterns ordered by specificity.
 CATEGORY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("fake_government", re.compile(r"\b(?:gov\.in|aadhaar|pan\s*card|ration\s*card|epfo|pm\s*kisan|income\s*tax|challan|passport|arasu|sarkari)\b|அரசு|ஆதார்|ரேஷன்|வரி|ஓய்வூதியம்", re.IGNORECASE)),
+    ("fake_government", re.compile(r"\b(?:gov\.in|aadhaar|pan\s*card|ration\s*card|epfo|pm\s*kisan|income\s*tax|challan|passport|arasu|sarkari)\b|அரசு|ஆதார்|ரேஷன்|வருமான\s*வரி|சரக்கு\s*வரி|வரி\s*ஏய்ப்பு|ஓய்வூதியம்", re.IGNORECASE)),
     ("fake_social_media_login", re.compile(r"\b(?:instagram|facebook|whatsapp|telegram)\b.{0,30}\b(?:login|verify|blue\s*tick|suspended|password)\b", re.IGNORECASE)),
     ("fake_banking_financial", re.compile(r"\b(?:kyc|net\s*banking|account\s*(?:blocked|suspended|frozen)|bank\s*verify|sbi|hdfc|icici|axis|vangi|debit\s*card|credit\s*card)\b|வங்கி|கணக்கு\s*முடக்க|ஏடிஎம்|கிரெடிட்\s*கார்டு", re.IGNORECASE)),
     ("cryptocurrency_scam", re.compile(r"\b(?:crypto|bitcoin|btc|ethereum|eth|usdt|binance|tether|web3|airdrop)\b|கிரிப்டோ|பிட்காயின்", re.IGNORECASE)),
-    ("investment_trading_scam", re.compile(r"\b(?:invest\w*|trading|stock\s*tip|double\s*return|guaranteed\s*return|forex|mutual\s*fund|mudhaleedu|laabam|profit)\b|முதலீடு|இரட்டிப்பு|வர்த்தகம்|லாபம்", re.IGNORECASE)),
+    ("investment_trading_scam", re.compile(r"\b(?:invest(?:ment|ments|ing|ed|or|ors)?|trading|stock\s*tip|double\s*return|guaranteed\s*return|forex|mutual\s*fund|mudhaleedu|laabam|profit)\b|முதலீடு|இரட்டிப்பு|வர்த்தகம்|லாபம்", re.IGNORECASE)),
     ("loan_scam", re.compile(r"\b(?:instant\s*loan|loan\s*app|quick\s*loan|personal\s*loan|emi|kadan|processing\s*fee\s*for\s*loan)\b|கடன்|உடனடி\s*கடன்", re.IGNORECASE)),
     ("job_recruitment_scam", re.compile(r"\b(?:work\s*from\s*home|part\s*time\s*job|recruitment|job\s*offer|hiring|salary|task\s*scam|velai|thozhil|review\s*job)\b|வேலை|பகுதி\s*நேர|சம்பளம்|பணி", re.IGNORECASE)),
     ("shopping_ecommerce_scam", re.compile(r"\b(?:order\s*cancel|parcel|courier|delivery|cash\s*on\s*delivery|fake\s*store|discount\s*offer|e-?commerce|flash\s*sale|porul)\b|ஆர்டர்|டெலிவரி|கூரியர்|பொருள்", re.IGNORECASE)),
