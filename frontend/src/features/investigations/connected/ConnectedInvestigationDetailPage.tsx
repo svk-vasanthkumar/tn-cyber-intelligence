@@ -173,7 +173,7 @@ export function ConnectedInvestigationDetailPage() {
             <RefreshCw size={16} aria-hidden="true" />
             {t('complaints.refresh')}
           </Button>
-          {uid && (
+          {investigation && uid && (
             <>
               <Link className="btn outline" to={`/investigations/agents?id=${encodeURIComponent(uid)}`}>
                 <Activity size={16} aria-hidden="true" />
@@ -193,13 +193,12 @@ export function ConnectedInvestigationDetailPage() {
                   {t('shell.reviews')}
                 </Link>
               )}
-              {investigation &&
-                (investigation.status === 'completed' ||
-                  investigation.status === 'partial') && (
-                  <Link className="btn outline" to={`/reports/${encodeURIComponent(uid)}`}>
-                    {t('apiReports.openReport')}
-                  </Link>
-                )}
+              {(investigation.status === 'completed' ||
+                investigation.status === 'partial') && (
+                <Link className="btn outline" to={`/reports/${encodeURIComponent(uid)}`}>
+                  {t('apiReports.openReport')}
+                </Link>
+              )}
             </>
           )}
           {canCancel && (
@@ -237,7 +236,7 @@ export function ConnectedInvestigationDetailPage() {
           <Card className="shell-panel stack">
             <h2>{t('apiInvestigations.overviewHeading')}</h2>
             <dl className="conn-kv">
-              <div>
+              <div style={{ gridColumn: 'span 2' }}>
                 <dt>{t('apiInvestigations.colUid')}</dt>
                 <dd className="conn-mono">{investigation.id}</dd>
               </div>
@@ -259,7 +258,7 @@ export function ConnectedInvestigationDetailPage() {
               </div>
               <div>
                 <dt>{t('apiInvestigations.colReviewStatus')}</dt>
-                <dd>{investigation.reviewStatus}</dd>
+                <dd>{investigation.reviewStatus.charAt(0).toUpperCase() + investigation.reviewStatus.slice(1).replace(/_/g, ' ')}</dd>
               </div>
               <div>
                 <dt>{t('apiData.complaints.colCreated')}</dt>
