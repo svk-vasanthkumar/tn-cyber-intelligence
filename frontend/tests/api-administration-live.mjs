@@ -91,7 +91,7 @@ try {
   const login = (username) => api('/auth/login', 200, { data: { username, password } })
   const schema = await (await fetch(target + '/openapi.json')).json()
   const methods = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace'])
-  assert.equal(Object.values(schema.paths).flatMap((entry) => Object.keys(entry).filter((key) => methods.has(key))).length, 37)
+  assert.equal(Object.values(schema.paths).flatMap((entry) => Object.keys(entry).filter((key) => methods.has(key))).length, 76)
   await api('/health', 200)
   const admin = (await login(adminUser)).access_token
   for (const role of ['investigator', 'reviewer', 'analyst']) {
