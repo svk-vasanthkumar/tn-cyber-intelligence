@@ -29,6 +29,33 @@ export interface ApiDomainObservation {
   readonly unknown: string[]
 }
 
+export interface ApiPaymentRedFlag {
+  readonly code: string
+  readonly reason: string
+  readonly weight: number
+  readonly evidence: string | null
+}
+
+export interface ApiPaymentRiskSummary {
+  readonly paymentModes: string[]
+  readonly gatewayDomains: string[]
+  readonly beneficiaryVisibility: string
+  readonly beneficiaries: string[]
+  readonly anonymousPayment: boolean
+  readonly suspiciousPayment: boolean
+  readonly gatewayVerificationStatus: string
+  readonly redFlags: ApiPaymentRedFlag[]
+  readonly redFlagCount: number
+  readonly applicableCriteria: number
+  readonly paymentRiskPct: number
+  readonly paymentRiskLevel: string
+  readonly scoringConfigVersion: string | null
+  readonly reasons: string[]
+  readonly humanVerificationStatus: string
+  readonly unknown: string[]
+  readonly interpretation: string | null
+}
+
 export interface ApiPaymentObservation {
   readonly source: string
   readonly timestamp: string | null
@@ -40,6 +67,11 @@ export interface ApiPaymentObservation {
   readonly shared: string[]
   readonly flags: string[]
   readonly unknown: string[]
+  readonly paymentMethods: string[]
+  readonly gatewayDomains: string[]
+  readonly beneficiaries: string[]
+  readonly observedEvidence: string[]
+  readonly suspectedFindings: string[]
   readonly accountVerified: null
 }
 
@@ -63,8 +95,11 @@ export interface ApiSpecialistBundle {
   readonly websites: ApiWebsiteObservation[] | null
   readonly domains: ApiDomainObservation[] | null
   readonly payment: ApiPaymentObservation | null
+  readonly paymentRisk: ApiPaymentRiskSummary | null
   readonly context: ApiContextObservation | null
   readonly riskRaw: unknown
   readonly evidenceIds: string[]
+  readonly websiteIntelIds: string[]
+  readonly classificationIds: string[]
   readonly failedAgents: string[]
 }
