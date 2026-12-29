@@ -80,6 +80,7 @@ def upload(
             raise ValueError
         item = store(db, uid, data.kind, data.source, raw)
     except (ValueError, RecursionError):
+        db.rollback()
         raise HTTPException(422, "Invalid evidence") from None
     result = Metadata.model_validate(item)
     audit(db, request, "evidence_added", item.id)
