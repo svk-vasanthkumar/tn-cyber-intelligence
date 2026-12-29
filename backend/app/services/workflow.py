@@ -159,6 +159,8 @@ def _make_node(name: str) -> Callable[[Cursor], Cursor]:
                 correlate_infrastructure(
                     db, infra_records, case_id=uid, source="workflow"
                 )
+        if name == "risk" and step.status == "completed":
+            _integrate_step3_outputs(db, uid, case, state)
         db.commit()
         if name in failed and name in {"complaint", "indicators"}:
             return {"next": END}
@@ -180,6 +182,93 @@ def _get_graph():
             graph.add_edge(START, "complaint")
             _COMPILED_GRAPH = graph.compile()
     return _COMPILED_GRAPH
+
+
+def _integrate_step3_outputs(
+    db: Session, uid: str, case: Case, state: dict
+) -> None:
+    """Persist B(h) payment risk, C WebsiteIntelligence and B(l) ClassificationRecord inside workflow."""
+    from app.models.processing import ClassificationRecord
+    from app.services.blacklist_service import lookup_blacklist
+    from app.services.payment_risk import get_active_payment_config, score_payment_risk
+    from app.services.website_intel import create_or_update_website_intel
+
+    comp_text = (state.get("complaint") or {}).get("description", "")
+    pay_raw = state.get("payment") or {}
+    pw, pt, pver = get_active_payment_config(db)
+    pay_risk = score_payment_risk(
+        pay_raw,
+        text=comp_text,
+        shared_payment_ids=pay_raw.get("shared") or [],
+        weights=pw,
+        thresholds=pt,
+        config_version=pver,
+    )
+    state["payment_risk"] = pay_risk
+
+    sites = state.get("website") or []
+    domain_by_host = {
+        d.get("host"): d for d in (state.get("domain") or []) if d.get("host")
+    }
+    wi_ids: list[str] = []
+    cls_ids: list[str] = []
+    ctx_info = state.get("context") or {}
+    for site in sites:
+        norm_url = site.get("normalized_url") or site.get("source")
+        if not norm_url:
+            continue
+        host = (site.get("host") or "").lower()
+        dom = domain_by_host.get(host) or {}
+        bl = lookup_blacklist(db, "domain", host) if host else {"status": "Unknown", "matches": []}
+        bl_src = bl["matches"][0]["source"] if bl.get("matches") else None
+        prev_complaints = (
+            bl["matches"][0].get("previous_complaints", 0) if bl.get("matches") else 0
+        )
+        prev_actions = (
+            bl["matches"][0].get("previous_actions", []) if bl.get("matches") else []
+        )
+        wi = create_or_update_website_intel(
+            db,
+            complaint_id=case.complaint_id,
+            original_url=norm_url,
+            final_url=norm_url,
+            case_id=uid,
+            complaint_text=comp_text,
+            website_title=(site.get("metadata") or {}).get("title") or "",
+            website_flags=site.get("flags") or [],
+            domain_flags=dom.get("flags") or [],
+            domain_age_days=dom.get("age_days"),
+            hosting=dom.get("hosting"),
+            ip_addresses=list((dom.get("addresses") or {}).keys()),
+            payment_result=pay_raw,
+            blacklist_status=bl["status"],
+            blacklist_source=bl_src,
+            previous_complaints=prev_complaints,
+            previous_actions=prev_actions,
+            evidence_ids=list(state.get("input_evidence") or []),
+            use_local_llm=False,
+        )
+        wi_ids.append(wi.id)
+        cls_row = ClassificationRecord(
+            case_id=uid,
+            website_intel_id=wi.id,
+            target_url_or_handle=norm_url,
+            ai_category=wi.fraud_type,
+            ai_subcategories=[],
+            ai_confidence=None,
+            ai_confidence_source="none",
+            ai_mode=ctx_info.get("mode", "deterministic"),
+            ai_rationale=(ctx_info.get("suggestion") or {}).get("summary", "")[:400],
+            final_category=wi.fraud_type,
+            final_website_type=wi.website_type,
+            created_by=case.created_by,
+        )
+        db.add(cls_row)
+        db.flush()
+        cls_ids.append(cls_row.id)
+    state["website_intel_ids"] = wi_ids
+    state["classification_ids"] = cls_ids
+    case.result = dict(state, failed_agents=list(case.result.get("failed_agents", [])))
 
 
 def recover_interrupted(db: Session) -> int:
