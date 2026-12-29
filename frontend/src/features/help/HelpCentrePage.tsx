@@ -6,6 +6,7 @@ import { Alert, Card, EmptyState } from '../../components/ui/Display'
 import { SearchInput } from '../../components/ui/Controls'
 import { PageHeader } from '../../components/ui/Navigation'
 import { useAuth } from '../../store/auth'
+import { dataSource } from '../../services'
 import { allows } from '../../services/mock/permissions'
 import '../../styles/help.css'
 
@@ -146,7 +147,13 @@ export function HelpCentrePage() {
         description={t('help.description')}
       />
 
-      <Alert tone="warning">{t('help.prototypeDisclaimer')}</Alert>
+      <Alert tone={dataSource === 'api' ? 'info' : 'warning'}>
+        {t(
+          dataSource === 'api'
+            ? 'help.operationalDisclaimer'
+            : 'help.prototypeDisclaimer',
+        )}
+      </Alert>
 
       <Card className="shell-panel stack">
         <div className="help-controls">
@@ -186,6 +193,13 @@ export function HelpCentrePage() {
                       {topic.links
                         .filter((link) => {
                           if (!officer) return false
+                          if (
+                            dataSource === 'api' &&
+                            (link.to === '/design-system' ||
+                              link.to === '/notifications')
+                          ) {
+                            return false
+                          }
                           if (link.to === '/reviews') {
                             return allows(officer.role, 'review')
                           }
