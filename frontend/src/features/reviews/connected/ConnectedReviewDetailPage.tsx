@@ -8,6 +8,7 @@ import {
   apiInvestigations,
   apiReviews,
 } from '../../../services'
+import { ApiError } from '../../../services/http/errors'
 import { ServiceError } from '../../../services/contracts/service'
 import {
   canDecideApiReview,
@@ -173,6 +174,21 @@ export function ConnectedReviewDetailPage() {
             ? err.fields.detail
             : null
         setSubmitConflictDetail(detail)
+      } else if (
+        (err instanceof ApiError && err.status === 403) ||
+        (err instanceof ServiceError && err.code === 'forbidden')
+      ) {
+        const detail =
+          err instanceof ApiError
+            ? err.message
+            : err instanceof ServiceError && typeof err.fields?.detail === 'string'
+              ? err.fields.detail
+              : ''
+        setSubmitErrorKey(
+          /independent/i.test(detail)
+            ? 'v3.reviews.selfReviewBlocked'
+            : apiErrorTranslationKey(err),
+        )
       } else {
         setSubmitErrorKey(apiErrorTranslationKey(err))
       }
