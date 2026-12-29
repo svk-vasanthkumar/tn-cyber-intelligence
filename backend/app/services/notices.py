@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import io
 import secrets
+import threading
 import zipfile
 from datetime import UTC, datetime
 from xml.sax.saxutils import escape
 
 from sqlalchemy import select
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.processing import ClassificationRecord, DraftNotice, NoticeTemplate
@@ -63,14 +66,40 @@ SAMPLE_TEMPLATES: dict[str, dict[str, str]] = {
 }
 
 
+_TEMPLATES_LOCK = threading.Lock()
+
+
 def ensure_default_templates(db: Session) -> None:
-    changed = False
-    for code, meta in SAMPLE_TEMPLATES.items():
-        if not db.scalar(select(NoticeTemplate).where(NoticeTemplate.code == code)):
-            db.add(NoticeTemplate(code=code, created_by="system_sample", **meta))
-            changed = True
-    if changed:
-        db.commit()
+    """Idempotently seed sample notice templates without racing concurrent callers."""
+    with _TEMPLATES_LOCK:
+        dialect = db.bind.dialect.name if db.bind is not None else ""
+        if dialect == "sqlite":
+            changed = False
+            for code, meta in SAMPLE_TEMPLATES.items():
+                stmt = (
+                    sqlite_insert(NoticeTemplate)
+                    .values(code=code, created_by="system_sample", **meta)
+                    .on_conflict_do_nothing(index_elements=["code"])
+                )
+                res = db.execute(stmt)
+                if res.rowcount:
+                    changed = True
+            if changed:
+                db.commit()
+            return
+
+        changed = False
+        for code, meta in SAMPLE_TEMPLATES.items():
+            if not db.scalar(select(NoticeTemplate).where(NoticeTemplate.code == code)):
+                try:
+                    with db.begin_nested():
+                        db.add(NoticeTemplate(code=code, created_by="system_sample", **meta))
+                        db.flush()
+                    changed = True
+                except IntegrityError:
+                    pass
+        if changed:
+            db.commit()
 
 
 def create_draft_notice(
