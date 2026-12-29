@@ -85,6 +85,33 @@ def normalize_indicator(
         if indicator_type == "bitcoin_candidate":
             return value
 
+        if indicator_type == "instagram_handle":
+            return value.lstrip("@").strip("/").lower() or None
+
+        if indicator_type == "telegram_handle":
+            return value.lstrip("@").strip("/").lower() or None
+
+        if indicator_type == "facebook_profile":
+            return value.strip("/").lower() or None
+
+        if indicator_type == "whatsapp_link":
+            return value.rstrip(".,;!?)]}").lower() or None
+
+        if indicator_type == "payment_link":
+            cleaned = value.rstrip(".,;!?)]}")
+            if cleaned.lower().startswith("upi://"):
+                return cleaned
+            parsed = urlsplit(cleaned)
+            if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+                return None
+            return urlunsplit((
+                parsed.scheme.lower(),
+                parsed.hostname.lower(),
+                parsed.path or "/",
+                parsed.query,
+                "",
+            ))
+
         return value
 
     except (ValueError, UnicodeError):
