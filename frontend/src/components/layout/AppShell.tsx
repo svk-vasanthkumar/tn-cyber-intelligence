@@ -9,6 +9,7 @@ import { Drawer } from '../ui/Overlays'
 import { Breadcrumb } from '../ui/Navigation'
 import { modules, moduleById, type Module } from '../../config/navigation'
 import { usePreferences } from '../../store/preferences'
+import { dataSource } from '../../services'
 import '../../styles/shell.css'
 
 export type RouteInfo = { label: string; module?: Module }
@@ -72,8 +73,18 @@ export function AppFooter() {
     <footer className="shell-footer">
       <div className="frame">
         <small>
-          {t('brand')} · {t('shell.prototype')} ·{' '}
-          {t('shell.version', { version: '0.0.0' })} · {t('shell.environment')}
+          {dataSource === 'api' ? (
+            <>
+              {t('brand')} · {t('apiAuth.modeBadge')} ·{' '}
+              {t('apiAuth.operationalFooter')}
+            </>
+          ) : (
+            <>
+              {t('brand')} · {t('shell.prototype')} ·{' '}
+              {t('shell.version', { version: '0.0.0' })} ·{' '}
+              {t('shell.environment')}
+            </>
+          )}
         </small>
         <nav aria-label={t('shell.help')} className="row">
           <Link to="/help">{t('shell.help')}</Link>
