@@ -21,6 +21,7 @@ export interface BackendComplaintDto {
   source: string
   category: string | null
   status: BackendComplaintStatus
+  source_metadata: Record<string, unknown> | null
   created_at: string
 }
 
@@ -67,6 +68,13 @@ export function validateBackendComplaintDto(raw: unknown): BackendComplaintDto {
   if (!isValidIsoTimestamp(raw.created_at)) {
     invalidResponse('Complaint created_at timestamp is invalid.')
   }
+  if (
+    raw.source_metadata !== null &&
+    raw.source_metadata !== undefined &&
+    !isRecord(raw.source_metadata)
+  ) {
+    invalidResponse('Complaint source_metadata must be an object or null.')
+  }
   return {
     id: raw.id,
     complaint_ref: raw.complaint_ref,
@@ -74,6 +82,7 @@ export function validateBackendComplaintDto(raw: unknown): BackendComplaintDto {
     source: raw.source,
     category: raw.category ?? null,
     status: raw.status as BackendComplaintStatus,
+    source_metadata: isRecord(raw.source_metadata) ? raw.source_metadata : null,
     created_at: raw.created_at,
   }
 }
