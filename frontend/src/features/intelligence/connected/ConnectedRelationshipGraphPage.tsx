@@ -96,7 +96,7 @@ export function ConnectedRelationshipGraphPage() {
   const handleExportJson = () => {
     if (!snapshot) return
     const payload = {
-      source: 'fastapi-correlation-graph',
+      source: 'tn-cyber-intelligence-correlation-graph',
       classification: 'preliminary_unverified_not_certified_evidence',
       exportedAt: new Date().toISOString(),
       truncated: layout.truncated,
