@@ -85,8 +85,8 @@ try {
   // 1. Protected route redirects to /login; demo selector hidden
   await page.goto(apiOrigin + '/dashboard')
   await page.getByRole('heading', { name: 'Officer sign-in', level: 1 }).waitFor()
-  assert.equal(await page.getByText('Demonstration accounts').count(), 0)
-  await page.getByText(/POST \/api\/v1\/auth\/login/).waitFor()
+  assert.equal(await page.getByRole('heading', { name: 'Demonstration accounts' }).count(), 0)
+  await page.getByText(/Connected to live officer authentication/i).waitFor()
   await axe('api auth login light')
 
   // 2. Invalid credentials show safe error
@@ -120,7 +120,7 @@ try {
     window.history.pushState({}, '', '/notifications')
     window.dispatchEvent(new PopStateEvent('popstate'))
   })
-  await page.getByText(/not yet integrated with the real FastAPI backend/i).first().waitFor()
+  await page.getByText(/not available in the current connected deployment/i).first().waitFor()
   await page.waitForTimeout(100)
 
   // 5. Logout revokes token & clears memory state
