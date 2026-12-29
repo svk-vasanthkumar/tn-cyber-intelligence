@@ -89,6 +89,7 @@ def start(
     row = Case(
         complaint_id=data.complaint_id,
         request_key=data.request_key,
+        created_by=request.state.actor,
         result={"request_digest": fingerprint},
     )
     db.add(row)
