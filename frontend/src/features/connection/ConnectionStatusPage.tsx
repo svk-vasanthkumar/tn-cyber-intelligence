@@ -268,7 +268,6 @@ export function ConnectionStatusPage() {
                 <th scope="col">{t('connection.colCapability')}</th>
                 <th scope="col">{t('connection.colStatus')}</th>
                 <th scope="col">{t('connection.colBackendPath')}</th>
-                <th scope="col">{t('connection.colPhase')}</th>
               </tr>
             </thead>
             <tbody>
@@ -284,7 +283,6 @@ export function ConnectionStatusPage() {
                     </span>
                   </td>
                   <td className="conn-mono">{cap.backendPath ?? '—'}</td>
-                  <td>{cap.plannedPhase}</td>
                 </tr>
               ))}
             </tbody>
