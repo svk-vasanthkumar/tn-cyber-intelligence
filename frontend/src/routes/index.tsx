@@ -226,6 +226,36 @@ const LazyConnectedRelationshipGraphPage = lazy(async () => ({
     await import('../features/intelligence/connected/ConnectedRelationshipGraphPage')
   ).ConnectedRelationshipGraphPage,
 }))
+const LazyConnectedIntelligenceRepositoryPage = lazy(async () => ({
+  default: (
+    await import('../features/intelligence/connected/ConnectedIntelligenceRepositoryPage')
+  ).ConnectedIntelligenceRepositoryPage,
+}))
+const LazyConnectedWebsiteIntelPage = lazy(async () => ({
+  default: (
+    await import('../features/investigations/connected/ConnectedWebsiteIntelPage')
+  ).ConnectedWebsiteIntelPage,
+}))
+const LazyConnectedClassificationsPage = lazy(async () => ({
+  default: (
+    await import('../features/reviews/connected/ConnectedClassificationsPage')
+  ).ConnectedClassificationsPage,
+}))
+const LazyConnectedNoticesPage = lazy(async () => ({
+  default: (
+    await import('../features/reports/connected/ConnectedNoticesPage')
+  ).ConnectedNoticesPage,
+}))
+const LazyConnectedMonitoringPage = lazy(async () => ({
+  default: (
+    await import('../features/monitoring/connected/ConnectedMonitoringPage')
+  ).ConnectedMonitoringPage,
+}))
+const LazyConnectedRiskConfigPage = lazy(async () => ({
+  default: (
+    await import('../features/admin/risk/ConnectedRiskConfigPage')
+  ).ConnectedRiskConfigPage,
+}))
 
 function CapabilityGate({
   module,
@@ -488,6 +518,54 @@ const router = createBrowserRouter([
                             <LazyRelationshipGraphPage />
                           )}
                         </Suspense>
+                      ) : module.id === 'intelligenceRepository' ? (
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedIntelligenceRepositoryPage />
+                          </Suspense>
+                        ) : (
+                          <ModulePlaceholder module={module} />
+                        )
+                      ) : module.id === 'websiteIntel' ? (
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedWebsiteIntelPage />
+                          </Suspense>
+                        ) : (
+                          <ModulePlaceholder module={module} />
+                        )
+                      ) : module.id === 'classifications' ? (
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedClassificationsPage />
+                          </Suspense>
+                        ) : (
+                          <ModulePlaceholder module={module} />
+                        )
+                      ) : module.id === 'notices' ? (
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedNoticesPage />
+                          </Suspense>
+                        ) : (
+                          <ModulePlaceholder module={module} />
+                        )
+                      ) : module.id === 'monitoring' ? (
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedMonitoringPage />
+                          </Suspense>
+                        ) : (
+                          <ModulePlaceholder module={module} />
+                        )
+                      ) : module.id === 'riskConfig' ? (
+                        dataSource === 'api' ? (
+                          <Suspense fallback={<LoadingSpinner />}>
+                            <LazyConnectedRiskConfigPage />
+                          </Suspense>
+                        ) : (
+                          <ModulePlaceholder module={module} />
+                        )
                       ) : module.id === 'investigations' ? (
                         dataSource === 'api' ? (
                           <Suspense fallback={<LoadingSpinner />}>
