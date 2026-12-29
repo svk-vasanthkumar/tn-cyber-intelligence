@@ -19,6 +19,8 @@ from app.api.health import router as health_router
 from app.api.indicators import router as indicator_router
 from app.api.intelligence import router as intelligence_router
 from app.api.investigations import router as investigations_router
+from app.api.monitoring import router as monitoring_router
+from app.api.processing import router as processing_router
 from app.api.reports import router as reports_router
 from app.api.review import router as review_router
 from app.api.uploads import router as upload_router
@@ -36,6 +38,7 @@ from app.core.database import engine
 from app.core.security import BodyLimit, authorize
 from app.core.security import router as auth_router
 from app.services.collector import recover_interrupted_jobs
+from app.services.monitoring import recover_interrupted_monitoring
 from app.services.workflow import recover_interrupted
 
 
@@ -46,12 +49,13 @@ async def lifespan(app: FastAPI):
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
 
     with engine.connect() as conn:
-        if conn.exec_driver_sql("PRAGMA user_version").scalar() != 2:
+        if conn.exec_driver_sql("PRAGMA user_version").scalar() != 3:
             raise RuntimeError("Run python migrate.py before startup")
 
     with Session(engine) as db:
         recover_interrupted(db)
         recover_interrupted_jobs(db)
+        recover_interrupted_monitoring(db)
 
     yield
 
@@ -119,5 +123,7 @@ for router in (
     dashboard_router,
     intelligence_router,
     collection_router,
+    processing_router,
+    monitoring_router,
 ):
     app.include_router(router, prefix=API_PREFIX, dependencies=[Depends(authorize)])
