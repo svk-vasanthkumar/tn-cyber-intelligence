@@ -43,15 +43,21 @@ def extract_complaint_indicators(db: Session, complaint_id: int):
 
     try:
         if to_insert:
-            statement = insert(Indicator).on_conflict_do_nothing(
-                index_elements=[
-                    "complaint_id",
-                    "indicator_type",
-                    "normalized_value",
-                ]
-            )
-            inserted = db.execute(statement, to_insert).rowcount or 0
-            newly_saved = max(0, inserted)
+            for start in range(0, len(to_insert), 100):
+                chunk = to_insert[start : start + 100]
+                statement = (
+                    insert(Indicator)
+                    .values(chunk)
+                    .on_conflict_do_nothing(
+                        index_elements=[
+                            "complaint_id",
+                            "indicator_type",
+                            "normalized_value",
+                        ]
+                    )
+                )
+                inserted = db.execute(statement).rowcount or 0
+                newly_saved += max(0, inserted)
             duplicates += len(to_insert) - newly_saved
 
         complaint.status = "extracted"
