@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import {
   Bar,
   BarChart,
@@ -41,6 +42,19 @@ export function CategoryBarChart({
   const palette = useChartPalette()
   const reducedMotion = useChartReducedMotion()
   const isTamil = i18n.language.startsWith('ta')
+  const [isNarrow, setIsNarrow] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 560px)').matches,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const media = window.matchMedia('(max-width: 560px)')
+    const onChange = (e: MediaQueryListEvent) => setIsNarrow(e.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+
+  const effectiveHorizontal = horizontal || (isNarrow && data.length > 4)
 
   const enriched = data.map((item, idx) => ({
     ...item,
@@ -48,7 +62,7 @@ export function CategoryBarChart({
     fillOpacity: selectedKey && selectedKey !== item.key ? 0.42 : 1,
   }))
 
-  const height = horizontal ? Math.max(248, data.length * 36 + 32) : 248
+  const height = effectiveHorizontal ? Math.max(248, data.length * 36 + 32) : 248
 
   return (
     <ChartCard
@@ -63,9 +77,10 @@ export function CategoryBarChart({
       showPercent
       renderChart={() => (
         <div style={{ width: '100%', height }} role="img" aria-label={title}>
-          <ResponsiveContainer width="100%" height={height}>
-            {horizontal ? (
+          <ResponsiveContainer key={effectiveHorizontal ? 'h' : 'v'} width="100%" height={height}>
+            {effectiveHorizontal ? (
               <BarChart
+                key="horizontal"
                 data={enriched}
                 layout="vertical"
                 margin={{ top: 8, right: 20, left: 4, bottom: 8 }}
@@ -123,6 +138,7 @@ export function CategoryBarChart({
               </BarChart>
             ) : (
               <BarChart
+                key="vertical"
                 data={enriched}
                 margin={{ top: 12, right: 24, left: 0, bottom: isTamil ? 36 : 24 }}
               >
