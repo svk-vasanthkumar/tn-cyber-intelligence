@@ -11,6 +11,11 @@ export const BACKEND_INDICATOR_TYPES = [
   'bitcoin_candidate',
   'social_profile',
   'messaging_link',
+  'instagram_handle',
+  'facebook_profile',
+  'telegram_handle',
+  'whatsapp_link',
+  'payment_link',
 ] as const
 
 export type BackendIndicatorType = (typeof BACKEND_INDICATOR_TYPES)[number]
