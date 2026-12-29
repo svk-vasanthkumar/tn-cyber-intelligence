@@ -88,6 +88,12 @@ class CorrelationAgent:
                 adjacency[first].add(complaint_id)
                 adjacency[complaint_id].add(first)
 
+        # Pre-index correlations by complaint_id to avoid scanning all correlations per cluster
+        by_complaint = defaultdict(list)
+        for idx, correlation in enumerate(correlations):
+            for complaint in correlation["complaints"]:
+                by_complaint[complaint["complaint_id"]].append(idx)
+
         visited = set()
         clusters = []
 
@@ -113,14 +119,10 @@ class CorrelationAgent:
                     adjacency[current] - visited
                 )
 
-            shared = [
-                item
-                for item in correlations
-                if any(
-                    complaint["complaint_id"] in members
-                    for complaint in item["complaints"]
-                )
-            ]
+            shared_indices = set()
+            for member in members:
+                shared_indices.update(by_complaint.get(member, ()))
+            shared = [correlations[idx] for idx in sorted(shared_indices)]
 
             clusters.append({
                 "cluster_id": f"CLUSTER-{min(members):06d}",
