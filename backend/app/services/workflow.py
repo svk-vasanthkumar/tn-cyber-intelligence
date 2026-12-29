@@ -1,16 +1,19 @@
 import logging
+import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from time import monotonic
 from typing import Callable, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.agents.context import Text, analyze, timeout_seconds
 from app.agents.domain import Domain, analyze_domain
-from app.agents.payment import KEYWORDS, Payment, analyze_payment
+from app.agents.payment import KEYWORDS, Payment, analyze_payment, extract_vpas
 from app.agents.website import Website, inspect_site
 from app.core.database import SessionLocal
 from app.models import Complaint
@@ -21,11 +24,162 @@ from app.services.correlation_service import get_correlations
 from app.services.indicator_service import extract_complaint_indicators
 
 log = logging.getLogger(__name__)
-pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="offline")
+POOL_WORKERS = 4
+pool = ThreadPoolExecutor(max_workers=POOL_WORKERS, thread_name_prefix="offline")
+
+
+def _max_investigations() -> int:
+    try:
+        return min(8, max(1, int(os.getenv("TN_MAX_INVESTIGATIONS", "2"))))
+    except ValueError:
+        return 2
+
+
+_RUN_SLOTS = threading.BoundedSemaphore(_max_investigations())
+_TIMED_OUT_LOCK = threading.Lock()
+_TIMED_OUT_WORKERS = 0
+_GRAPH_LOCK = threading.Lock()
+_COMPILED_GRAPH = None
+_CTX: ContextVar[dict | None] = ContextVar("workflow_ctx", default=None)
+
+AGENT_NAMES = (
+    "complaint",
+    "indicators",
+    "correlation",
+    "website",
+    "domain",
+    "payment",
+    "context",
+    "risk",
+    "evidence",
+    "report",
+)
 
 
 class Cursor(TypedDict):
     next: str
+
+
+def _is_running(db: Session, uid: str) -> bool:
+    status = db.scalar(select(Case.status).where(Case.id == uid))
+    return status == "running"
+
+
+def _submit_bounded(action: Callable, limit: float):
+    global _TIMED_OUT_WORKERS
+    with _TIMED_OUT_LOCK:
+        if _TIMED_OUT_WORKERS >= POOL_WORKERS:
+            raise TimeoutError("Executor pool saturated by timed-out tasks")
+    future = pool.submit(action)
+    try:
+        return future.result(timeout=limit)
+    except TimeoutError:
+        if not future.cancel():
+            with _TIMED_OUT_LOCK:
+                _TIMED_OUT_WORKERS += 1
+
+            def _release(_fut) -> None:
+                global _TIMED_OUT_WORKERS
+                with _TIMED_OUT_LOCK:
+                    _TIMED_OUT_WORKERS = max(0, _TIMED_OUT_WORKERS - 1)
+
+            future.add_done_callback(_release)
+        raise
+
+
+def _make_node(name: str) -> Callable[[Cursor], Cursor]:
+    def call(cursor: Cursor) -> Cursor:
+        ctx = _CTX.get()
+        if ctx is None:
+            return {"next": END}
+        db: Session = ctx["db"]
+        uid: str = ctx["uid"]
+        case: Case = ctx["case"]
+        state: dict = ctx["state"]
+        failed: list[str] = ctx["failed"]
+        action: Callable = ctx["actions"][name]
+        advance: Callable[[], str] = ctx["advance"]
+
+        db.expire_all()
+        if case.status != "running":
+            return {"next": END}
+        step = Step(case_id=uid, name=name, status="running")
+        db.add(step)
+        db.commit()
+        start = monotonic()
+        attempt = 1
+        try:
+            if name in {"context", "website", "domain", "payment"}:
+                for attempt in (1, 2):
+                    if attempt == 2 and not _is_running(db, uid):
+                        step.status = "cancelled"
+                        step.attempts = 1
+                        step.elapsed_ms = int((monotonic() - start) * 1000)
+                        db.commit()
+                        return {"next": END}
+                    try:
+                        limit = timeout_seconds() + 8 if name == "context" else 18
+                        value = _submit_bounded(action, limit)
+                        break
+                    except ConnectionError:
+                        if attempt == 2:
+                            raise
+            else:
+                value = action()
+            state[name] = value
+            step.status = "completed"
+        except Exception as exc:
+            db.rollback()
+            step.status = "timeout" if isinstance(exc, TimeoutError) else "failed"
+            failed.append(name)
+            log.warning(
+                "agent_failure case=%s agent=%s type=%s",
+                uid,
+                name,
+                type(exc).__name__,
+            )
+        step.attempts = attempt
+        step.elapsed_ms = int((monotonic() - start) * 1000)
+        case.result = dict(state, failed_agents=failed.copy())
+        db.commit()
+        if name in failed and name in {"complaint", "indicators"}:
+            return {"next": END}
+        return {"next": advance()}
+
+    return call
+
+
+def _get_graph():
+    global _COMPILED_GRAPH
+    if _COMPILED_GRAPH is not None:
+        return _COMPILED_GRAPH
+    with _GRAPH_LOCK:
+        if _COMPILED_GRAPH is None:
+            graph = StateGraph(Cursor)
+            for name in AGENT_NAMES:
+                graph.add_node(name, _make_node(name))
+                graph.add_conditional_edges(name, lambda c: c["next"])
+            graph.add_edge(START, "complaint")
+            _COMPILED_GRAPH = graph.compile()
+    return _COMPILED_GRAPH
+
+
+def recover_interrupted(db: Session) -> int:
+    """Mark stale running investigations left over from an unclean shutdown as failed."""
+    stale = list(db.scalars(select(Case).where(Case.status == "running")))
+    for case in stale:
+        result = dict(case.result or {})
+        failed = list(result.get("failed_agents", []))
+        if "interrupted" not in failed:
+            failed.append("interrupted")
+        result["failed_agents"] = failed
+        result["interrupted"] = True
+        case.result = result
+        case.status = "failed"
+    if stale:
+        db.commit()
+        log.warning("recovered_interrupted_cases count=%d", len(stale))
+    return len(stale)
 
 
 def execute(db: Session, uid: str) -> None:
@@ -43,18 +197,19 @@ def execute(db: Session, uid: str) -> None:
 
     state = dict(case.result)
     fixtures = manifest(db, uid)
-    if any(not intact(f) for f in fixtures):
-        raise ValueError("Invalid input artifact")
-    snapshots = {
-        f.source: f.content.decode() for f in fixtures if f.kind == "synthetic_html"
-    }
-    records = {
-        f.source: Domain.model_validate_json(f.content)
-        for f in fixtures
-        if f.kind == "domain_input"
-    }
+    snapshots: dict[str, str] = {}
+    records: dict[str, Domain] = {}
+    for f in fixtures:
+        if not intact(f):
+            db.expire(f, ["content"])
+            raise ValueError("Invalid input artifact")
+        if f.kind == "synthetic_html":
+            snapshots[f.source] = f.content.decode()
+        elif f.kind == "domain_input":
+            records[f.source] = Domain.model_validate_json(f.content)
+        db.expire(f, ["content"])
     state["input_evidence"] = [f.id for f in fixtures]
-    failed = []
+    failed: list[str] = []
 
     def complaint() -> dict:
         row = ComplaintResponse.model_validate(db.get(Complaint, cid))
@@ -67,11 +222,7 @@ def execute(db: Session, uid: str) -> None:
         ]
 
     def links() -> list:
-        return [
-            g
-            for g in get_correlations(db)
-            if any(c["complaint_id"] == cid for c in g["complaints"])
-        ]
+        return get_correlations(db, complaint_id=cid)
 
     def values(*kinds: str) -> list[str]:
         return [x["value"] for x in state["indicators"] if x["indicator_type"] in kinds]
@@ -91,16 +242,34 @@ def execute(db: Session, uid: str) -> None:
             for h in values("domain", "ip_address")[:50]
         ]
 
+    def _website_payment_signals() -> tuple[list[str], list[str]]:
+        forms = [
+            w["normalized_url"]
+            for w in state.get("website", [])
+            if "payment_form" in w.get("flags", [])
+        ]
+        snapshot_chunks = [
+            snapshots[u] for u in values("url")[:50] if u in snapshots
+        ]
+        return forms, snapshot_chunks
+
     def payment() -> dict:
-        result = analyze_payment(Payment(text=text())).model_dump(mode="json")
+        forms, snapshot_chunks = _website_payment_signals()
+        combined = text()
+        if snapshot_chunks:
+            combined = (combined + "\n" + "\n".join(snapshot_chunks))[:50000]
+        result = analyze_payment(Payment(text=combined)).model_dump(mode="json")
         shared = [
             x["normalized_value"]
             for x in state.get("correlation", [])
             if x["indicator_type"] in ("upi", "bitcoin_candidate", "ethereum_candidate")
         ]
         result["shared"] = shared
+        result["website_payment_forms"] = forms
         if shared:
             result["flags"].append("shared_payment")
+        if forms and "website_payment_form" not in result["flags"]:
+            result["flags"].append("website_payment_form")
         return result
 
     actions = {
@@ -121,7 +290,7 @@ def execute(db: Session, uid: str) -> None:
     from app.services.reports import summarize
 
     actions["report"] = lambda: summarize(db, uid, state)
-    queue = list(actions)
+    queue = list(AGENT_NAMES[1:])
 
     def advance() -> str:
         while queue:
@@ -130,11 +299,19 @@ def execute(db: Session, uid: str) -> None:
                 continue
             if name == "domain" and not values("domain", "ip_address"):
                 continue
-            if name == "payment" and not (
-                values("upi", "bitcoin_candidate", "ethereum_candidate")
-                or KEYWORDS.search(text())
-            ):
-                continue
+            if name == "payment":
+                forms, snapshot_chunks = _website_payment_signals()
+                has_snapshot_pay = any(
+                    KEYWORDS.search(s) or ("@" in s and extract_vpas(s))
+                    for s in snapshot_chunks
+                )
+                if not (
+                    values("upi", "bitcoin_candidate", "ethereum_candidate")
+                    or KEYWORDS.search(text())
+                    or forms
+                    or has_snapshot_pay
+                ):
+                    continue
             if name in ("website", "domain"):
                 kinds = ("url",) if name == "website" else ("domain", "ip_address")
                 if len(values(*kinds)) > 50:
@@ -142,57 +319,23 @@ def execute(db: Session, uid: str) -> None:
             return name
         return END
 
-    def node(name: str, action: Callable) -> Callable:
-        def call(cursor: Cursor) -> Cursor:
-            db.expire_all()
-            if case.status != "running":
-                return {"next": END}
-            step = Step(case_id=uid, name=name, status="running")
-            db.add(step)
-            db.commit()
-            start = monotonic()
-            attempt = 1
-            try:
-                if name in {"context", "website", "domain", "payment"}:
-                    for attempt in (1, 2):
-                        try:
-                            limit = timeout_seconds() + 8 if name == "context" else 18
-                            value = pool.submit(action).result(timeout=limit)
-                            break
-                        except ConnectionError:
-                            if attempt == 2:
-                                raise
-                else:
-                    value = action()
-                state[name] = value
-                step.status = "completed"
-            except Exception as exc:
-                db.rollback()
-                step.status = "timeout" if isinstance(exc, TimeoutError) else "failed"
-                failed.append(name)
-                log.warning(
-                    "agent_failure case=%s agent=%s type=%s",
-                    uid,
-                    name,
-                    type(exc).__name__,
-                )
-            step.attempts = attempt
-            step.elapsed_ms = int((monotonic() - start) * 1000)
-            case.result = dict(state, failed_agents=failed.copy())
-            db.commit()
-            if name in failed and name in {"complaint", "indicators"}:
-                return {"next": END}
-            return {"next": advance()}
+    token = _CTX.set(
+        {
+            "db": db,
+            "uid": uid,
+            "case": case,
+            "state": state,
+            "failed": failed,
+            "actions": actions,
+            "advance": advance,
+        }
+    )
+    try:
+        with tracing_context(enabled=False):
+            _get_graph().invoke({"next": "complaint"})
+    finally:
+        _CTX.reset(token)
 
-        return call
-
-    graph = StateGraph(Cursor)
-    for name, action in actions.items():
-        graph.add_node(name, node(name, action))
-        graph.add_conditional_edges(name, lambda c: c["next"])
-    graph.add_edge(START, advance())
-    with tracing_context(enabled=False):
-        graph.compile().invoke({"next": "complaint"})
     status = (
         "failed"
         if {"complaint", "indicators"} & set(failed)
@@ -207,15 +350,22 @@ def execute(db: Session, uid: str) -> None:
 
 
 def run(uid: str) -> None:
-    with SessionLocal() as db:
-        try:
-            execute(db, uid)
-        except Exception as exc:
-            db.rollback()
-            log.error("workflow_failure case=%s type=%s", uid, type(exc).__name__)
-            db.execute(
-                update(Case)
-                .where(Case.id == uid, Case.status.in_(["running", "queued"]))
-                .values(status="failed")
-            )
-            db.commit()
+    while not _RUN_SLOTS.acquire(timeout=0.5):
+        with SessionLocal() as check_db:
+            if check_db.scalar(select(Case.status).where(Case.id == uid)) != "queued":
+                return
+    try:
+        with SessionLocal() as db:
+            try:
+                execute(db, uid)
+            except Exception as exc:
+                db.rollback()
+                log.error("workflow_failure case=%s type=%s", uid, type(exc).__name__)
+                db.execute(
+                    update(Case)
+                    .where(Case.id == uid, Case.status.in_(["running", "queued"]))
+                    .values(status="failed")
+                )
+                db.commit()
+    finally:
+        _RUN_SLOTS.release()
