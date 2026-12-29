@@ -26,6 +26,19 @@ const shortcuts = {
   analyst: [['/intelligence/correlation', 'shell.clusters'], ['/reports', 'shell.reports']],
 }
 
+const ACRONYMS = new Set(['upi', 'url', 'ip', 'dns', 'tls', 'html', 'qr', 'kyc', 'btc', 'eth', 'pdf'])
+function humanizeEnumKey(raw: string): string {
+  return raw
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((part) => {
+      const lower = part.toLowerCase()
+      if (ACRONYMS.has(lower)) return lower.toUpperCase()
+      return lower.charAt(0).toUpperCase() + lower.slice(1)
+    })
+    .join(' ')
+}
+
 export function ConnectedDashboard() {
   const { t, i18n } = useTranslation()
   const officer = useAuth((state) => state.officer)
@@ -61,6 +74,11 @@ export function ConnectedDashboard() {
     ...(role !== 'analyst' ? { evidenceTypes: stats.evidenceTypes } : {}),
     ...(role === 'administrator' ? { agents: stats.agents } : {}),
   } : {}
+  const statusText = health.errorKey
+    ? t(health.errorKey)
+    : health.data?.status
+      ? t(`phase57.statuses.${health.data.status.toLowerCase()}`, { defaultValue: humanizeEnumKey(health.data.status) })
+      : t('phase57.unreported')
 
   return <div className="dash-root">
     <PageHeader title={t('shell.dashboard')} description={t('auth.roles.' + role)}>
@@ -71,17 +89,22 @@ export function ConnectedDashboard() {
           health.reload()
         }}>{t('phase57.refresh')}</button>
     </PageHeader>
-    {officer && <p>{officer.username}</p>}
     <div className="row">
       {shortcuts[role].map(([path, label]) => <Link key={path} className="btn outline" to={path}>{t(label)}</Link>)}
     </div>
-    <label>{t('phase57.since')} <input type="date" value={since} onChange={(event) => setSince(event.target.value)} /></label>
+    <div className="row" style={{ alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+      <div className="field" style={{ maxWidth: '16rem' }}>
+        <label htmlFor="dash-since">{t('phase57.since')}</label>
+        <input id="dash-since" type="date" value={since} onChange={(event) => setSince(event.target.value)} />
+      </div>
+      <div className="stack" style={{ gap: '0.25rem', textAlign: 'right' }}>
+        {summary.updatedAt && <small>{t('phase57.lastRefresh')}: <time dateTime={summary.updatedAt}>
+          {formatIstDateTime(summary.updatedAt, i18n.language)}</time></small>}
+        {role === 'administrator' && <small>{t('phase57.backendStatus')}: <strong>{statusText}</strong></small>}
+      </div>
+    </div>
     {summary.loading && <p role="status">{t('phase57.loading')}</p>}
     {summary.errorKey && <p role="alert">{t(summary.errorKey)} {stats && t('phase57.stale')}</p>}
-    {summary.updatedAt && <p>{t('phase57.lastRefresh')} <time dateTime={summary.updatedAt}>
-      {formatIstDateTime(summary.updatedAt, i18n.language)}</time></p>}
-    {role === 'administrator' && <p>{t('phase57.backendStatus')} {health.errorKey
-      ? t(health.errorKey) : health.data?.status ?? t('phase57.unreported')}</p>}
     {stats && <>
       <div className="dash-stats-grid">
         {Object.entries(metrics).map(([key, value]) => <DashboardStatCard key={key}
@@ -92,7 +115,11 @@ export function ConnectedDashboard() {
         <div className="dash-charts-grid">
           {Object.entries(distributions).map(([key, counts]) => <CategoryBarChart key={key}
             title={t('phase57.metrics.' + key)} labelHeader={t('phase57.group')}
-            data={Object.entries(counts).map(([key, value]) => ({ key, label: key, value }))} />)}
+            data={Object.entries(counts).map(([entryKey, value]) => ({
+              key: entryKey,
+              label: humanizeEnumKey(entryKey),
+              value,
+            }))} />)}
         </div>
       </section>
     </>}
@@ -103,8 +130,9 @@ export function ConnectedDashboard() {
       {recent.errorKey && <p role="alert">{t(recent.errorKey)} {recent.data && t('phase57.stale')}</p>}
       {recent.data && (recent.data.items.length ? <ul className="stack">
         {recent.data.items.map((item) => <li key={item.id}>
-          <Link to={`${role === 'reviewer' ? '/reviews' : '/investigations'}/${encodeURIComponent(item.id)}`}>{item.id}</Link>
-          {' · '}{item.status}{' · '}{item.reviewStatus}
+          <Link to={`${role === 'reviewer' ? '/reviews' : '/investigations'}/${encodeURIComponent(item.id)}`} className="conn-mono">{item.id.slice(0, 12)}…</Link>
+          {' · '}{t('apiInvestigations.statuses.' + item.status, { defaultValue: humanizeEnumKey(item.status) })}
+          {' · '}{humanizeEnumKey(item.reviewStatus)}
         </li>)}
       </ul> : <p>{t('dashboard.noChartData')}</p>)}
     </section>}
