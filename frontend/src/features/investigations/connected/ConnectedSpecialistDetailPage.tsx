@@ -92,22 +92,97 @@ export function ConnectedSpecialistDetailPage({
       )}
 
       {!loading && !errorKey && bundle && kind === 'payment' && (
-        !bundle.payment ? (
+        !bundle.payment && !bundle.paymentRisk ? (
           <Alert tone="info">{t('apiSpecialists.emptySection')}</Alert>
         ) : (
-          <Card className="shell-panel stack">
-            <Alert tone="warning">{t('apiSpecialists.paymentOwnershipNotice')}</Alert>
-            <dl className="conn-kv">
-              <div><dt>{t('apiSpecialists.colSource')}</dt><dd>{bundle.payment.source}</dd></div>
-              <div><dt>{t('apiSpecialists.colUriCount')}</dt><dd>{bundle.payment.uriCount}</dd></div>
-              <div><dt>{t('apiSpecialists.colOwnership')}</dt><dd>{t('apiSpecialists.notVerified')}</dd></div>
-              <div><dt>{t('apiSpecialists.colShared')}</dt><dd className="conn-mono">{bundle.payment.shared.length ? bundle.payment.shared.map(defangApiIndicator).join(', ') : '—'}</dd></div>
-            </dl>
-            <p><strong>{t('apiSpecialists.colIdentifiers')}:</strong> {Object.keys(bundle.payment.identifiers).length ? Object.entries(bundle.payment.identifiers).map(([v, p]) => `${defangApiIndicator(v)} (${p})`).join(', ') : '—'}</p>
-            <p><strong>{t('apiSpecialists.colWallets')}:</strong> {Object.keys(bundle.payment.walletChecks).length ? Object.entries(bundle.payment.walletChecks).map(([w, s]) => `${w} (${s})`).join(', ') : '—'}</p>
-            <p><strong>{t('apiSpecialists.colFlags')}:</strong> {bundle.payment.flags.length ? bundle.payment.flags.join(', ') : '—'}</p>
-            <p><strong>{t('apiSpecialists.colUnknown')}:</strong> {bundle.payment.unknown.length ? bundle.payment.unknown.join(', ') : '—'}</p>
-          </Card>
+          <>
+            {bundle.payment && (
+              <Card className="shell-panel stack">
+                <h2>{t('v3.payment.observedHeading')}</h2>
+                <Alert tone="warning">{t('apiSpecialists.paymentOwnershipNotice')}</Alert>
+                <dl className="conn-kv">
+                  <div><dt>{t('apiSpecialists.colSource')}</dt><dd>{bundle.payment.source}</dd></div>
+                  <div><dt>{t('apiSpecialists.colUriCount')}</dt><dd>{bundle.payment.uriCount}</dd></div>
+                  <div><dt>{t('apiSpecialists.colOwnership')}</dt><dd>{t('apiSpecialists.notVerified')}</dd></div>
+                  <div><dt>{t('v3.payment.methodsLabel')}</dt><dd>{bundle.payment.paymentMethods.length ? bundle.payment.paymentMethods.join(', ') : '—'}</dd></div>
+                  <div><dt>{t('v3.payment.gatewaysLabel')}</dt><dd className="conn-mono">{bundle.payment.gatewayDomains.length ? bundle.payment.gatewayDomains.map(defangApiIndicator).join(', ') : '—'}</dd></div>
+                  <div><dt>{t('v3.payment.beneficiariesLabel')}</dt><dd>{bundle.payment.beneficiaries.length ? bundle.payment.beneficiaries.join(', ') : '—'}</dd></div>
+                  <div><dt>{t('apiSpecialists.colShared')}</dt><dd className="conn-mono">{bundle.payment.shared.length ? bundle.payment.shared.map(defangApiIndicator).join(', ') : '—'}</dd></div>
+                </dl>
+                <p><strong>{t('apiSpecialists.colIdentifiers')}:</strong> {Object.keys(bundle.payment.identifiers).length ? Object.entries(bundle.payment.identifiers).map(([v, p]) => `${defangApiIndicator(v)} (${p})`).join(', ') : '—'}</p>
+                <p><strong>{t('apiSpecialists.colWallets')}:</strong> {Object.keys(bundle.payment.walletChecks).length ? Object.entries(bundle.payment.walletChecks).map(([w, s]) => `${w} (${s})`).join(', ') : '—'}</p>
+                {bundle.payment.observedEvidence.length > 0 && (
+                  <p><strong>{t('v3.payment.observedEvidenceLabel')}:</strong> {bundle.payment.observedEvidence.join(' · ')}</p>
+                )}
+                {bundle.payment.suspectedFindings.length > 0 && (
+                  <p><strong>{t('v3.payment.suspectedFindingsLabel')}:</strong> {bundle.payment.suspectedFindings.join(' · ')}</p>
+                )}
+                <p><strong>{t('apiSpecialists.colFlags')}:</strong> {bundle.payment.flags.length ? bundle.payment.flags.join(', ') : '—'}</p>
+                <p><strong>{t('apiSpecialists.colUnknown')}:</strong> {bundle.payment.unknown.length ? bundle.payment.unknown.join(', ') : '—'}</p>
+              </Card>
+            )}
+            {bundle.paymentRisk && (
+              <Card className="shell-panel stack">
+                <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <h2>{t('v3.payment.riskHeading')}</h2>
+                  <span
+                    className="conn-badge"
+                    style={{
+                      ['--tone' as string]:
+                        bundle.paymentRisk.paymentRiskLevel === 'Critical' ||
+                        bundle.paymentRisk.paymentRiskLevel === 'High'
+                          ? 'var(--error)'
+                          : bundle.paymentRisk.paymentRiskLevel === 'Medium'
+                            ? 'var(--warning)'
+                            : 'var(--success)',
+                    }}
+                  >
+                    {bundle.paymentRisk.paymentRiskPct}% · {bundle.paymentRisk.paymentRiskLevel}
+                  </span>
+                </div>
+                {bundle.paymentRisk.interpretation && (
+                  <Alert tone="info">{bundle.paymentRisk.interpretation}</Alert>
+                )}
+                <dl className="conn-kv">
+                  <div><dt>{t('v3.payment.riskPctLabel')}</dt><dd>{bundle.paymentRisk.paymentRiskPct}%</dd></div>
+                  <div><dt>{t('v3.payment.flagCountLabel')}</dt><dd>{bundle.paymentRisk.redFlagCount} / {bundle.paymentRisk.applicableCriteria}</dd></div>
+                  <div><dt>{t('v3.payment.beneficiaryVisibilityLabel')}</dt><dd>{bundle.paymentRisk.beneficiaryVisibility}</dd></div>
+                  <div><dt>{t('v3.payment.anonymousLabel')}</dt><dd>{bundle.paymentRisk.anonymousPayment ? t('yes') : t('no')}</dd></div>
+                  <div><dt>{t('v3.payment.suspiciousLabel')}</dt><dd>{bundle.paymentRisk.suspiciousPayment ? t('yes') : t('no')}</dd></div>
+                  <div><dt>{t('v3.payment.gatewayStatusLabel')}</dt><dd>{bundle.paymentRisk.gatewayVerificationStatus}</dd></div>
+                  <div><dt>{t('v3.payment.configVersionLabel')}</dt><dd className="conn-mono">{bundle.paymentRisk.scoringConfigVersion ?? 'default'}</dd></div>
+                  <div><dt>{t('v3.payment.humanVerificationLabel')}</dt><dd>{bundle.paymentRisk.humanVerificationStatus}</dd></div>
+                </dl>
+                <h3>{t('v3.payment.redFlagsHeading', { count: bundle.paymentRisk.redFlags.length })}</h3>
+                {bundle.paymentRisk.redFlags.length === 0 ? (
+                  <p>{t('v3.payment.noRedFlags')}</p>
+                ) : (
+                  <div className="table-wrap" role="region" aria-label={t('v3.payment.redFlagsHeading', { count: bundle.paymentRisk.redFlags.length })} tabIndex={0}>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">{t('v3.payment.colFlag')}</th>
+                          <th scope="col">{t('v3.payment.colReason')}</th>
+                          <th scope="col">{t('v3.payment.colWeight')}</th>
+                          <th scope="col">{t('v3.payment.colEvidence')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {bundle.paymentRisk.redFlags.map((flag) => (
+                          <tr key={flag.code}>
+                            <td className="conn-mono">{flag.code}</td>
+                            <td>{flag.reason}</td>
+                            <td>{flag.weight}</td>
+                            <td style={{ overflowWrap: 'anywhere' }}>{flag.evidence ?? '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            )}
+          </>
         )
       )}
 
