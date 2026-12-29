@@ -22,6 +22,7 @@ export interface ApiComplaint {
   readonly source: string
   readonly category: string | null
   readonly status: BackendComplaintStatus
+  readonly sourceMetadata: Record<string, unknown> | null
   readonly createdAt: string
 }
 
@@ -47,6 +48,7 @@ export function mapBackendComplaintDto(dto: BackendComplaintDto): ApiComplaint {
     source: dto.source,
     category: dto.category,
     status: dto.status,
+    sourceMetadata: dto.source_metadata,
     createdAt: dto.created_at,
   }
 }
