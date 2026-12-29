@@ -34,6 +34,7 @@ class ComplaintResponse(ComplaintCreate):
 
     id: int
     status: str
+    source_metadata: dict | None = None
     created_at: datetime
 
 
