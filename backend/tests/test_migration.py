@@ -37,7 +37,7 @@ class Migration(unittest.TestCase):
             p = Path(tmp) / "fresh.db"
             migrate(p)
             c = sqlite3.connect(p)
-            self.assertEqual(c.execute("pragma user_version").fetchone()[0], 2)
+            self.assertEqual(c.execute("pragma user_version").fetchone()[0], 3)
             self.assertTrue(
                 any(row[2] for row in c.execute("pragma index_list(indicators)"))
             )
@@ -53,6 +53,15 @@ class Migration(unittest.TestCase):
                 "intelligence_cache",
                 "infrastructure_relations",
                 "collection_jobs",
+                "scoring_configs",
+                "website_intelligence",
+                "classification_records",
+                "review_actions",
+                "notice_templates",
+                "draft_notices",
+                "monitoring_targets",
+                "monitoring_snapshots",
+                "monitoring_alerts",
             ):
                 self.assertIn(expected, tables)
             c.close()
@@ -61,7 +70,7 @@ class Migration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "v1.db"
             migrate(p)
-            # Simulate an existing v1 database without source_metadata column
+            # Simulate an existing v1 database upgraded to v3
             c = sqlite3.connect(p)
             c.execute("PRAGMA user_version=1")
             c.execute("INSERT INTO complaints (complaint_ref, description, source, status, created_at) VALUES ('V1-001', 'Legacy v1 record', 'manual', 'pending', '2026-01-01 00:00:00')")
@@ -70,7 +79,7 @@ class Migration(unittest.TestCase):
             backup = migrate(p)
             self.assertIsNotNone(backup)
             c = sqlite3.connect(p)
-            self.assertEqual(c.execute("pragma user_version").fetchone()[0], 2)
+            self.assertEqual(c.execute("pragma user_version").fetchone()[0], 3)
             self.assertEqual(
                 c.execute("select complaint_ref from complaints").fetchone()[0],
                 "V1-001",
