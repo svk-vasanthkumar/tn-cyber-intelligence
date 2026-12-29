@@ -103,7 +103,9 @@ def analyze_domain(data: Domain) -> DomainResult:
                 flags.append("deep_host")
         if data.rdap.ldhName and address(data.rdap.ldhName) not in (parent, host):
             raise ValueError
-        records = {k.upper(): v for k, v in data.dns.items()}
+        records: dict[str, list[str]] = {}
+        for k, v in data.dns.items():
+            records.setdefault(k.upper(), []).extend(v)
         if (
             records.keys() - {"A", "AAAA", "NS", "CNAME"}
             or sum(map(len, records.values())) > 200
@@ -166,6 +168,8 @@ def analyze_domain(data: Domain) -> DomainResult:
 
 @router.post("/infrastructure")
 def relationships(items: list[Domain]) -> dict[str, list[str]]:
+    if len(items) > 100:
+        raise HTTPException(422, "Maximum 100 domains per infrastructure request")
     groups = {}
     for item in items:
         r = analyze_domain(item)
