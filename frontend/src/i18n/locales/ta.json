@@ -3307,5 +3307,13 @@
     "openCase": "திற",
     "savedEvidenceHeading": "சேமித்த ஆதாரக் கோப்புகள்",
     "itemCount": "{{count}} கோப்புகள்"
+  },
+  "noticesExtra": {
+    "pasteId": "அடையாள எண்ணால் திற",
+    "idPlaceholder": "வகைப்பாடு எண்",
+    "useId": "பயன்படுத்து"
+  },
+  "riskExtra": {
+    "jumpComplaint": "புகார் எண் திற #"
   }
 }
