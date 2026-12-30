@@ -134,6 +134,48 @@ try {
         indicators: [],
       })
     }
+    if (path === '/api/v1/uploads/complaints/preview' && method === 'POST') {
+      return json(200, {
+        filename: 'batch.csv',
+        file_size: 120,
+        total_records: 2,
+        valid_count: 1,
+        invalid_count: 0,
+        duplicate_count: 1,
+        duplicate_existing: 1,
+        duplicate_in_file: 0,
+        detected_columns: ['complaint_ref', 'description'],
+        column_mapping: [
+          { source_column: 'complaint_ref', target_field: 'complaint_ref', status: 'mapped' },
+          { source_column: 'description', target_field: 'description', status: 'mapped' },
+        ],
+        rows: [
+          {
+            row: 2,
+            complaint_ref: 'UP-1',
+            description_preview: 'Uploaded synthetic narrative text',
+            description_length: 33,
+            source: 'bulk_upload',
+            category: null,
+            status: 'valid',
+            duplicate_source: null,
+            errors: [],
+          },
+          {
+            row: 3,
+            complaint_ref: 'TN-API-001',
+            description_preview: 'Duplicate synthetic narrative text',
+            description_length: 34,
+            source: 'bulk_upload',
+            category: null,
+            status: 'duplicate',
+            duplicate_source: 'database',
+            errors: ['Duplicate complaint reference (already exists in database)'],
+          },
+        ],
+        errors: [{ row: 3, complaint_ref: 'TN-API-001', reason: 'Duplicate complaint reference (already exists in database)' }],
+      })
+    }
     if (path === '/api/v1/uploads/complaints' && method === 'POST') {
       return json(200, {
         filename: 'batch.csv',
@@ -141,7 +183,10 @@ try {
         imported: 1,
         duplicates: 1,
         invalid: 0,
-        errors: [{ row: 3, complaint_ref: 'TN-API-001', reason: 'Duplicate complaint reference' }],
+        skipped: 1,
+        duplicate_existing: 1,
+        duplicate_in_file: 0,
+        errors: [{ row: 3, complaint_ref: 'TN-API-001', reason: 'Duplicate complaint reference (already exists in database)' }],
       })
     }
     return json(404, { detail: 'Unhandled fixture route: ' + path })
@@ -164,11 +209,11 @@ try {
 
   // Create form: duplicate 409 then success
   await page.getByRole('link', { name: 'New Complaint' }).first().click()
-  await page.locator('#api-complaint-ref').fill('DUP-REF')
-  await page.locator('#api-complaint-description').fill('Synthetic duplicate complaint narrative for testing.')
+  await page.getByLabel(/Complaint reference/).fill('DUP-REF')
+  await page.getByLabel(/Complaint description/).fill('Synthetic duplicate complaint narrative for testing.')
   await page.getByRole('button', { name: 'Register complaint' }).click()
   await page.getByText(/same complaint reference already exists/i).waitFor()
-  await page.locator('#api-complaint-ref').fill('TN-API-003')
+  await page.getByLabel(/Complaint reference/).fill('TN-API-003')
   await page.getByRole('button', { name: 'Register complaint' }).click()
   await page.getByRole('heading', { name: 'TN-API-003', level: 1 }).waitFor()
 
@@ -181,19 +226,20 @@ try {
     window.history.pushState({}, '', '/complaints/2/edit')
     window.dispatchEvent(new PopStateEvent('popstate'))
   })
-  await page.getByText(/Complaint editing is not supported/i).waitFor()
+  await page.getByText(/read-only to preserve intake integrity/i).waitFor()
 
-  // Bulk import flow (SPA navigation keeps memory-only token)
+  // Bulk import 4-stage flow (SPA navigation keeps memory-only token)
   await page.locator('a[href="/complaints/import"]').first().click()
   await page.locator('#api-upload-file').setInputFiles({
     name: 'batch.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from('complaint_ref,description\nUP-1,Uploaded synthetic narrative text\nTN-API-001,Duplicate synthetic narrative text\n'),
   })
-  await page.getByText('Client-side read-only preview').waitFor()
-  await page.getByRole('button', { name: 'Upload to backend' }).click()
-  await page.getByText('Server import result').waitFor()
-  await page.getByText('batch.csv').waitFor()
+  await page.getByText(/Read-only validation preview/i).waitFor()
+  await page.getByRole('button', { name: 'Continue to confirm' }).click()
+  await page.getByRole('button', { name: /Import 1 complaint/i }).click()
+  await page.getByText('Import complete').waitFor()
+  await page.getByText(/batch\.csv/).waitFor()
 
   // Dark Tamil 115% + responsive widths
   await page.evaluate(() => {
