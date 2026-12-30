@@ -8,7 +8,15 @@ import { apiErrorTranslationKey } from '../../complaints/connected/apiErrorText'
 import { Alert, Card } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import '../../../styles/connection.css'
+
+const ADMIN_TABS = [
+  { to: '/admin/officers', labelKey: 'shell.officers', exact: true },
+  { to: '/admin/audit', labelKey: 'shell.audit' },
+  { to: '/admin/system', labelKey: 'shell.systemStatus' },
+  { to: '/admin/risk-config', labelKey: 'dashSimple.actions.riskConfig' },
+]
 
 export function ConnectedRiskConfigPage() {
   const { t, i18n } = useTranslation()
@@ -130,6 +138,7 @@ export function ConnectedRiskConfigPage() {
       </PageHeader>
 
       <Alert tone="warning">{t('v3.riskConfig.versioningNotice')}</Alert>
+      <SectionTabs items={ADMIN_TABS} />
 
       <Card className="shell-panel stack">
         <h2>{t('v3.riskConfig.createHeading')}</h2>
