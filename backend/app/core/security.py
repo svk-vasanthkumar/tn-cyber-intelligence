@@ -9,10 +9,10 @@ from typing import Annotated, Literal
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, SecretStr
-from sqlalchemy import delete, select
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from starlette.responses import JSONResponse
 
@@ -47,6 +47,35 @@ class SessionInfo(BaseModel):
     token_type: str = "bearer"
     expires_at: datetime
     role: Role
+
+
+class OfficerSummary(BaseModel):
+    username: str
+    role: Role
+    active: bool
+    active_sessions: int = 0
+
+
+class OfficerListResponse(BaseModel):
+    total: int
+    active_admins: int
+    items: list[OfficerSummary]
+
+
+class OfficerUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Role | None = None
+    active: bool | None = None
+
+
+class PasswordReset(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: SecretStr = Field(min_length=14, max_length=256)
+
+
+class PasswordResetResponse(BaseModel):
+    username: str
+    sessions_revoked: int
 
 
 def enroll(db: Session, data: NewOfficer, actor: str) -> None:
@@ -170,6 +199,167 @@ def authorize(
         db.add(Audit(actor=officer.username, action="access", target=endpoint))
         db.commit()
     return officer
+
+
+def _active_session_counts(db: Session, usernames: list[str]) -> dict[str, int]:
+    if not usernames:
+        return {}
+    rows = db.execute(
+        select(Token.username, func.count())
+        .where(Token.username.in_(usernames), Token.expires_at > now())
+        .group_by(Token.username)
+    ).all()
+    return {name: int(cnt) for name, cnt in rows}
+
+
+def _count_active_admins(db: Session) -> int:
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(Officer)
+            .where(Officer.role == "administrator", Officer.active.is_(True))
+        )
+        or 0
+    )
+
+
+def _to_officer_summary(officer: Officer, counts: dict[str, int]) -> OfficerSummary:
+    return OfficerSummary(
+        username=officer.username,
+        role=officer.role,
+        active=bool(officer.active),
+        active_sessions=counts.get(officer.username, 0),
+    )
+
+
+@router.get("/officers", response_model=OfficerListResponse)
+@access()
+def list_officers(
+    q: str | None = Query(default=None, max_length=64),
+    role: Role | None = None,
+    active: bool | None = None,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    actor: Officer = Depends(authorize),
+    db: Session = Depends(get_db),
+) -> OfficerListResponse:
+    filters = []
+    if q and q.strip():
+        pattern = f"%{q.strip().lower()}%"
+        filters.append(func.lower(Officer.username).like(pattern))
+    if role is not None:
+        filters.append(Officer.role == role)
+    if active is not None:
+        filters.append(Officer.active.is_(active))
+    total = int(
+        db.scalar(select(func.count()).select_from(Officer).where(*filters)) or 0
+    )
+    officers = list(
+        db.scalars(
+            select(Officer)
+            .where(*filters)
+            .order_by(Officer.username.asc())
+            .offset(skip)
+            .limit(limit)
+        ).all()
+    )
+    counts = _active_session_counts(db, [o.username for o in officers])
+    return OfficerListResponse(
+        total=total,
+        active_admins=_count_active_admins(db),
+        items=[_to_officer_summary(o, counts) for o in officers],
+    )
+
+
+@router.get("/officers/{username}", response_model=OfficerSummary)
+@access()
+def get_officer(
+    username: Username,
+    actor: Officer = Depends(authorize),
+    db: Session = Depends(get_db),
+) -> OfficerSummary:
+    officer = db.get(Officer, username)
+    if not officer:
+        raise HTTPException(404, "Officer not found")
+    counts = _active_session_counts(db, [officer.username])
+    return _to_officer_summary(officer, counts)
+
+
+@router.patch("/officers/{username}", response_model=OfficerSummary)
+@access()
+def update_officer(
+    username: Username,
+    data: OfficerUpdate,
+    actor: Officer = Depends(authorize),
+    db: Session = Depends(get_db),
+) -> OfficerSummary:
+    if data.role is None and data.active is None:
+        raise HTTPException(422, "Provide a role or status update")
+    officer = db.get(Officer, username)
+    if not officer:
+        raise HTTPException(404, "Officer not found")
+
+    if username == actor.username:
+        if data.active is False:
+            raise HTTPException(409, "You cannot deactivate your own account")
+        if data.role is not None and data.role != "administrator":
+            raise HTTPException(409, "You cannot remove your own administrator role")
+
+    removing_admin = (
+        officer.role == "administrator"
+        and bool(officer.active)
+        and (
+            data.active is False
+            or (data.role is not None and data.role != "administrator")
+        )
+    )
+    if removing_admin and _count_active_admins(db) <= 1:
+        raise HTTPException(409, "At least one active administrator account is required")
+
+    revoke_sessions = False
+    if data.role is not None and data.role != officer.role:
+        officer.role = data.role
+        revoke_sessions = True
+        db.add(Audit(actor=actor.username, action="update_role_" + data.role, target=username))
+    if data.active is not None and data.active != bool(officer.active):
+        officer.active = data.active
+        if not data.active:
+            revoke_sessions = True
+        db.add(
+            Audit(
+                actor=actor.username,
+                action="activate_officer" if data.active else "deactivate_officer",
+                target=username,
+            )
+        )
+    if revoke_sessions:
+        db.execute(delete(Token).where(Token.username == username))
+    db.commit()
+    db.refresh(officer)
+    counts = _active_session_counts(db, [officer.username])
+    return _to_officer_summary(officer, counts)
+
+
+@router.post("/officers/{username}/reset-password", response_model=PasswordResetResponse)
+@access()
+def reset_officer_password(
+    username: Username,
+    data: PasswordReset,
+    actor: Officer = Depends(authorize),
+    db: Session = Depends(get_db),
+) -> PasswordResetResponse:
+    officer = db.get(Officer, username)
+    if not officer:
+        raise HTTPException(404, "Officer not found")
+    raw_password = data.password.get_secret_value()
+    if len(raw_password.strip()) < 14:
+        raise HTTPException(422, "Choose a longer passphrase")
+    officer.password_hash = hasher.hash(raw_password)
+    result = db.execute(delete(Token).where(Token.username == username))
+    revoked = int(result.rowcount or 0)
+    db.add(Audit(actor=actor.username, action="reset_password", target=username))
+    db.commit()
+    return PasswordResetResponse(username=username, sessions_revoked=revoked)
 
 
 @router.post("/officers", status_code=201)
