@@ -31,6 +31,8 @@ export function ConnectedNoticesPage() {
   const canDraft = role === 'administrator' || role === 'investigator' || role === 'reviewer'
 
   const [skip, setSkip] = useState(0)
+  const [clsSkip, setClsSkip] = useState(0)
+  const [manualClsId, setManualClsId] = useState('')
   const [clsId, setClsId] = useState('')
   const [tplCode, setTplCode] = useState('')
   const [remarks, setRemarks] = useState('')
@@ -51,8 +53,8 @@ export function ConnectedNoticesPage() {
     canDraft,
   )
   const verifiedQuery = useApiQuery(
-    'verified-cls-for-notices',
-    (signal) => apiProcessing.listClassifications({ limit: 100 }, signal),
+    `verified-cls-for-notices:${clsSkip}`,
+    (signal) => apiProcessing.listClassifications({ skip: clsSkip, limit: PAGE_SIZE }, signal),
     canDraft,
   )
 
@@ -125,15 +127,18 @@ export function ConnectedNoticesPage() {
       {canDraft && (
         <Card className="shell-panel stack">
           <h2>{t('v3.notices.createHeading')}</h2>
-          {eligibleClassifications.length === 0 ? (
+          {eligibleClassifications.length === 0 && !clsId ? (
             <Alert tone="info">{t('v3.notices.noEligibleVerified')}</Alert>
           ) : (
             <form className="stack" onSubmit={(e) => void handleDraft(e)}>
-              <div className="row" style={{ gap: '0.75rem', flexWrap: 'wrap' }}>
+              <div className="row" style={{ gap: '0.75rem', flexWrap: 'wrap', alignItems: 'end' }}>
                 <div className="field" style={{ flex: '1 1 18rem' }}>
                   <label htmlFor="nt-cls">{t('v3.notices.selectVerified')}</label>
                   <select id="nt-cls" value={clsId} onChange={(e) => setClsId(e.target.value)} required>
                     <option value="">{t('v3.notices.chooseClassification')}</option>
+                    {clsId && !eligibleClassifications.some((c) => c.id === clsId) && (
+                      <option value={clsId}>{clsId}</option>
+                    )}
                     {eligibleClassifications.map((c) => (
                       <option key={c.id} value={c.id}>
                         {defangApiIndicator(c.target_url_or_handle)} — {c.final_category.replace(/_/g, ' ')}
@@ -141,6 +146,26 @@ export function ConnectedNoticesPage() {
                     ))}
                   </select>
                 </div>
+                <div className="field" style={{ flex: '0 1 14rem' }}>
+                  <label htmlFor="nt-cls-id">{t('noticesExtra.pasteId')}</label>
+                  <input
+                    id="nt-cls-id"
+                    value={manualClsId}
+                    onChange={(e) => setManualClsId(e.target.value)}
+                    placeholder={t('noticesExtra.idPlaceholder')}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  tone="outline"
+                  disabled={!manualClsId.trim()}
+                  onClick={() => {
+                    setClsId(manualClsId.trim())
+                    setManualClsId('')
+                  }}
+                >
+                  {t('noticesExtra.useId')}
+                </Button>
                 <div className="field" style={{ flex: '1 1 16rem' }}>
                   <label htmlFor="nt-tpl">{t('v3.notices.selectTemplate')}</label>
                   <select id="nt-tpl" value={effectiveTpl} onChange={(e) => setTplCode(e.target.value)} required>
@@ -150,6 +175,15 @@ export function ConnectedNoticesPage() {
                   </select>
                 </div>
               </div>
+              {verifiedQuery.data && verifiedQuery.data.total > PAGE_SIZE && (
+                <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <small>{t('apiReviews.pageRange', { from: clsSkip + 1, to: Math.min(clsSkip + PAGE_SIZE, verifiedQuery.data.total), total: verifiedQuery.data.total })}</small>
+                  <div className="row" style={{ gap: '0.4rem' }}>
+                    <Button type="button" tone="outline" disabled={clsSkip === 0} onClick={() => setClsSkip(Math.max(0, clsSkip - PAGE_SIZE))}>{t('previous')}</Button>
+                    <Button type="button" tone="outline" disabled={clsSkip + PAGE_SIZE >= verifiedQuery.data.total} onClick={() => setClsSkip(clsSkip + PAGE_SIZE)}>{t('next')}</Button>
+                  </div>
+                </div>
+              )}
               <div className="field">
                 <label htmlFor="nt-rem">{t('v3.websiteIntel.reviewerRemarksLabel')}</label>
                 <textarea id="nt-rem" rows={2} value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={2000} />
