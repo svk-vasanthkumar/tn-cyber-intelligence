@@ -2281,9 +2281,9 @@
       "downloadTemplate": "Download CSV template",
       "selectFile": "Select CSV or XLSX file",
       "requiredColsHint": "Required columns: complaint_ref, description. Optional: source, category.",
-      "unsupportedType": "Only .csv and .xlsx files are accepted by the backend.",
+      "unsupportedType": "Please choose a CSV (.csv) or Excel (.xlsx) file.",
       "emptyFile": "The selected file is empty.",
-      "tooLarge": "The selected file exceeds the 5 MB backend limit.",
+      "tooLarge": "This file is larger than the 5 MB limit. Split it into smaller files and try again.",
       "missingColumns": "Required backend columns are missing from the selected CSV file.",
       "missingColumnsList": "Missing required columns: {{columns}}",
       "clientPreviewHeading": "Client-side read-only preview",
@@ -2667,8 +2667,8 @@
   },
   "phase57": {
     "officerLimits": "Create an officer account using the server. Directory, profile, editing, activation, password reset and role changes are unavailable.",
-    "usernameRule": "Use 3–64 ASCII letters, digits, dots, underscores or hyphens.",
-    "passwordRule": "Use at least 14 characters excluding outer whitespace and at most 256 characters total.",
+    "usernameRule": "Use 3–64 letters, numbers, dots, underscores, or hyphens.",
+    "passwordRule": "At least 14 characters (passphrases recommended), up to 256 characters.",
     "confirmPassword": "Repeat password",
     "showPasswords": "Show passwords",
     "confirmOfficer": "I confirm creation of this account with the selected role.",
@@ -3003,5 +3003,193 @@
       "addCategoryAction": "Add category",
       "taxonomyAdded": "Category {{code}} registered ({{count}} total)."
     }
+  },
+  "officerMgmt": {
+    "directorySubtitle": "Search officer accounts, adjust roles, reset passwords, and control account access.",
+    "createSubtitle": "Set up a new officer account with the right role and a strong passphrase.",
+    "backToDirectory": "Back to Officers",
+    "searchPlaceholder": "Search by username",
+    "allRoles": "All roles",
+    "allStatuses": "All statuses",
+    "statusActive": "Active",
+    "statusInactive": "Inactive",
+    "colStatus": "Account status",
+    "colSessions": "Active sessions",
+    "colActions": "Actions",
+    "youTag": "You",
+    "emptyTitle": "No matching officers found",
+    "emptyHint": "Try clearing the search or adjusting the role and status filters.",
+    "stats": {
+      "total": "Total matching accounts",
+      "activeShown": "Active on this page",
+      "activeAdmins": "Active administrators"
+    },
+    "sections": {
+      "account": "Account details",
+      "accountDesc": "Choose a unique username that the officer will use to sign in.",
+      "roleDesc": "Select the level of access this officer needs for daily cybercrime duties.",
+      "credentials": "Initial password or passphrase",
+      "credentialsDesc": "Use a memorable passphrase with at least 14 characters, or generate one automatically."
+    },
+    "roleDescriptions": {
+      "administrator": "Full access to officer accounts, audit logs, settings, and all investigation tools.",
+      "investigator": "Register complaints, import batches, extract indicators, and run investigations.",
+      "reviewer": "Review completed investigations, record approval decisions, and view reports.",
+      "analyst": "View complaints, correlations, indicators, risk scores, and reports (read-only)."
+    },
+    "generatePassphrase": "Generate strong passphrase",
+    "copy": "Copy",
+    "copied": "Copied",
+    "passwordPlaceholder": "Enter at least 14 characters",
+    "confirmPlaceholder": "Re-enter the password",
+    "confirmRequired": "Please re-enter the password to confirm.",
+    "strength": {
+      "empty": "Enter a passphrase to check its strength.",
+      "weak": "Too short ({{count}} characters) — keep going.",
+      "fair": "Getting closer ({{count}} / 14 characters minimum).",
+      "strong": "Strong passphrase ({{count}} characters).",
+      "veryStrong": "Very strong passphrase ({{count}} characters)."
+    },
+    "checks": {
+      "minLength": "At least 14 characters (excluding outer spaces)",
+      "maxLength": "256 characters or fewer",
+      "match": "Both password fields match"
+    },
+    "changeRole": "Change role",
+    "changeRoleTitle": "Change officer role",
+    "changeRoleBody": "Select the new role for {{username}}. Active sessions will be signed out so the new permissions take effect immediately.",
+    "roleUpdated": "Role updated for {{username}} to {{role}}. Active sessions were revoked.",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "activateTitle": "Activate officer account",
+    "activateBody": "Allow {{username}} to sign in and resume using the workspace?",
+    "deactivateTitle": "Deactivate officer account",
+    "deactivateBody": "Block {{username}} from signing in and immediately sign out all active sessions?",
+    "activatedNotice": "Account activated for {{username}}.",
+    "deactivatedNotice": "Account deactivated for {{username}} and active sessions revoked.",
+    "cannotSelfRole": "You cannot change your own administrator role.",
+    "cannotSelfDeactivate": "You cannot deactivate your own account.",
+    "cannotLastAdmin": "At least one active administrator account must remain.",
+    "resetPassword": "Reset password",
+    "resetPasswordTitle": "Reset officer password",
+    "resetPasswordBody": "Set a new passphrase for {{username}}. All active sessions for this account will be signed out.",
+    "newPassword": "New password or passphrase",
+    "passwordResetDone": "Password updated for {{username}}. {{count}} active session(s) signed out."
+  },
+  "complaintForm": {
+    "subtitle": "Record a cybercrime complaint with incident details and any known suspect information.",
+    "selectCategory": "Select a category (optional)",
+    "selectDistrictOptional": "Select district (optional)",
+    "incidentDate": "Incident date",
+    "narrativeLabel": "Complaint description",
+    "narrativePlaceholder": "Describe what happened, including dates, payment amounts, phone numbers, suspicious links, or messages (English, Tamil, or Tanglish).",
+    "sections": {
+      "info": "Complaint information",
+      "infoDesc": "Basic reference details to identify and classify this complaint.",
+      "incident": "Incident description",
+      "incidentDesc": "Record the full statement as reported by the complainant.",
+      "suspect": "Suspect information",
+      "suspectDesc": "Optional details known about the suspect. Any phone numbers, links, UPI IDs, or accounts entered here are saved with the complaint and included during analysis."
+    },
+    "hints": {
+      "reference": "Enter the NCRP acknowledgement number or station reference.",
+      "extraction": "Links, phone numbers, emails, and UPI IDs in the description can be extracted automatically after saving."
+    },
+    "categories": {
+      "upiFraud": "UPI / Financial Fraud",
+      "kycPhishing": "KYC / Phishing Fraud",
+      "investment": "Investment Fraud",
+      "jobs": "Job / Task Scam",
+      "shopping": "E-commerce / Shopping Fraud",
+      "digitalArrest": "Impersonation / Digital Arrest",
+      "loan": "Loan App Harassment",
+      "messaging": "Social Media / Messaging Fraud",
+      "other": "Other Cyber Crime"
+    },
+    "sources": {
+      "manual": "Manual Entry",
+      "ncrp": "NCRP Portal",
+      "helpline": "Helpline 1930",
+      "station": "Police Station Referral",
+      "email": "Cyber Cell Email",
+      "monitoring": "Social Media Monitoring"
+    },
+    "suspect": {
+      "name": "Suspect name or alias",
+      "namePlaceholder": "If known",
+      "phone": "Phone or mobile number",
+      "email": "Email address",
+      "url": "Website or payment link",
+      "upi": "UPI ID",
+      "account": "Bank account number",
+      "accountPlaceholder": "Account number or wallet ID",
+      "handle": "Social media handle"
+    },
+    "validation": {
+      "url": "Enter a valid web address or domain name.",
+      "email": "Enter a valid email address.",
+      "upi": "Enter a valid UPI ID containing @."
+    }
+  },
+  "bulkImportUi": {
+    "subtitle": "Upload a CSV or Excel (XLSX) batch, review every record, and import valid complaints safely.",
+    "progressLabel": "Bulk import steps",
+    "steps": {
+      "select": "Select File",
+      "preview": "Preview & Validate",
+      "confirm": "Confirm Import",
+      "results": "Results"
+    },
+    "dropTitle": "Drag and drop your CSV or XLSX file here",
+    "dropHint": "Or browse from your computer (up to 5 MB and 5,000 records)",
+    "browseButton": "Choose file",
+    "supportedFormatsNote": "Standard NCRP column names (such as Acknowledgement No., Category, Sub Category, Crime Additional Information, and suspect columns) are recognized automatically. Original values are always preserved.",
+    "recordCount": "{{count}} record(s)",
+    "changeFile": "Change file",
+    "previewReadOnlyNote": "Read-only validation preview: no complaints have been saved yet. Review flagged rows before confirming.",
+    "counts": {
+      "valid": "Ready to import"
+    },
+    "columnMappingHeading": "Recognized columns",
+    "preservedTag": "saved as metadata",
+    "targets": {
+      "complaint_ref": "Reference ID",
+      "description": "Description",
+      "category": "Category",
+      "sub_category": "Sub-category",
+      "source": "Source",
+      "suspect_details": "Suspect details"
+    },
+    "searchPreview": "Search reference, category, text, or error",
+    "filterByStatus": "Filter rows by validation status",
+    "filters": {
+      "all": "All",
+      "valid": "Valid",
+      "duplicate": "Duplicate",
+      "invalid": "Invalid"
+    },
+    "previewTableLabel": "Complaint import preview",
+    "colIssues": "Validation notes",
+    "noMatchingRows": "No rows match the current filter.",
+    "fullLengthNote": "Full record length: {{count}} characters (preserved during import)",
+    "rowStatus": {
+      "valid": "Valid",
+      "duplicate": "Duplicate",
+      "invalid": "Invalid"
+    },
+    "backToSelect": "Choose another file",
+    "continueConfirm": "Continue to confirm",
+    "confirmHeading": "Confirm complaint import",
+    "confirmSummary": "You are about to import valid records from {{filename}}.",
+    "readyToImport": "Will be imported",
+    "skippedDuplicates": "Skipped (duplicates)",
+    "rejectedInvalid": "Rejected (invalid)",
+    "confirmPreservationNote": "All original spreadsheet columns and full narrative text are preserved without truncation. Duplicate and invalid rows will be skipped and listed in the error report.",
+    "backToPreview": "Back to preview",
+    "confirmImportButton": "Import {{count}} complaint(s)",
+    "resultsHeading": "Import complete",
+    "resultsBanner": "Imported {{imported}} of {{total}} record(s) from {{filename}}.",
+    "duplicateBreakdown": "Duplicate breakdown: {{database}} already in the system, {{file}} repeated inside the uploaded file.",
+    "importAnother": "Import another file"
   }
 }
