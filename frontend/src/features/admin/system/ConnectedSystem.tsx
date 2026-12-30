@@ -2,7 +2,15 @@ import { useTranslation } from 'react-i18next'
 import { Card, Alert } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import { useApiQuery } from '../../../hooks/useApiQuery'
+
+const ADMIN_TABS = [
+  { to: '/admin/officers', labelKey: 'shell.officers', exact: true },
+  { to: '/admin/audit', labelKey: 'shell.audit' },
+  { to: '/admin/system', labelKey: 'shell.systemStatus' },
+  { to: '/admin/risk-config', labelKey: 'dashSimple.actions.riskConfig' },
+]
 import { apiDashboard, apiHealth, dataSource } from '../../../services'
 import { formatIstDateTime } from '../../dashboard/utils/format'
 
@@ -32,6 +40,7 @@ export function ConnectedSystem() {
           {t('phase57.refresh')}
         </Button>
       </PageHeader>
+      <SectionTabs items={ADMIN_TABS} />
       {(health.loading || summary.loading) && <LoadingSpinner />}
       {health.errorKey && (
         <Alert tone="error">
