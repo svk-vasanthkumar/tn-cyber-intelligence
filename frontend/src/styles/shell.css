@@ -125,9 +125,10 @@
   text-decoration: none;
 }
 .shell-nav a[aria-current] {
-  background: var(--primary);
-  color: var(--on-primary);
+  background: var(--soft-accent);
+  color: var(--primary);
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 .shell-nav a:focus-visible {
   outline-offset: -3px;
