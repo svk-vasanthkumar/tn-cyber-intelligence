@@ -21,7 +21,15 @@ import { apiErrorTranslationKey } from '../../complaints/connected/apiErrorText'
 import { Alert, Card } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import '../../../styles/connection.css'
+
+const INTEL_TABS = [
+  { to: '/intelligence/correlation', labelKey: 'dashSimple.actions.relatedComplaints' },
+  { to: '/intelligence/indicators', labelKey: 'dashSimple.actions.indicators' },
+  { to: '/intelligence/graph', labelKey: 'shell.graph' },
+  { to: '/intelligence/repository', labelKey: 'v3.nav.intelligenceRepository' },
+]
 
 type Tab = 'blacklist' | 'statuses' | 'lookalikes' | 'infrastructure' | 'import'
 
@@ -236,6 +244,7 @@ export function ConnectedIntelligenceRepositoryPage() {
       />
 
       <Alert tone="info">{t('v3.intel.cautionNotice')}</Alert>
+      <SectionTabs items={INTEL_TABS} />
 
       <div className="row" role="tablist" aria-label={t('v3.intel.title')} style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
         {([
