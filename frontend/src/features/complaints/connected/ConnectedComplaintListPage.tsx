@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, RefreshCw, Sparkles, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -8,18 +8,34 @@ import { useAuth } from '../../../store/auth'
 import { useApiQuery } from '../../../hooks/useApiQuery'
 import { formatIstDateTime } from '../../dashboard/utils/format'
 import { Alert, Card } from '../../../components/ui/Display'
-import { Button, LoadingSpinner } from '../../../components/ui/Controls'
+import { Button, LoadingSpinner, SearchInput } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
 import { apiErrorTranslationKey, canMutateApiData } from './apiErrorText'
 import '../../../styles/connection.css'
 
 const PAGE_SIZE = 25
 
+function formatSourceLabel(raw: string): string {
+  const map: Record<string, string> = {
+    manual: 'Manual Entry',
+    ncrp_portal: 'NCRP Portal',
+    ncrp_upload: 'NCRP Import',
+    bulk_upload: 'Bulk Import',
+    helpline_1930: 'Helpline 1930',
+    station_referral: 'Police Station',
+    cyber_cell_email: 'Cyber Cell Email',
+    social_monitoring: 'Social Monitoring',
+  }
+  return map[raw] ?? raw.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
 export function ConnectedComplaintListPage() {
   const { t, i18n } = useTranslation()
   const officer = useAuth((s) => s.officer)
   const canMutate = canMutateApiData(officer?.role)
 
+  const [searchInput, setSearchInput] = useState('')
+  const [appliedQuery, setAppliedQuery] = useState('')
   const [pageIndex, setPageIndex] = useState(0)
   const [extracting, setExtracting] = useState(false)
   const [extractResult, setExtractResult] = useState<{
@@ -31,10 +47,23 @@ export function ConnectedComplaintListPage() {
     key: string
   } | null>(null)
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setAppliedQuery(searchInput.trim())
+      setPageIndex(0)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
+
   const { data, loading, errorKey, reload } = useApiQuery(
-    `complaints:${pageIndex}:${PAGE_SIZE}`,
+    `complaints:${pageIndex}:${PAGE_SIZE}:${appliedQuery}`,
     (signal) =>
-      apiComplaints.list({ skip: pageIndex * PAGE_SIZE, limit: PAGE_SIZE, signal }),
+      apiComplaints.list({
+        skip: pageIndex * PAGE_SIZE,
+        limit: PAGE_SIZE,
+        q: appliedQuery || undefined,
+        signal,
+      }),
   )
 
   const handleExtractPending = useCallback(async () => {
@@ -67,7 +96,7 @@ export function ConnectedComplaintListPage() {
     <div className="stack">
       <PageHeader
         title={t('shell.complaints')}
-        description={t('apiData.complaints.listDescription')}
+        description={t('cmpSimple.listSubtitle')}
       >
         <div className="row" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
           <Button tone="outline" disabled={loading} onClick={reload}>
@@ -84,7 +113,7 @@ export function ConnectedComplaintListPage() {
                 <Sparkles size={16} aria-hidden="true" />
                 {extracting
                   ? t('apiData.complaints.extractingPending')
-                  : t('apiData.complaints.extractPendingAction')}
+                  : t('cmpSimple.extractPending')}
               </Button>
               <Link className="btn outline" to="/complaints/import">
                 <Upload size={16} aria-hidden="true" />
@@ -98,8 +127,6 @@ export function ConnectedComplaintListPage() {
           )}
         </div>
       </PageHeader>
-
-      <Alert tone="info">{t('apiData.complaints.backendCompatibilityNotice')}</Alert>
 
       {visibleExtractError && <Alert tone="error">{t(visibleExtractError)}</Alert>}
       {visibleExtractResult && (
@@ -115,8 +142,14 @@ export function ConnectedComplaintListPage() {
       )}
 
       <Card className="shell-panel stack">
-        <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
-          <h2>{t('apiData.complaints.tableHeading')}</h2>
+        <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+          <div style={{ flex: '1 1 18rem', maxWidth: '28rem' }}>
+            <SearchInput
+              label={t('cmpSimple.searchPlaceholder')}
+              value={searchInput}
+              onValue={setSearchInput}
+            />
+          </div>
           {data && (
             <small>{t('apiData.complaints.serverTotal', { total: data.total })}</small>
           )}
@@ -136,7 +169,9 @@ export function ConnectedComplaintListPage() {
         )}
 
         {!loading && !errorKey && data && data.items.length === 0 && (
-          <Alert tone="info">{t('apiData.complaints.emptyState')}</Alert>
+          <Alert tone="info">
+            {appliedQuery ? t('cmpSimple.noSearchMatches') : t('apiData.complaints.emptyState')}
+          </Alert>
         )}
 
         {!loading && !errorKey && data && data.items.length > 0 && (
@@ -150,27 +185,24 @@ export function ConnectedComplaintListPage() {
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">{t('apiData.complaints.colId')}</th>
                     <th scope="col">{t('apiData.complaints.colRef')}</th>
                     <th scope="col">{t('apiData.complaints.colCategory')}</th>
                     <th scope="col">{t('apiData.complaints.colSource')}</th>
                     <th scope="col">{t('apiData.complaints.colStatus')}</th>
                     <th scope="col">{t('apiData.complaints.colCreated')}</th>
-                    <th scope="col">{t('apiData.complaints.colNarrative')}</th>
                     <th scope="col">{t('apiData.complaints.colAction')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.items.map((item) => (
                     <tr key={item.id}>
-                      <td>{item.id}</td>
                       <td>
-                        <Link to={`/complaints/${item.id}`}>
+                        <Link to={`/complaints/${item.id}`} className="conn-mono" style={{ fontWeight: 600 }}>
                           {item.complaintRef}
                         </Link>
                       </td>
                       <td>{item.category ?? '—'}</td>
-                      <td>{item.source}</td>
+                      <td>{formatSourceLabel(item.source)}</td>
                       <td>
                         <span
                           className="conn-badge"
@@ -185,11 +217,6 @@ export function ConnectedComplaintListPage() {
                         </span>
                       </td>
                       <td>{formatIstDateTime(item.createdAt, i18n.language)}</td>
-                      <td style={{ maxWidth: '20rem', overflowWrap: 'anywhere' }}>
-                        {item.description.length > 100
-                          ? item.description.slice(0, 100) + '…'
-                          : item.description}
-                      </td>
                       <td>
                         <Link className="btn outline" to={`/complaints/${item.id}`}>
                           {t('apiData.complaints.viewDetails')}
