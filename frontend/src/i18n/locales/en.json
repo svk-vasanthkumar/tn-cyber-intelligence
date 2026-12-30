@@ -3307,5 +3307,13 @@
     "openCase": "Open",
     "savedEvidenceHeading": "Saved evidence files",
     "itemCount": "{{count}} item(s)"
+  },
+  "noticesExtra": {
+    "pasteId": "Open by ID",
+    "idPlaceholder": "Classification ID",
+    "useId": "Use ID"
+  },
+  "riskExtra": {
+    "jumpComplaint": "Open Complaint #"
   }
 }
