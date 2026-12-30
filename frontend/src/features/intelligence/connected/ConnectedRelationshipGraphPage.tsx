@@ -17,7 +17,15 @@ import { triggerTextDownload } from '../../complaints/connected/apiErrorText'
 import { Alert, Card } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import '../../../styles/connection.css'
+
+const INTEL_TABS = [
+  { to: '/intelligence/correlation', labelKey: 'dashSimple.actions.relatedComplaints' },
+  { to: '/intelligence/indicators', labelKey: 'dashSimple.actions.indicators' },
+  { to: '/intelligence/graph', labelKey: 'shell.graph' },
+  { to: '/intelligence/repository', labelKey: 'v3.nav.intelligenceRepository' },
+]
 
 const MAX_NODES = 150
 const MAX_EDGES = 300
@@ -141,6 +149,7 @@ export function ConnectedRelationshipGraphPage() {
       </PageHeader>
 
       <Alert tone="info">{t('apiData.graph.bipartiteNotice')}</Alert>
+      <SectionTabs items={INTEL_TABS} />
       {layout.truncated && (
         <Alert tone="warning">
           {t('apiData.graph.truncatedNotice', {
