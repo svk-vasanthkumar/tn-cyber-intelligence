@@ -163,11 +163,195 @@
   padding-bottom: 0.5rem;
 }
 
+.adm-form-card {
+  padding: 1.5rem;
+  max-width: 48rem;
+}
+
+.adm-form-section {
+  display: grid;
+  gap: 0.9rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.adm-form-section:last-of-type {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.adm-form-section h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+
+.adm-form-section-desc {
+  margin: -0.45rem 0 0;
+  font-size: var(--support);
+  color: var(--muted);
+}
+
+.adm-role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.adm-role-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.adm-role-card:hover {
+  border-color: var(--primary);
+}
+
+.adm-role-card:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--soft-accent);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.adm-role-card:has(input:focus-visible) {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
+.adm-role-card input {
+  margin-top: 0.2rem;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+
+.adm-role-card strong {
+  display: block;
+  font-size: var(--table);
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.adm-role-card small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 0.15rem;
+  line-height: 1.4;
+}
+
+.adm-pw-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.adm-strength {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.adm-strength-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+  height: 0.35rem;
+}
+
+.adm-strength-bar span {
+  border-radius: 999px;
+  background: var(--rule);
+}
+
+.adm-strength-bar[data-level='1'] span:nth-child(1) {
+  background: var(--error);
+}
+.adm-strength-bar[data-level='2'] span:nth-child(-n+2) {
+  background: var(--warning);
+}
+.adm-strength-bar[data-level='3'] span:nth-child(-n+3) {
+  background: var(--accent);
+}
+.adm-strength-bar[data-level='4'] span {
+  background: var(--success);
+}
+
+.adm-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+}
+
+.adm-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+}
+
+.adm-checklist li[data-met='true'] {
+  color: var(--success);
+}
+
+.adm-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.adm-table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.adm-badge-active {
+  --tone: var(--success);
+}
+
+.adm-badge-inactive {
+  --tone: var(--secondary);
+}
+
+.adm-badge-role {
+  --tone: var(--accent-ink);
+}
+
+.adm-badge-admin {
+  --tone: var(--primary);
+}
+
 @media (max-width: 640px) {
   .adm-stats-grid {
     grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   }
   .adm-toolbar {
+    align-items: stretch;
+  }
+  .adm-role-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .adm-form-card {
+    padding: 1rem;
+  }
+  .adm-form-actions {
+    flex-direction: column-reverse;
     align-items: stretch;
   }
 }
