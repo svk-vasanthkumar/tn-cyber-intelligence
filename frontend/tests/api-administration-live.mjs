@@ -91,7 +91,7 @@ try {
   const login = (username) => api('/auth/login', 200, { data: { username, password } })
   const schema = await (await fetch(target + '/openapi.json')).json()
   const methods = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace'])
-  assert.equal(Object.values(schema.paths).flatMap((entry) => Object.keys(entry).filter((key) => methods.has(key))).length, 76)
+  assert.equal(Object.values(schema.paths).flatMap((entry) => Object.keys(entry).filter((key) => methods.has(key))).length, 81)
   await api('/health', 200)
   const admin = (await login(adminUser)).access_token
   for (const role of ['investigator', 'reviewer', 'analyst']) {
@@ -412,13 +412,13 @@ with sqlite3.connect(os.environ["TN_DB_PATH"]) as db:
   await page.getByRole('link', { name: /create officer/i }).first().click()
   await axe()
   for (const duplicate of [false, true]) {
-    await page.getByLabel('Officer username', { exact: true }).fill('phase57.browser')
-    await page.getByLabel('Password', { exact: true }).fill(password)
-    await page.getByLabel('Repeat password').fill(password)
+    await page.getByLabel(/^Officer username/).fill('phase57.browser')
+    await page.getByLabel(/^Password/).fill(password)
+    await page.getByLabel(/^Repeat password/).fill(password)
     await page.getByLabel('I confirm creation', { exact: false }).check()
     await page.getByRole('button', { name: /create officer/i }).click()
     await page.getByText(duplicate ? /already exists/i : /account created for phase57.browser/i).waitFor()
-    assert.equal(await page.getByLabel('Password', { exact: true }).inputValue(), '')
+    assert.equal(await page.getByLabel(/^Password/).inputValue(), '')
   }
   await navigate('/admin/audit')
   const event = page.getByRole('row').filter({ hasText: 'create_investigator' }).filter({ hasText: 'phase57.browser' })
