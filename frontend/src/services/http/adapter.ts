@@ -2,7 +2,14 @@ import type { RuntimeConfig } from '../../config/runtime'
 import { ServiceError, type Services } from '../contracts/service'
 import { ApiSessionManager, apiSession } from './apiSession'
 import { createApiClient } from './client'
-import { validateAuditPage, validateDashboard, validateOfficer } from './dto/administration'
+import {
+  validateAuditPage,
+  validateDashboard,
+  validateOfficer,
+  validateOfficerList,
+  validateOfficerSummary,
+  validatePasswordResetResult,
+} from './dto/administration'
 import { mapAuditEvent, mapDashboard } from './mappers/administration'
 import type { OfficerRole } from '../../types/domain/models'
 import {
@@ -16,6 +23,7 @@ import {
   validateBackendComplaintListDto,
 } from './dto/complaints'
 import {
+  validateBackendUploadPreviewResponseDto,
   validateBackendUploadResponseDto,
 } from './dto/uploads'
 import {
@@ -37,7 +45,9 @@ import {
 } from './mappers/complaints'
 import {
   API_UPLOAD_LIMITS,
+  mapBackendUploadPreviewResponseDto,
   mapBackendUploadResponseDto,
+  type ApiUploadPreview,
   type ApiUploadResult,
 } from './mappers/uploads'
 import {
@@ -128,9 +138,46 @@ async function administrationResponse(
   return response
 }
 
+export interface ApiOfficerSummary {
+  username: string
+  role: OfficerRole
+  active: boolean
+  activeSessions: number
+}
+
+export interface ApiOfficerList {
+  total: number
+  activeAdmins: number
+  items: ApiOfficerSummary[]
+}
+
 export function createApiOfficersService(config: RuntimeConfig, tokenProvider: TokenProvider = apiSession) {
   const client = createApiClient(config, tokenProvider)
   return {
+    async list(
+      params: { q?: string; role?: OfficerRole; active?: boolean; skip?: number; limit?: number } = {},
+      signal?: AbortSignal,
+    ): Promise<ApiOfficerList> {
+      const response = await administrationResponse(tokenProvider, () =>
+        client.get('/auth/officers', {
+          query: {
+            q: params.q?.trim() || undefined,
+            role: params.role || undefined,
+            active: params.active === undefined ? undefined : String(params.active),
+            skip: params.skip ?? 0,
+            limit: params.limit ?? 50,
+          },
+          signal,
+        }),
+      )
+      return validateOfficerList(response)
+    },
+    async get(username: string, signal?: AbortSignal): Promise<ApiOfficerSummary> {
+      const response = await administrationResponse(tokenProvider, () =>
+        client.get(`/auth/officers/${encodeURIComponent(username)}`, { signal }),
+      )
+      return validateOfficerSummary(response)
+    },
     async create(input: { username: string; password: string; role: OfficerRole }, signal?: AbortSignal) {
       const { username, password, role } = input
       const response = await administrationResponse(tokenProvider, () =>
@@ -140,6 +187,22 @@ export function createApiOfficersService(config: RuntimeConfig, tokenProvider: T
         throw new ApiError('invalid_response', 201, 'internal', 'Unexpected created officer.')
       }
       return officer
+    },
+    async update(
+      username: string,
+      input: { role?: OfficerRole; active?: boolean },
+      signal?: AbortSignal,
+    ): Promise<ApiOfficerSummary> {
+      const response = await administrationResponse(tokenProvider, () =>
+        client.patch(`/auth/officers/${encodeURIComponent(username)}`, input, { signal }),
+      )
+      return validateOfficerSummary(response)
+    },
+    async resetPassword(username: string, password: string, signal?: AbortSignal) {
+      const response = await administrationResponse(tokenProvider, () =>
+        client.post(`/auth/officers/${encodeURIComponent(username)}/reset-password`, { password }, { signal }),
+      )
+      return validatePasswordResetResult(response)
     },
   }
 }
@@ -197,6 +260,10 @@ export interface ApiComplaintsService {
 }
 
 export interface ApiUploadsService {
+  previewComplaints(
+    file: File,
+    signal?: AbortSignal,
+  ): Promise<ApiUploadPreview>
   uploadComplaints(
     file: File,
     signal?: AbortSignal,
@@ -469,16 +536,16 @@ export function createApiComplaintsService(
         throw new ServiceError('validation', { category: 'invalid' })
       }
       try {
-        const raw = await client.post<unknown>(
-          '/complaints/',
-          {
-            complaint_ref: complaintRef,
-            description,
-            source,
-            category,
-          },
-          { signal },
-        )
+        const body: Record<string, unknown> = {
+          complaint_ref: complaintRef,
+          description,
+          source,
+          category,
+        }
+        if (input.sourceMetadata && Object.keys(input.sourceMetadata).length > 0) {
+          body.source_metadata = input.sourceMetadata
+        }
+        const raw = await client.post<unknown>('/complaints/', body, { signal })
         const dto = validateBackendComplaintDto(raw)
         return mapBackendComplaintDto(dto)
       } catch (cause) {
@@ -493,24 +560,46 @@ export function createApiUploadsService(
   tokenProvider: TokenProvider = apiSession,
 ): ApiUploadsService {
   const client = createApiClient(config, tokenProvider)
+  function validateFile(file: File) {
+    const lower = file.name.toLowerCase()
+    const allowed = API_UPLOAD_LIMITS.allowedExtensions.some((ext) =>
+      lower.endsWith(ext),
+    )
+    if (!allowed) {
+      throw new ServiceError('validation', { file: 'unsupported_type' })
+    }
+    if (file.size === 0) {
+      throw new ServiceError('validation', { file: 'empty' })
+    }
+    if (file.size > API_UPLOAD_LIMITS.maxFileBytes) {
+      throw new ServiceError('validation', { file: 'too_large' })
+    }
+  }
   return {
+    async previewComplaints(
+      file: File,
+      signal?: AbortSignal,
+    ): Promise<ApiUploadPreview> {
+      validateFile(file)
+      const formData = new FormData()
+      formData.append(API_UPLOAD_LIMITS.fieldName, file, file.name)
+      try {
+        const raw = await client.post<unknown>('/uploads/complaints/preview', formData, {
+          signal,
+          timeoutMs: Math.max(config.requestTimeoutMs, LONG_MUTATION_TIMEOUT_MS),
+        })
+        const dto = validateBackendUploadPreviewResponseDto(raw)
+        return mapBackendUploadPreviewResponseDto(dto)
+      } catch (cause) {
+        throw toServiceError(cause)
+      }
+    },
+
     async uploadComplaints(
       file: File,
       signal?: AbortSignal,
     ): Promise<ApiUploadResult> {
-      const lower = file.name.toLowerCase()
-      const allowed = API_UPLOAD_LIMITS.allowedExtensions.some((ext) =>
-        lower.endsWith(ext),
-      )
-      if (!allowed) {
-        throw new ServiceError('validation', { file: 'unsupported_type' })
-      }
-      if (file.size === 0) {
-        throw new ServiceError('validation', { file: 'empty' })
-      }
-      if (file.size > API_UPLOAD_LIMITS.maxFileBytes) {
-        throw new ServiceError('validation', { file: 'too_large' })
-      }
+      validateFile(file)
       const formData = new FormData()
       formData.append(API_UPLOAD_LIMITS.fieldName, file, file.name)
       try {
