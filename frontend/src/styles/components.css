@@ -6,17 +6,22 @@
   justify-content: center;
   gap: 0.5rem;
   min-height: var(--control);
-  padding: 0.55rem 1rem;
+  padding: 0.5rem 0.95rem;
   border: 1px solid transparent;
   border-radius: var(--radius);
   font-size: var(--table);
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.4;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 .btn.primary,
 .pagination [aria-current] {
   background: var(--primary);
   color: var(--on-primary);
+}
+.btn.primary:enabled:hover {
+  background: var(--primary-hover);
+  filter: none;
 }
 .btn.maroon,
 .btn.danger {
@@ -25,7 +30,7 @@
 }
 .btn.outline,
 .menu-trigger {
-  color: var(--primary);
+  color: var(--ink);
   background: var(--surface);
   border-color: var(--outline);
   outline-style: none;
@@ -77,7 +82,7 @@ legend,
 select,
 textarea,
 .search input {
-  padding: 0.55rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   min-height: var(--control);
   border-radius: var(--radius);
   border: 1px solid var(--outline);
@@ -85,6 +90,26 @@ textarea,
   width: 100%;
   background: var(--surface);
   color: var(--ink);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.field input::placeholder,
+textarea::placeholder {
+  color: var(--secondary);
+  opacity: 1;
+}
+.field input:hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled),
+.search input:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.field input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.search input:focus-visible {
+  outline: var(--focus);
+  outline-offset: 1px;
+  border-color: var(--primary);
 }
 textarea {
   resize: vertical;
@@ -180,21 +205,25 @@ legend {
   overflow-x: auto;
   border: var(--edge);
   border-radius: var(--radius);
+  background: var(--surface);
 }
 table {
   min-width: 100%;
   font-size: var(--table);
   text-align: left;
   white-space: nowrap;
+  border-collapse: collapse;
 }
 td,
 th {
-  padding: 0.85rem 1rem;
+  padding: 0.75rem 0.9rem;
 }
 th {
   background: var(--soft);
-  color: var(--primary);
+  color: var(--ink);
   font-weight: 600;
+  font-size: var(--support);
+  letter-spacing: 0.01em;
 }
 td {
   border-top: var(--edge);
@@ -244,16 +273,23 @@ tbody tr:hover {
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 8%, var(--surface));
   font-size: var(--table);
-  border: 1px solid color-mix(in srgb, var(--tone) 25%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--surface));
   border-radius: var(--radius);
-  padding: 0.8rem 1rem;
+  padding: 0.75rem 1rem;
+}
+.alert > span {
+  min-width: 0;
+  color: var(--ink);
+}
+.alert > svg {
+  color: var(--tone);
 }
 .badge {
   display: inline-flex;
-  padding: 0.25rem 0.6rem;
+  padding: 0.22rem 0.6rem;
   font-weight: 600;
-  font-size: var(--support);
-  border-radius: 2rem;
+  font-size: 0.78rem;
+  border-radius: 999px;
 }
 .badge svg {
   width: 0.95rem;
