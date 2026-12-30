@@ -44,7 +44,21 @@ export type Module = {
   group: Group
   permission: Permission
   parentId?: string
+  primary?: boolean
 }
+export const primaryModuleIds: readonly string[] = [
+  'dashboard',
+  'complaints',
+  'investigations',
+  'clusters',
+  'evidence',
+  'reviews',
+  'reports',
+  'monitoring',
+  'officers',
+  'settings',
+  'help',
+]
 export const modules: readonly Module[] = [
   {
     id: 'dashboard',
