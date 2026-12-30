@@ -1,5 +1,5 @@
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -47,14 +47,28 @@ def create_complaint(
 def get_complaints(
     db: Session,
     skip: int = 0,
-    limit: int = 100
+    limit: int = 100,
+    q: str | None = None,
 ):
+    filters = []
+    if q and q.strip():
+        pattern = f"%{q.strip().lower()}%"
+        filters.append(
+            or_(
+                func.lower(Complaint.complaint_ref).like(pattern),
+                func.lower(func.coalesce(Complaint.category, "")).like(pattern),
+                func.lower(func.coalesce(Complaint.source, "")).like(pattern),
+                func.lower(Complaint.description).like(pattern),
+            )
+        )
+
     total = db.scalar(
-        select(func.count()).select_from(Complaint)
+        select(func.count()).select_from(Complaint).where(*filters)
     )
 
     complaints = db.scalars(
         select(Complaint)
+        .where(*filters)
         .order_by(Complaint.id.desc())
         .offset(skip)
         .limit(limit)
