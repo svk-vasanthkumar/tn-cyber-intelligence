@@ -22,7 +22,15 @@ import {
 import { Alert, Card } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import '../../../styles/connection.css'
+
+const INTEL_TABS = [
+  { to: '/intelligence/correlation', labelKey: 'dashSimple.actions.relatedComplaints' },
+  { to: '/intelligence/indicators', labelKey: 'dashSimple.actions.indicators' },
+  { to: '/intelligence/graph', labelKey: 'shell.graph' },
+  { to: '/intelligence/repository', labelKey: 'v3.nav.intelligenceRepository' },
+]
 
 const PAGE_SIZE = 50
 
@@ -168,6 +176,7 @@ export function ConnectedIndicatorListPage() {
       </PageHeader>
 
       <Alert tone="info">{t('apiData.indicators.occurrenceModelNotice')}</Alert>
+      <SectionTabs items={INTEL_TABS} />
       {filterError && <Alert tone="error">{t(filterError)}</Alert>}
       {visibleExtractError && <Alert tone="error">{t(visibleExtractError)}</Alert>}
       {visibleExtractResult && (
