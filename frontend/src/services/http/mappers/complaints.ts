@@ -38,6 +38,7 @@ export interface ApiComplaintCreateInput {
   description: string
   source?: string
   category?: string | null
+  sourceMetadata?: Record<string, string | number | boolean | null> | null
 }
 
 export function mapBackendComplaintDto(dto: BackendComplaintDto): ApiComplaint {
