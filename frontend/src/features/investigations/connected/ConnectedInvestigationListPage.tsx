@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Activity, Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiInvestigations } from '../../../services'
 import { BACKEND_INVESTIGATION_STATUSES } from '../../../services/http/dto/investigations'
@@ -11,6 +11,7 @@ import { canMutateApiData } from '../../complaints/connected/apiErrorText'
 import { Alert, Card } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import '../../../styles/connection.css'
 
 const PAGE_SIZE = 25
@@ -18,9 +19,12 @@ const PAGE_SIZE = 25
 function statusTone(status: string): string {
   switch (status) {
     case 'completed':
+    case 'approved':
       return 'var(--success)'
     case 'partial':
     case 'queued':
+    case 'pending':
+    case 'returned':
       return 'var(--warning)'
     case 'running':
       return 'var(--info)'
@@ -31,6 +35,16 @@ function statusTone(status: string): string {
       return 'var(--muted)'
   }
 }
+
+function humanize(raw: string): string {
+  return raw.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+const INV_TABS = [
+  { to: '/investigations', labelKey: 'navSimple.investigations', exact: true },
+  { to: '/investigations/risk', labelKey: 'shell.riskAssessment' },
+  { to: '/investigations/website-intel', labelKey: 'invSimple.tabs.website' },
+]
 
 export function ConnectedInvestigationListPage() {
   const { t, i18n } = useTranslation()
@@ -79,18 +93,14 @@ export function ConnectedInvestigationListPage() {
   return (
     <div className="stack">
       <PageHeader
-        title={t('shell.investigations')}
-        description={t('apiInvestigations.listDescription')}
+        title={t('navSimple.investigations')}
+        description={t('invSimple.listSubtitle')}
       >
         <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
           <Button tone="outline" disabled={loading} onClick={reload}>
             <RefreshCw size={16} aria-hidden="true" />
             {t('complaints.refresh')}
           </Button>
-          <Link className="btn outline" to="/investigations/agents">
-            <Activity size={16} aria-hidden="true" />
-            {t('shell.agents')}
-          </Link>
           {canMutate && (
             <Link className="btn primary" to="/investigations/new">
               <Plus size={16} aria-hidden="true" />
@@ -100,7 +110,7 @@ export function ConnectedInvestigationListPage() {
         </div>
       </PageHeader>
 
-      <Alert tone="info">{t('apiInvestigations.compatibilityNotice')}</Alert>
+      <SectionTabs items={INV_TABS} />
       {filterError && <Alert tone="error">{t(filterError)}</Alert>}
 
       <Card className="shell-panel stack">
@@ -152,7 +162,7 @@ export function ConnectedInvestigationListPage() {
         </div>
 
         <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
-          <h2>{t('apiInvestigations.tableHeading')}</h2>
+          <h2>{t('navSimple.investigations')}</h2>
           {data && (
             <small>{t('apiData.complaints.serverTotal', { total: data.total })}</small>
           )}
@@ -173,15 +183,14 @@ export function ConnectedInvestigationListPage() {
 
         {!loading && !errorKey && data && data.items.length > 0 && (
           <>
-            <div className="table-wrap" role="region" aria-label={t('apiInvestigations.tableHeading')} tabIndex={0}>
+            <div className="table-wrap" role="region" aria-label={t('navSimple.investigations')} tabIndex={0}>
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">{t('apiInvestigations.colUid')}</th>
+                    <th scope="col">{t('apiInvestigations.caseLabel')}</th>
                     <th scope="col">{t('apiData.indicators.colComplaint')}</th>
                     <th scope="col">{t('apiInvestigations.colStatus')}</th>
                     <th scope="col">{t('apiInvestigations.colReviewStatus')}</th>
-                    <th scope="col">{t('apiData.complaints.colCreated')}</th>
                     <th scope="col">{t('apiInvestigations.colUpdated')}</th>
                     <th scope="col">{t('apiData.complaints.colAction')}</th>
                   </tr>
@@ -191,7 +200,7 @@ export function ConnectedInvestigationListPage() {
                     <tr key={inv.id}>
                       <td className="conn-mono">
                         <Link to={`/investigations/${encodeURIComponent(inv.id)}`}>
-                          {inv.id.slice(0, 12)}…
+                          {inv.id.slice(0, 10)}…
                         </Link>
                       </td>
                       <td>
@@ -202,18 +211,16 @@ export function ConnectedInvestigationListPage() {
                           {t('apiInvestigations.statuses.' + inv.status)}
                         </span>
                       </td>
-                      <td>{inv.reviewStatus}</td>
-                      <td>{formatIstDateTime(inv.createdAt, i18n.language)}</td>
+                      <td>
+                        <span className="conn-badge" style={{ ['--tone' as string]: statusTone(inv.reviewStatus) }}>
+                          {humanize(inv.reviewStatus)}
+                        </span>
+                      </td>
                       <td>{formatIstDateTime(inv.updatedAt, i18n.language)}</td>
                       <td>
-                        <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
-                          <Link className="btn outline" to={`/investigations/${encodeURIComponent(inv.id)}`}>
-                            {t('apiData.complaints.viewDetails')}
-                          </Link>
-                          <Link className="btn outline" to={`/investigations/agents?id=${encodeURIComponent(inv.id)}`}>
-                            {t('shell.agents')}
-                          </Link>
-                        </div>
+                        <Link className="btn outline" to={`/investigations/${encodeURIComponent(inv.id)}`}>
+                          {t('apiData.complaints.viewDetails')}
+                        </Link>
                       </td>
                     </tr>
                   ))}
