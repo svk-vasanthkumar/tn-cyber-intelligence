@@ -3191,5 +3191,121 @@
     "resultsBanner": "Imported {{imported}} of {{total}} record(s) from {{filename}}.",
     "duplicateBreakdown": "Duplicate breakdown: {{database}} already in the system, {{file}} repeated inside the uploaded file.",
     "importAnother": "Import another file"
+  },
+  "navSimple": {
+    "dashboard": "Dashboard",
+    "complaints": "Complaints",
+    "investigations": "Investigations",
+    "intelligence": "Intelligence",
+    "evidence": "Evidence",
+    "reviews": "Reviews",
+    "reportsNotices": "Reports & Notices",
+    "monitoring": "Monitoring",
+    "administration": "Administration",
+    "settings": "Settings",
+    "help": "Help"
+  },
+  "workflow": {
+    "title": "Investigation workflow",
+    "sectionNav": "Section navigation",
+    "stages": {
+      "register": "Register or import",
+      "extract": "Extract indicators",
+      "connections": "Find connections",
+      "investigate": "Start investigation",
+      "findings": "View findings",
+      "review": "Officer review",
+      "report": "Report"
+    }
+  },
+  "dashSimple": {
+    "fromDate": "Count from date",
+    "viewAll": "View all",
+    "complaintNum": "Complaint #{{id}}",
+    "noRecentCases": "No cases to show right now.",
+    "roleSubtitles": {
+      "administrator": "Manage officer accounts, system health, and configuration.",
+      "investigator": "Register complaints, run investigations, and follow up on key findings.",
+      "reviewer": "Verify completed investigations, check priority cases, and review history.",
+      "analyst": "Explore related complaints, shared indicators, and crime trends."
+    },
+    "metrics": {
+      "highPriority": "High-priority cases"
+    },
+    "actions": {
+      "newComplaintHint": "Record a new complaint with suspect details.",
+      "importHint": "Upload a CSV or Excel batch and preview rows.",
+      "startInvHint": "Select a complaint and begin analysis.",
+      "pendingReviews": "Pending verification",
+      "pendingReviewsHint": "Cases waiting for independent officer approval.",
+      "reviewHistory": "Review history",
+      "reviewHistoryHint": "Past approved and returned case decisions.",
+      "reportsHint": "View case reports and draft legal notices.",
+      "relatedComplaints": "Related complaints",
+      "relatedHint": "Find complaints sharing phones, links, or UPI IDs.",
+      "indicators": "Extracted indicators",
+      "indicatorsHint": "Browse phone numbers, links, emails, and UPI IDs.",
+      "officersHint": "Create, search, update roles, and reset passwords.",
+      "systemHint": "Check database and local analysis availability.",
+      "riskConfig": "Risk configuration",
+      "riskConfigHint": "Review scoring weights and category rules.",
+      "auditHint": "Inspect sign-in and account activity logs."
+    }
+  },
+  "cmpSimple": {
+    "listSubtitle": "Search, review, register, or import cybercrime complaints.",
+    "extractPending": "Extract pending",
+    "searchPlaceholder": "Search reference, category, source, or text",
+    "noSearchMatches": "No complaints match your search.",
+    "openInvestigation": "Open investigation",
+    "originalInfoHeading": "Original complaint information"
+  },
+  "invSimple": {
+    "listSubtitle": "Track complaint investigations, risk findings, and review readiness.",
+    "createSubtitle": "Search for a complaint and start a guided background investigation.",
+    "detailSubtitle": "Summary findings, related complaints, supporting evidence, and progress.",
+    "searchComplaintPlaceholder": "Search complaint reference, category, or text",
+    "noMatchingComplaints": "No complaints match your search. Try another term.",
+    "uncategorized": "Uncategorized",
+    "tabsLabel": "Investigation sections",
+    "tabs": {
+      "overview": "Overview",
+      "related": "Related Complaints",
+      "website": "Website Findings",
+      "payment": "Payment Findings",
+      "risk": "Risk Assessment",
+      "evidence": "Evidence",
+      "activity": "Activity"
+    },
+    "aiAdvisoryNotice": "Automated analysis provides preliminary guidance only. All findings require officer verification and must not be treated as confirmed fraud.",
+    "overallPriority": "Overall priority",
+    "evidenceSaved": "Evidence items",
+    "caseSummaryHeading": "Summary of findings",
+    "partialWarning": "Some analysis steps could not finish. Review available findings carefully or check Activity for details.",
+    "relatedDesc": "Other complaints sharing phone numbers, links, domains, emails, or UPI IDs with this case.",
+    "noRelated": "No shared indicators were found with other complaints yet.",
+    "websiteDesc": "Review website risk indicators, login forms, and related infrastructure linked to this complaint.",
+    "openWebsiteFindings": "Open website findings",
+    "openInfraFindings": "Open related infrastructure",
+    "paymentDesc": "Review UPI handles, bank account clues, and payment warning flags.",
+    "paymentRiskLabel": "Payment risk",
+    "redFlagsLabel": "Warning flags",
+    "noPaymentFindings": "No payment risk score was recorded for this case.",
+    "openPaymentFindings": "Open payment findings",
+    "distinctRiskNote": "Overall case priority, payment risk, and automated analysis mode are kept separate so officers can judge the supporting evidence directly.",
+    "aiAnalysisMode": "Analysis mode",
+    "openRiskDetails": "Open full risk breakdown",
+    "openEvidenceRepo": "Open evidence repository",
+    "advancedDetails": "Advanced technical details",
+    "progressSteps": "Investigation progress steps",
+    "stageName": "Stage",
+    "openProgressMonitor": "Open full progress monitor"
+  },
+  "evSimple": {
+    "jumpById": "Open by Case ID",
+    "caseIdPlaceholder": "Paste case ID",
+    "openCase": "Open",
+    "savedEvidenceHeading": "Saved evidence files",
+    "itemCount": "{{count}} item(s)"
   }
 }
