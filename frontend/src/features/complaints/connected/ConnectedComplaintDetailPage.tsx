@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { RefreshCw, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { apiComplaints, apiIndicators } from '../../../services'
+import { apiComplaints, apiIndicators, apiInvestigations } from '../../../services'
 import {
   defangApiIndicator,
   encodeApiIndicatorKey,
@@ -14,8 +14,18 @@ import { formatIstDateTime } from '../../dashboard/utils/format'
 import { Alert, Card } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { GuidedWorkflow, type WorkflowStage } from '../../../components/common/GuidedWorkflow'
 import { apiErrorTranslationKey, canMutateApiData } from './apiErrorText'
 import '../../../styles/connection.css'
+
+const ACRONYMS = new Set(['upi', 'url', 'ip', 'dns', 'tls', 'html', 'qr', 'kyc', 'id', 'ncrp'])
+function humanize(raw: string): string {
+  return raw
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((p) => (ACRONYMS.has(p.toLowerCase()) ? p.toUpperCase() : p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()))
+    .join(' ')
+}
 
 export function ConnectedComplaintDetailPage() {
   const { t, i18n } = useTranslation()
@@ -46,7 +56,8 @@ export function ConnectedComplaintDetailPage() {
       Promise.all([
         apiComplaints.get(parsedId, signal),
         apiIndicators.list({ complaintId: parsedId, limit: 100, signal }),
-      ]).then(([complaint, indicators]) => ({ complaint, indicators })),
+        apiInvestigations.list({ complaintId: parsedId, limit: 5, signal }).catch(() => null),
+      ]).then(([complaint, indicators, invPage]) => ({ complaint, indicators, invPage })),
     validId,
   )
 
@@ -78,6 +89,59 @@ export function ConnectedComplaintDetailPage() {
     extractError?.scopeKey === scopeKey ? extractError.key : null
   const complaint = data?.complaint ?? null
   const indicators = data?.indicators ?? null
+  const latestInv = data?.invPage?.items[0] ?? null
+
+  const extracted = complaint?.status === 'extracted'
+  const stages: WorkflowStage[] = complaint
+    ? [
+        { id: 'register', state: 'done' },
+        { id: 'extract', state: extracted ? 'done' : 'current' },
+        {
+          id: 'connections',
+          state: extracted ? 'done' : 'pending',
+          to: extracted ? '/intelligence/correlation' : undefined,
+        },
+        {
+          id: 'investigate',
+          state: latestInv
+            ? latestInv.status === 'completed' || latestInv.status === 'partial'
+              ? 'done'
+              : latestInv.status === 'failed'
+                ? 'failed'
+                : 'running'
+            : extracted
+              ? 'current'
+              : 'pending',
+          to: latestInv
+            ? `/investigations/${encodeURIComponent(latestInv.id)}`
+            : canMutate && extracted
+              ? `/investigations/new?complaintId=${parsedId}`
+              : undefined,
+        },
+        { id: 'findings', state: latestInv && (latestInv.status === 'completed' || latestInv.status === 'partial') ? 'done' : 'pending' },
+        { id: 'review', state: latestInv && (latestInv.reviewStatus === 'approved' || latestInv.reviewStatus === 'returned') ? 'done' : 'pending' },
+        { id: 'report', state: 'pending', to: latestInv ? `/reports/${encodeURIComponent(latestInv.id)}` : undefined },
+      ]
+    : []
+
+  const nextAction =
+    complaint && canMutate
+      ? !extracted
+        ? {
+            label: extracting ? t('apiData.complaints.extracting') : t('apiData.complaints.extractSingle'),
+            onClick: () => void handleExtract(),
+            disabled: extracting,
+          }
+        : latestInv
+          ? {
+              label: t('cmpSimple.openInvestigation'),
+              to: `/investigations/${encodeURIComponent(latestInv.id)}`,
+            }
+          : {
+              label: t('shell.newInvestigation'),
+              to: `/investigations/new?complaintId=${parsedId}`,
+            }
+      : undefined
 
   return (
     <div className="stack">
@@ -95,25 +159,17 @@ export function ConnectedComplaintDetailPage() {
               {t('complaints.refresh')}
             </Button>
           )}
-          {validId && canMutate && (
-            <>
-              <Button
-                tone="outline"
-                disabled={extracting || loading}
-                onClick={() => void handleExtract()}
-              >
-                <Sparkles size={16} aria-hidden="true" />
-                {extracting
-                  ? t('apiData.complaints.extracting')
-                  : t('apiData.complaints.extractSingle')}
-              </Button>
-              <Link
-                className="btn primary"
-                to={`/investigations/new?complaintId=${parsedId}`}
-              >
-                {t('shell.newInvestigation')}
-              </Link>
-            </>
+          {validId && canMutate && extracted && (
+            <Button
+              tone="outline"
+              disabled={extracting || loading}
+              onClick={() => void handleExtract()}
+            >
+              <Sparkles size={16} aria-hidden="true" />
+              {extracting
+                ? t('apiData.complaints.extracting')
+                : t('apiData.complaints.extractSingle')}
+            </Button>
           )}
         </div>
       </PageHeader>
@@ -123,7 +179,7 @@ export function ConnectedComplaintDetailPage() {
 
       {!loading && !visibleError && complaint && (
         <>
-          <Alert tone="info">{t('apiData.complaints.editUnsupportedNotice')}</Alert>
+          <GuidedWorkflow stages={stages} nextAction={nextAction} />
           {visibleExtractError && <Alert tone="error">{t(visibleExtractError)}</Alert>}
           {visibleExtractResult && (
             <Alert tone="success">
@@ -138,10 +194,6 @@ export function ConnectedComplaintDetailPage() {
           <Card className="shell-panel stack">
             <h2>{t('apiData.complaints.recordHeading')}</h2>
             <dl className="conn-kv">
-              <div>
-                <dt>{t('apiData.complaints.colId')}</dt>
-                <dd>{complaint.id}</dd>
-              </div>
               <div>
                 <dt>{t('apiData.complaints.colRef')}</dt>
                 <dd className="conn-mono">{complaint.complaintRef}</dd>
@@ -168,35 +220,37 @@ export function ConnectedComplaintDetailPage() {
               </div>
               <div>
                 <dt>{t('apiData.complaints.colSource')}</dt>
-                <dd>{complaint.source}</dd>
+                <dd>{humanize(complaint.source)}</dd>
               </div>
               <div>
                 <dt>{t('apiData.complaints.colCreated')}</dt>
                 <dd>{formatIstDateTime(complaint.createdAt, i18n.language)}</dd>
               </div>
             </dl>
-            <div className="stack">
-              <h3>{t('apiData.complaints.colNarrative')}</h3>
-              <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            <div className="stack" style={{ gap: '0.35rem' }}>
+              <h3>{t('complaintForm.narrativeLabel')}</h3>
+              <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--ink)' }}>
                 {complaint.description}
               </p>
             </div>
             {complaint.sourceMetadata && Object.keys(complaint.sourceMetadata).length > 0 && (
-              <div className="stack">
-                <h3>{t('v3.complaints.sourceMetadataHeading')}</h3>
+              <div className="stack" style={{ gap: '0.5rem' }}>
+                <h3>{t('cmpSimple.originalInfoHeading')}</h3>
                 <dl className="conn-kv">
-                  {Object.entries(complaint.sourceMetadata).map(([key, val]) => (
-                    <div key={key}>
-                      <dt>{key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</dt>
-                      <dd style={{ overflowWrap: 'anywhere' }}>
-                        {val === null || val === undefined || val === ''
-                          ? '—'
-                          : typeof val === 'object'
-                            ? JSON.stringify(val)
-                            : String(val)}
-                      </dd>
-                    </div>
-                  ))}
+                  {Object.entries(complaint.sourceMetadata)
+                    .filter(([key]) => key !== 'original_narrative')
+                    .map(([key, val]) => (
+                      <div key={key}>
+                        <dt>{humanize(key)}</dt>
+                        <dd style={{ overflowWrap: 'anywhere' }}>
+                          {val === null || val === undefined || val === ''
+                            ? '—'
+                            : typeof val === 'object'
+                              ? JSON.stringify(val)
+                              : String(val)}
+                        </dd>
+                      </div>
+                    ))}
                 </dl>
               </div>
             )}
@@ -231,7 +285,6 @@ export function ConnectedComplaintDetailPage() {
                     <tr>
                       <th scope="col">{t('apiData.indicators.colType')}</th>
                       <th scope="col">{t('apiData.indicators.colDefanged')}</th>
-                      <th scope="col">{t('apiData.indicators.colMethod')}</th>
                       <th scope="col">{t('apiData.complaints.colCreated')}</th>
                     </tr>
                   </thead>
@@ -241,13 +294,12 @@ export function ConnectedComplaintDetailPage() {
                       const key = encodeApiIndicatorKey(ind.indicatorType, norm)
                       return (
                         <tr key={ind.id}>
-                          <td>{ind.indicatorType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</td>
+                          <td>{humanize(ind.indicatorType)}</td>
                           <td className="conn-mono">
                             <Link to={`/intelligence/indicators/${encodeURIComponent(key)}`}>
                               {defangApiIndicator(norm)}
                             </Link>
                           </td>
-                          <td>{ind.extractionMethod}</td>
                           <td>{formatIstDateTime(ind.createdAt, i18n.language)}</td>
                         </tr>
                       )
