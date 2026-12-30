@@ -57,9 +57,10 @@ def add_complaint(
 def list_complaints(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=100),
+    q: str | None = Query(default=None, max_length=100),
     db: Session = Depends(get_db)
 ):
-    return get_complaints(db, skip, limit)
+    return get_complaints(db, skip, limit, q=q)
 
 
 @router.get(
