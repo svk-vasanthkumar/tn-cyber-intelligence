@@ -31,7 +31,15 @@ import {
 } from '../../../components/ui/Controls'
 import { Alert, Card, EmptyState } from '../../../components/ui/Display'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import { Modal } from '../../../components/ui/Overlays'
+
+const ADMIN_TABS = [
+  { to: '/admin/officers', labelKey: 'shell.officers', exact: true },
+  { to: '/admin/audit', labelKey: 'shell.audit' },
+  { to: '/admin/system', labelKey: 'shell.systemStatus' },
+  { to: '/admin/risk-config', labelKey: 'dashSimple.actions.riskConfig' },
+]
 import { apiErrorTranslationKey } from '../../complaints/connected/apiErrorText'
 import { assessPassword, generatePassphrase } from './passwordUtils'
 import '../../../styles/administration.css'
@@ -252,6 +260,7 @@ export function ConnectedOfficerLanding() {
           </Link>
         </div>
       </PageHeader>
+      <SectionTabs items={ADMIN_TABS} />
 
       {notice && <Alert tone="success">{notice}</Alert>}
       {actionError && <Alert tone="error">{actionError}</Alert>}
