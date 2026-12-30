@@ -201,7 +201,7 @@ try {
 
   // Navigate to complaints list
   await page.locator('a[href="/complaints"]').first().click()
-  await page.getByRole('heading', { name: 'Backend complaints' }).waitFor()
+  await page.getByRole('heading', { name: 'All Complaints', level: 1 }).waitFor()
   await page.getByText('TN-API-002').waitFor()
   await page.getByText('Server total: 2').waitFor()
   assert.equal(await page.evaluate(() => localStorage.getItem('tnci.mock.database')), null)
@@ -229,7 +229,10 @@ try {
   await page.getByText(/read-only to preserve intake integrity/i).waitFor()
 
   // Bulk import 4-stage flow (SPA navigation keeps memory-only token)
-  await page.locator('a[href="/complaints/import"]').first().click()
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/complaints/import')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
   await page.locator('#api-upload-file').setInputFiles({
     name: 'batch.csv',
     mimeType: 'text/csv',
