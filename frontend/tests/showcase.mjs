@@ -70,14 +70,14 @@ try {
   await page.locator('.swatch').first().click()
   assert.equal(
     await page.evaluate(() => navigator.clipboard.readText()),
-    '#12345B',
+    '#2563EB',
   )
   await by('Close').click()
   await by('Dark').click()
   await pref('data-theme', 'dark')
   assert.equal(
     await page.locator('.swatch code').first().textContent(),
-    '#93C5FD',
+    '#60A5FA',
   )
   await page.mouse.move(0, 0)
   await shot('dark')
