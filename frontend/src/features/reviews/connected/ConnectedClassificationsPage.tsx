@@ -18,7 +18,14 @@ import { apiErrorTranslationKey } from '../../complaints/connected/apiErrorText'
 import { Alert, Card } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import '../../../styles/connection.css'
+
+const REVIEW_TABS = [
+  { to: '/reviews', labelKey: 'dashSimple.actions.pendingReviews', exact: true },
+  { to: '/reviews/history', labelKey: 'dashSimple.actions.reviewHistory' },
+  { to: '/reviews/classifications', labelKey: 'v3.nav.classifications' },
+]
 
 const PAGE_SIZE = 25
 
@@ -142,6 +149,7 @@ export function ConnectedClassificationsPage() {
       </PageHeader>
 
       <Alert tone="info">{t('v3.reviews.independentRuleNotice')}</Alert>
+      <SectionTabs items={REVIEW_TABS} />
 
       <Card className="shell-panel stack">
         <div className="field" style={{ maxWidth: '18rem' }}>
