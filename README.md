@@ -4,7 +4,7 @@ A local investigation backend for the Tamil Nadu Police Hackathon 2026. Officers
 
 ## Phase 3 local AI
 
-The optional local provider supports tn-cyber-ai. It stays off until explicitly enabled. Follow [AI setup](docs/AI_SETUP.md) for single-worker startup, [multilingual evaluation](docs/AI_EVALUATION.md) for actual results and [backend verification](docs/BACKEND_VERIFICATION.md) for the live workflow. Deterministic evidence remains authoritative for scoring. This Windows installation supports shaped Tamil PDF output.
+The optional local provider supports tn-cyber-ai. It stays off until explicitly enabled. Follow [setup guide](docs/SETUP.md) for single-worker startup and [testing guide](docs/TESTING.md) for evaluation and live workflow verification. Deterministic evidence remains authoritative for scoring. This Windows installation supports shaped Tamil PDF output.
 
 ## Windows quick start
 
@@ -32,9 +32,9 @@ Run bootstrap once in an interactive terminal. Choose a 3–64 character usernam
 
 Tests use synthetic records, temporary SQLite files or memory, mocked Ollama and in-process HTTP. No running server or model is required.
 
-- [Operator guide and synthetic walkthrough](docs/BACKEND.md)
-- [Frontend API contract](docs/API.md) and [OpenAPI snapshot](docs/openapi.json)
-- [Implementation tracker](docs/BACKEND_PROGRESS.md)
-- [Code and dependency inventory](docs/INVENTORY.md)
+- [Setup guide](docs/SETUP.md) and [User guide](docs/USER_GUIDE.md)
+- [Architecture](docs/ARCHITECTURE.md) and [Requirements matrix](docs/REQUIREMENTS.md)
+- [API reference](docs/API.md) and [OpenAPI snapshot](docs/openapi.json)
+- [Testing & verification](docs/TESTING.md)
 
 This is a local hackathon MVP. It has no production accreditation or legal evidence certification. The React project is separate.
