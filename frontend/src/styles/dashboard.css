@@ -153,7 +153,7 @@
 .dash-section-heading h2 {
   font-size: var(--h3);
   font-weight: 700;
-  color: var(--primary);
+  color: var(--ink);
 }
 
 .dash-stats-grid {
@@ -177,8 +177,12 @@
   border-left: 3px solid var(--primary);
 }
 
+.dash-stat-card[data-accent='cyan'] {
+  border-left-color: var(--accent);
+}
+
 .dash-stat-card[data-accent='maroon'] {
-  border-left-color: var(--maroon);
+  border-left-color: var(--accent);
 }
 
 .dash-stat-card[data-accent='warning'] {
@@ -221,7 +225,7 @@
 .dash-stat-value {
   font-size: var(--h1);
   font-weight: 700;
-  color: var(--primary);
+  color: var(--ink);
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
@@ -286,7 +290,7 @@
 .dash-chart-titles h3 {
   font-size: var(--body);
   font-weight: 700;
-  color: var(--primary);
+  color: var(--ink);
 }
 
 .dash-chart-subtitle {
