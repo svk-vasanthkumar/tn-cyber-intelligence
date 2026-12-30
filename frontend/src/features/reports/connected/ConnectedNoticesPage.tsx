@@ -14,7 +14,13 @@ import { apiErrorTranslationKey } from '../../complaints/connected/apiErrorText'
 import { Alert, Card } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import '../../../styles/connection.css'
+
+const REPORT_TABS = [
+  { to: '/reports', labelKey: 'shell.reports', exact: true },
+  { to: '/notices', labelKey: 'v3.nav.notices' },
+]
 
 const PAGE_SIZE = 25
 
@@ -114,6 +120,7 @@ export function ConnectedNoticesPage() {
       </PageHeader>
 
       <Alert tone="warning">{t('v3.notices.legalDisclaimer')}</Alert>
+      <SectionTabs items={REPORT_TABS} />
 
       {canDraft && (
         <Card className="shell-panel stack">
