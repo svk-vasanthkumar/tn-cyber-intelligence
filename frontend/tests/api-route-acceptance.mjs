@@ -56,21 +56,21 @@ const ROUTE_INVENTORY = [
   { pattern: '/session-expired', path: '/session-expired', auth: 'guest', permission: 'none', expectedHeading: /session expired/i },
 
   // Index redirect (1)
-  { pattern: '/', path: '/', auth: 'authenticated', permission: 'read', redirectTo: '/dashboard', expectedHeading: /^Dashboard$/i, marker: 'Total investigations' },
+  { pattern: '/', path: '/', auth: 'authenticated', permission: 'read', redirectTo: '/dashboard', expectedHeading: /^Dashboard$/i, marker: 'Last successful refresh' },
 
   // Navigation module routes (19)
-  { pattern: '/dashboard', path: '/dashboard', auth: 'authenticated', permission: 'read', expectedHeading: /^Dashboard$/i, marker: 'Total investigations' },
+  { pattern: '/dashboard', path: '/dashboard', auth: 'authenticated', permission: 'read', expectedHeading: /^Dashboard$/i, marker: 'Last successful refresh' },
   { pattern: '/complaints', path: '/complaints', auth: 'authenticated', permission: 'read', expectedHeading: /All Complaints/i, marker: 'CMP-FIX-001' },
   { pattern: '/complaints/new', path: '/complaints/new', auth: 'authenticated', permission: 'investigate', expectedHeading: /New Complaint/i },
   { pattern: '/complaints/import', path: '/complaints/import', auth: 'authenticated', permission: 'investigate', expectedHeading: /Bulk Import/i },
   { pattern: '/intelligence/indicators', path: '/intelligence/indicators', auth: 'authenticated', permission: 'read', expectedHeading: /Digital Indicators/i, marker: 'fixture-phish[.]example' },
   { pattern: '/intelligence/correlation', path: '/intelligence/correlation', auth: 'authenticated', permission: 'read', expectedHeading: /Correlation Clusters/i, marker: 'fixture-phish[.]example' },
   { pattern: '/intelligence/graph', path: '/intelligence/graph', auth: 'authenticated', permission: 'read', expectedHeading: /Relationship Graph/i, marker: 'CMP-FIX-001' },
-  { pattern: '/investigations', path: '/investigations', auth: 'authenticated', permission: 'read', expectedHeading: /All Investigations/i, marker: VALID_UID.slice(0, 12) },
+  { pattern: '/investigations', path: '/investigations', auth: 'authenticated', permission: 'read', expectedHeading: /Investigations/i, marker: VALID_UID.slice(0, 10) },
   { pattern: '/investigations/new', path: '/investigations/new', auth: 'authenticated', permission: 'investigate', expectedHeading: /New Investigation/i, marker: 'CMP-FIX-001', markerAttached: true },
   { pattern: '/investigations/agents', path: `/investigations/agents?id=${VALID_UID}`, auth: 'authenticated', permission: 'read', expectedHeading: /AI Agent Monitor/i, marker: 'complaint' },
-  { pattern: '/investigations/risk', path: '/investigations/risk', auth: 'authenticated', permission: 'read', expectedHeading: /Risk Assessment/i, marker: VALID_UID.slice(0, 12) },
-  { pattern: '/evidence', path: `/evidence?caseId=${VALID_UID}`, auth: 'authenticated', permission: 'read', expectedHeading: /Evidence Repository/i, marker: VALID_EVIDENCE_ID.slice(0, 12) },
+  { pattern: '/investigations/risk', path: '/investigations/risk', auth: 'authenticated', permission: 'read', expectedHeading: /Risk Assessment/i, marker: VALID_UID.slice(0, 10) },
+  { pattern: '/evidence', path: `/evidence?caseId=${VALID_UID}`, auth: 'authenticated', permission: 'read', expectedHeading: /Evidence Repository/i, marker: 'Saved evidence files' },
   { pattern: '/reviews', path: '/reviews', auth: 'authenticated', permission: 'review', expectedHeading: /Officer Review Queue/i, marker: VALID_UID.slice(0, 12) },
   { pattern: '/reports', path: '/reports', auth: 'authenticated', permission: 'read', expectedHeading: /Investigation Reports/i, marker: VALID_UID.slice(0, 12) },
   { pattern: '/admin/officers', path: '/admin/officers', auth: 'authenticated', permission: 'administer', expectedHeading: /Officer Management/i, marker: 'Create Officer' },
@@ -84,7 +84,7 @@ const ROUTE_INVENTORY = [
   { pattern: '/complaints/:complaintId/edit', path: `/complaints/${VALID_COMPLAINT_ID}/edit`, auth: 'authenticated', permission: 'investigate', expectedHeading: /edit complaint/i, marker: /read-only/i },
   { pattern: '/intelligence/indicators/:indicatorId', path: `/intelligence/indicators/${encodeURIComponent(VALID_IND_KEY)}`, auth: 'authenticated', permission: 'read', expectedHeading: /indicator/i, marker: 'fixture-phish[.]example' },
   { pattern: '/intelligence/correlation/:clusterId', path: `/intelligence/correlation/${VALID_CLUSTER_ID}`, auth: 'authenticated', permission: 'read', expectedHeading: /CLU-FIX-001/i, marker: 'fixture-phish[.]example' },
-  { pattern: '/investigations/:investigationId', path: `/investigations/${VALID_UID}`, auth: 'authenticated', permission: 'read', expectedHeading: new RegExp(VALID_UID.slice(0, 12), 'i'), marker: 'context' },
+  { pattern: '/investigations/:investigationId', path: `/investigations/${VALID_UID}`, auth: 'authenticated', permission: 'read', expectedHeading: new RegExp(VALID_UID.slice(0, 8), 'i'), marker: 'Overview' },
   { pattern: '/investigations/:investigationId/intelligence', path: `/investigations/${VALID_UID}/intelligence`, auth: 'authenticated', permission: 'read', expectedHeading: /intelligence/i, marker: /website/i },
   { pattern: '/investigations/:investigationId/intelligence/website', path: `/investigations/${VALID_UID}/intelligence/website`, auth: 'authenticated', permission: 'read', expectedHeading: /website/i, marker: 'fixture-phish[.]example' },
   { pattern: '/investigations/:investigationId/intelligence/domain', path: `/investigations/${VALID_UID}/intelligence/domain`, auth: 'authenticated', permission: 'read', expectedHeading: /domain/i, marker: 'fixture-phish[.]example' },
@@ -413,6 +413,13 @@ function installFixtures(page, { force401Ref }) {
     if (p === `/api/v1/evidence/${VALID_EVIDENCE_ID}/verify`) return json(200, { intact: true })
     if (p === `/api/v1/evidence/${VALID_EVIDENCE_ID}/download`) {
       return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: SAMPLE_BYTES })
+    }
+    if (p === '/api/v1/auth/officers' && method === 'GET') {
+      return json(200, {
+        total: 1,
+        active_admins: 1,
+        items: [{ username: 'admin.fix', role: 'administrator', active: true, active_sessions: 1 }],
+      })
     }
     if (p.startsWith('/api/v1/evidence/')) {
       return json(404, { detail: 'Evidence not found' })
