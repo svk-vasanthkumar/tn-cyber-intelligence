@@ -31,11 +31,14 @@ export function ConnectedMonitoringPage() {
   const [err, setErr] = useState<string | null>(null)
   const [selectedTarget, setSelectedTarget] = useState<MonitorTarget | null>(null)
   const [ackFilter, setAckFilter] = useState('')
+  const [targetSkip, setTargetSkip] = useState(0)
+  const [alertSkip, setAlertSkip] = useState(0)
   const [exportErr, setExportErr] = useState<string | null>(null)
+  const PAGE_SIZE = 25
 
   const targetsQuery = useApiQuery(
-    'mon-targets',
-    (signal) => apiMonitoring.listTargets({ limit: 50 }, signal),
+    `mon-targets:${targetSkip}`,
+    (signal) => apiMonitoring.listTargets({ skip: targetSkip, limit: PAGE_SIZE }, signal),
     tab === 'targets',
   )
   const snapshotsQuery = useApiQuery(
@@ -44,12 +47,13 @@ export function ConnectedMonitoringPage() {
     Boolean(selectedTarget) && tab === 'targets',
   )
   const alertsQuery = useApiQuery(
-    `mon-alerts:${ackFilter}`,
+    `mon-alerts:${ackFilter}:${alertSkip}`,
     (signal) =>
       apiMonitoring.listAlerts(
         {
           acknowledged: ackFilter === '' ? undefined : ackFilter === 'true',
-          limit: 50,
+          skip: alertSkip,
+          limit: PAGE_SIZE,
         },
         signal,
       ),
@@ -194,6 +198,7 @@ export function ConnectedMonitoringPage() {
               <Alert tone="info">{t('v3.monitoring.emptyTargets')}</Alert>
             )}
             {targetsQuery.data && targetsQuery.data.items.length > 0 && (
+              <>
               <div className="table-wrap" role="region" aria-label={t('v3.monitoring.targetsHeading')} tabIndex={0}>
                 <table>
                   <thead>
@@ -239,6 +244,16 @@ export function ConnectedMonitoringPage() {
                   </tbody>
                 </table>
               </div>
+              {targetsQuery.data.total > PAGE_SIZE && (
+                <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <small>{t('apiReviews.pageRange', { from: targetSkip + 1, to: Math.min(targetSkip + PAGE_SIZE, targetsQuery.data.total), total: targetsQuery.data.total })}</small>
+                  <div className="row" style={{ gap: '0.5rem' }}>
+                    <Button tone="outline" disabled={targetSkip === 0} onClick={() => setTargetSkip(Math.max(0, targetSkip - PAGE_SIZE))}>{t('previous')}</Button>
+                    <Button tone="outline" disabled={targetSkip + PAGE_SIZE >= targetsQuery.data.total} onClick={() => setTargetSkip(targetSkip + PAGE_SIZE)}>{t('next')}</Button>
+                  </div>
+                </div>
+              )}
+              </>
             )}
           </Card>
 
@@ -302,7 +317,7 @@ export function ConnectedMonitoringPage() {
           {exportErr && <Alert tone="error">{t(exportErr)}</Alert>}
           <div className="field" style={{ maxWidth: '14rem' }}>
             <label htmlFor="al-ack">{t('v3.monitoring.colAcknowledged')}</label>
-            <select id="al-ack" value={ackFilter} onChange={(e) => setAckFilter(e.target.value)}>
+            <select id="al-ack" value={ackFilter} onChange={(e) => { setAckFilter(e.target.value); setAlertSkip(0) }}>
               <option value="">{t('apiInvestigations.allStatuses')}</option>
               <option value="false">Unacknowledged</option>
               <option value="true">Acknowledged</option>
@@ -314,6 +329,7 @@ export function ConnectedMonitoringPage() {
             <Alert tone="info">{t('v3.monitoring.emptyAlerts')}</Alert>
           )}
           {alertsQuery.data && alertsQuery.data.items.length > 0 && (
+            <>
             <div className="table-wrap" role="region" aria-label={t('v3.monitoring.alertsHeading')} tabIndex={0}>
               <table>
                 <thead>
@@ -338,6 +354,16 @@ export function ConnectedMonitoringPage() {
                 </tbody>
               </table>
             </div>
+            {alertsQuery.data.total > PAGE_SIZE && (
+              <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                <small>{t('apiReviews.pageRange', { from: alertSkip + 1, to: Math.min(alertSkip + PAGE_SIZE, alertsQuery.data.total), total: alertsQuery.data.total })}</small>
+                <div className="row" style={{ gap: '0.5rem' }}>
+                  <Button tone="outline" disabled={alertSkip === 0} onClick={() => setAlertSkip(Math.max(0, alertSkip - PAGE_SIZE))}>{t('previous')}</Button>
+                  <Button tone="outline" disabled={alertSkip + PAGE_SIZE >= alertsQuery.data.total} onClick={() => setAlertSkip(alertSkip + PAGE_SIZE)}>{t('next')}</Button>
+                </div>
+              </div>
+            )}
+            </>
           )}
         </Card>
       )}
