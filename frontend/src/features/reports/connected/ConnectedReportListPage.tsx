@@ -9,7 +9,13 @@ import { formatIstDateTime } from '../../dashboard/utils/format'
 import { Alert, Card } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import '../../../styles/connection.css'
+
+const REPORT_TABS = [
+  { to: '/reports', labelKey: 'shell.reports', exact: true },
+  { to: '/notices', labelKey: 'v3.nav.notices' },
+]
 
 const PAGE_SIZE = 25
 
@@ -59,6 +65,7 @@ export function ConnectedReportListPage() {
       </PageHeader>
 
       <Alert tone="info">{t('apiReports.dynamicGenerationNotice')}</Alert>
+      <SectionTabs items={REPORT_TABS} />
 
       <Card className="shell-panel stack">
         {loading && <LoadingSpinner />}
