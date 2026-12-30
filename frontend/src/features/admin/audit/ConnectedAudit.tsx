@@ -2,11 +2,21 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
+import { Alert, Card } from '../../../components/ui/Display'
+import { Button, LoadingSpinner, SearchInput } from '../../../components/ui/Controls'
 import { useApiQuery } from '../../../hooks/useApiQuery'
 import { apiAudit, apiSession } from '../../../services'
 import type { AuditEvent } from '../../../services/http/mappers/administration'
 import { useAuth } from '../../../store/auth'
 import { triggerTextDownload } from '../../complaints/connected/apiErrorText'
+
+const ADMIN_TABS = [
+  { to: '/admin/officers', labelKey: 'shell.officers', exact: true },
+  { to: '/admin/audit', labelKey: 'shell.audit' },
+  { to: '/admin/system', labelKey: 'shell.systemStatus' },
+  { to: '/admin/risk-config', labelKey: 'dashSimple.actions.riskConfig' },
+]
 
 const pageSize = 50
 let selected: { epoch: number; record: AuditEvent } | undefined
@@ -44,39 +54,47 @@ export function ConnectedAuditList() {
   }
 
   return <div className="stack">
-    <PageHeader title={t('shell.audit')} />
-    <p>{t('phase57.auditScope')}</p>
-    <label>{t('phase57.filterPage')} <input type="search" value={filter}
-      onChange={(event) => setFilter(event.target.value)} /></label>
-    <div className="row">
-      <button className="btn outline" onClick={query.reload} disabled={query.loading}>{t('phase57.refresh')}</button>
-      <button className="btn outline" onClick={() => setOffset(offset - pageSize)} disabled={!offset || query.loading}>
-        {t('phase57.previous')}
-      </button>
-      <button className="btn outline" onClick={() => setOffset(offset + pageSize)} disabled={rows.length < pageSize || query.loading}>
-        {t('phase57.next')}
-      </button>
-      <button className="btn outline" onClick={download} disabled={!rows.length}>
-        {t('phase57.exportPage', { count: rows.length })}
-      </button>
-    </div>
-    {query.loading && <p role="status">{t('phase57.loading')}</p>}
-    {query.errorKey && <p role="alert">{t(query.errorKey)}</p>}
-    {query.data && <p role="status">{t('phase57.loadedCount', { count: rows.length, offset })}</p>}
-    {query.data && visible.length === 0 && <p>{t('phase57.noAuditMatches')}</p>}
-    {visible.length > 0 && <div className="table-wrap" role="region" tabIndex={0} aria-label={t('shell.audit')}>
-      <table>
-        <thead><tr>{columns.map((key) => <th scope="col" key={key}>{t('phase57.' + key)}</th>)}</tr></thead>
-        <tbody>{visible.map((row) => <tr key={row.id}>
-          <td><Link to={`/admin/audit/${row.id}`} onClick={() => {
-            selected = { epoch: apiSession.getEpoch(), record: row }
-          }}>{row.id}</Link></td>
-          <td><AuditTime value={row.createdAt} /></td>
-          <td>{row.actor}</td><td style={{ overflowWrap: 'anywhere' }}>{row.action}</td>
-          <td style={{ overflowWrap: 'anywhere' }}>{row.target}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>}
+    <PageHeader title={t('shell.audit')} description={t('phase57.auditScope')}>
+      <Button tone="outline" onClick={query.reload} disabled={query.loading}>{t('phase57.refresh')}</Button>
+    </PageHeader>
+    <SectionTabs items={ADMIN_TABS} />
+    <Card className="shell-panel stack">
+      <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+        <div style={{ flex: '1 1 18rem', maxWidth: '28rem' }}>
+          <SearchInput label={t('phase57.filterPage')} value={filter} onValue={setFilter} />
+        </div>
+        <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Button tone="outline" onClick={download} disabled={!rows.length}>
+            {t('phase57.exportPage', { count: rows.length })}
+          </Button>
+        </div>
+      </div>
+      {query.loading && <LoadingSpinner />}
+      {query.errorKey && <Alert tone="error">{t(query.errorKey)}</Alert>}
+      {query.data && <small role="status">{t('phase57.loadedCount', { count: rows.length, offset })}</small>}
+      {query.data && visible.length === 0 && <Alert tone="info">{t('phase57.noAuditMatches')}</Alert>}
+      {visible.length > 0 && <div className="table-wrap" role="region" tabIndex={0} aria-label={t('shell.audit')}>
+        <table>
+          <thead><tr>{columns.map((key) => <th scope="col" key={key}>{t('phase57.' + key)}</th>)}</tr></thead>
+          <tbody>{visible.map((row) => <tr key={row.id}>
+            <td><Link to={`/admin/audit/${row.id}`} onClick={() => {
+              selected = { epoch: apiSession.getEpoch(), record: row }
+            }}>{row.id}</Link></td>
+            <td><AuditTime value={row.createdAt} /></td>
+            <td>{row.actor}</td><td style={{ overflowWrap: 'anywhere' }}>{row.action}</td>
+            <td style={{ overflowWrap: 'anywhere' }}>{row.target}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+      <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+        <Button tone="outline" onClick={() => setOffset(offset - pageSize)} disabled={!offset || query.loading}>
+          {t('phase57.previous')}
+        </Button>
+        <Button tone="outline" onClick={() => setOffset(offset + pageSize)} disabled={rows.length < pageSize || query.loading}>
+          {t('phase57.next')}
+        </Button>
+      </div>
+    </Card>
   </div>
 }
 
