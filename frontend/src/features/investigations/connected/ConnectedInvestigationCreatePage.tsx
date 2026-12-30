@@ -8,9 +8,11 @@ import { useAuth } from '../../../store/auth'
 import { useApiQuery } from '../../../hooks/useApiQuery'
 import { apiErrorTranslationKey, canMutateApiData } from '../../complaints/connected/apiErrorText'
 import { Alert, Card } from '../../../components/ui/Display'
-import { Button, LoadingSpinner } from '../../../components/ui/Controls'
+import { Button, LoadingSpinner, SearchInput } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
 import '../../../styles/connection.css'
+
+const PAGE_SIZE = 15
 
 export function ConnectedInvestigationCreatePage() {
   const { t } = useTranslation()
@@ -21,18 +23,28 @@ export function ConnectedInvestigationCreatePage() {
 
   const preselected = searchParams.get('complaintId') ?? ''
   const [selectedId, setSelectedId] = useState(preselected)
+  const [search, setSearch] = useState('')
+  const [pageIndex, setPageIndex] = useState(0)
   const [requestKey, setRequestKey] = useState(() => generateInvestigationRequestKey())
   const [submitting, setSubmitting] = useState(false)
   const [errorKey, setErrorKey] = useState<string | null>(null)
   const [timeoutUncertain, setTimeoutUncertain] = useState(false)
 
   const { data: complaintPage, loading, errorKey: listErrorKey, reload } = useApiQuery(
-    'inv-create-complaints',
-    (signal) => apiComplaints.list({ skip: 0, limit: 100, signal }),
+    `inv-create-complaints:${pageIndex}:${search.trim()}`,
+    (signal) =>
+      apiComplaints.list({
+        skip: pageIndex * PAGE_SIZE,
+        limit: PAGE_SIZE,
+        q: search.trim() || undefined,
+        signal,
+      }),
   )
 
   const selectedComplaint =
     complaintPage?.items.find((c) => String(c.id) === selectedId.trim()) ?? null
+
+  const totalPages = complaintPage ? Math.max(1, Math.ceil(complaintPage.total / PAGE_SIZE)) : 1
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -65,95 +77,155 @@ export function ConnectedInvestigationCreatePage() {
     <div className="stack">
       <PageHeader
         title={t('shell.newInvestigation')}
-        description={t('apiInvestigations.createDescription')}
+        description={t('invSimple.createSubtitle')}
       >
         <Link className="btn outline" to="/investigations">
           {t('apiInvestigations.backToList')}
         </Link>
       </PageHeader>
 
-      <Alert tone="info">{t('apiInvestigations.asyncExecutionNotice')}</Alert>
       {!canMutate && <Alert tone="warning">{t('apiData.errors.forbidden')}</Alert>}
 
       <Card className="shell-panel stack">
-        {loading && <LoadingSpinner />}
-        {!loading && listErrorKey && (
-          <div className="stack">
-            <Alert tone="error">{t(listErrorKey)}</Alert>
-            <div>
-              <Button tone="outline" onClick={reload}>{t('retry')}</Button>
-            </div>
-          </div>
-        )}
-
         {errorKey && <Alert tone="error">{t(errorKey)}</Alert>}
         {timeoutUncertain && (
           <Alert tone="warning">{t('apiInvestigations.timeoutUncertainNotice')}</Alert>
         )}
 
-        {!loading && !listErrorKey && complaintPage && (
-          <form className="stack" onSubmit={(e) => void handleSubmit(e)}>
-            <div className="field">
-              <label htmlFor="api-inv-complaint">{t('apiInvestigations.selectComplaint')} *</label>
-              <select
-                id="api-inv-complaint"
-                value={selectedId}
-                onChange={(e) => {
-                  setSelectedId(e.target.value)
-                  setRequestKey(generateInvestigationRequestKey())
-                  setTimeoutUncertain(false)
-                }}
-                disabled={!canMutate || submitting}
-                required
-              >
-                <option value="">{t('apiInvestigations.chooseComplaintOption')}</option>
-                {complaintPage.items.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    #{c.id} — {c.complaintRef} ({c.status})
-                  </option>
-                ))}
-              </select>
+        <form className="stack" onSubmit={(e) => void handleSubmit(e)}>
+          <div className="stack" style={{ gap: '0.65rem' }}>
+            <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+              <strong>{t('apiInvestigations.selectComplaint')} *</strong>
+              {complaintPage && (
+                <small>{t('apiData.complaints.serverTotal', { total: complaintPage.total })}</small>
+              )}
             </div>
+            <SearchInput
+              label={t('invSimple.searchComplaintPlaceholder')}
+              value={search}
+              onValue={(val) => {
+                setSearch(val)
+                setPageIndex(0)
+              }}
+            />
 
-            {selectedComplaint && (
-              <dl className="conn-kv">
+            {loading && <LoadingSpinner />}
+            {!loading && listErrorKey && (
+              <div className="stack">
+                <Alert tone="error">{t(listErrorKey)}</Alert>
                 <div>
-                  <dt>{t('apiData.complaints.colRef')}</dt>
-                  <dd className="conn-mono">{selectedComplaint.complaintRef}</dd>
+                  <Button tone="outline" onClick={reload}>{t('retry')}</Button>
                 </div>
-                <div>
-                  <dt>{t('apiData.complaints.colStatus')}</dt>
-                  <dd>{t('apiData.statuses.' + selectedComplaint.status)}</dd>
-                </div>
-                <div>
-                  <dt>{t('apiData.complaints.colCategory')}</dt>
-                  <dd>{selectedComplaint.category ?? '—'}</dd>
-                </div>
-                <div>
-                  <dt>{t('apiInvestigations.requestKeyLabel')}</dt>
-                  <dd className="conn-mono">{requestKey}</dd>
-                </div>
-              </dl>
+              </div>
             )}
 
-            {selectedComplaint && selectedComplaint.status === 'pending' && (
-              <Alert tone="warning">{t('apiInvestigations.pendingComplaintWarning')}</Alert>
+            {!loading && !listErrorKey && complaintPage && (
+              <>
+                {complaintPage.items.length === 0 ? (
+                  <Alert tone="info">{t('invSimple.noMatchingComplaints')}</Alert>
+                ) : (
+                  <div className="picker-list" role="group" aria-label={t('apiInvestigations.selectComplaint')}>
+                    {complaintPage.items.map((c) => {
+                      const active = String(c.id) === selectedId.trim()
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="picker-item"
+                          aria-pressed={active}
+                          disabled={!canMutate || submitting}
+                          onClick={() => {
+                            setSelectedId(String(c.id))
+                            setRequestKey(generateInvestigationRequestKey())
+                            setTimeoutUncertain(false)
+                          }}
+                        >
+                          <div>
+                            <strong className="conn-mono">{c.complaintRef}</strong>
+                            <small style={{ display: 'block' }}>
+                              {c.category || t('invSimple.uncategorized')} · #{c.id}
+                            </small>
+                          </div>
+                          <span
+                            className="conn-badge"
+                            style={{
+                              ['--tone' as string]:
+                                c.status === 'extracted' ? 'var(--success)' : 'var(--warning)',
+                            }}
+                          >
+                            {t('apiData.statuses.' + c.status)}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {complaintPage.total > PAGE_SIZE && (
+                  <div className="row justify-between" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <small>
+                      {t('apiData.pagination', {
+                        page: pageIndex + 1,
+                        totalPages,
+                        total: complaintPage.total,
+                      })}
+                    </small>
+                    <div className="row" style={{ gap: '0.4rem' }}>
+                      <Button
+                        tone="outline"
+                        disabled={pageIndex === 0}
+                        onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
+                      >
+                        {t('previous')}
+                      </Button>
+                      <Button
+                        tone="outline"
+                        disabled={pageIndex + 1 >= totalPages}
+                        onClick={() => setPageIndex((p) => p + 1)}
+                      >
+                        {t('next')}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
+          </div>
 
-            <p><small>{t('apiInvestigations.unsupportedCreateFieldsNotice')}</small></p>
+          {selectedComplaint && selectedComplaint.status === 'pending' && (
+            <Alert tone="warning">{t('apiInvestigations.pendingComplaintWarning')}</Alert>
+          )}
 
-            <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
-              <Button type="submit" tone="primary" disabled={!canMutate || submitting || !selectedId}>
-                {submitting
-                  ? t('apiInvestigations.submitting')
-                  : t('apiInvestigations.submitStart')}
-              </Button>
-              <Link className="btn outline" to="/investigations">
-                {t('cancel')}
-              </Link>
-            </div>
-          </form>
-        )}
+          <details className="adv-details">
+            <summary>{t('invSimple.advancedDetails')}</summary>
+            <dl className="conn-kv">
+              <div>
+                <dt>{t('apiInvestigations.requestKeyLabel')}</dt>
+                <dd className="conn-mono">{requestKey}</dd>
+              </div>
+              {selectedId && (
+                <div>
+                  <dt>{t('apiData.complaints.colId')}</dt>
+                  <dd className="conn-mono">#{selectedId}</dd>
+                </div>
+              )}
+            </dl>
+          </details>
+
+          <div className="row justify-end" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+            <Link className="btn outline" to="/investigations">
+              {t('cancel')}
+            </Link>
+            <Button
+              type="submit"
+              tone="primary"
+              loading={submitting}
+              disabled={!canMutate || !selectedId}
+            >
+              {submitting ? t('apiInvestigations.submitting') : t('apiInvestigations.submitStart')}
+            </Button>
+          </div>
+        </form>
       </Card>
     </div>
   )
