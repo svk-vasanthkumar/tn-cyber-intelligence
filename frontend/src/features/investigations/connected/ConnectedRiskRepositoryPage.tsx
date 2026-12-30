@@ -7,7 +7,14 @@ import { formatIstDateTime } from '../../dashboard/utils/format'
 import { Alert, Card } from '../../../components/ui/Display'
 import { LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import '../../../styles/connection.css'
+
+const INV_TABS = [
+  { to: '/investigations', labelKey: 'navSimple.investigations', exact: true },
+  { to: '/investigations/risk', labelKey: 'shell.riskAssessment' },
+  { to: '/investigations/website-intel', labelKey: 'invSimple.tabs.website' },
+]
 
 export function ConnectedRiskRepositoryPage() {
   const { t, i18n } = useTranslation()
@@ -36,6 +43,7 @@ export function ConnectedRiskRepositoryPage() {
         description={t('apiRisk.repositoryDescription')}
       />
       <Alert tone="info">{t('apiRisk.provisionalNotice')}</Alert>
+      <SectionTabs items={INV_TABS} />
       {invLoading && <LoadingSpinner />}
       {!invLoading && invError && <Alert tone="error">{t(invError)}</Alert>}
 
