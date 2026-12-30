@@ -17,7 +17,14 @@ import { apiErrorTranslationKey } from '../../complaints/connected/apiErrorText'
 import { Alert, Card } from '../../../components/ui/Display'
 import { Button, LoadingSpinner } from '../../../components/ui/Controls'
 import { PageHeader } from '../../../components/ui/Navigation'
+import { SectionTabs } from '../../../components/common/SectionTabs'
 import '../../../styles/connection.css'
+
+const INV_TABS = [
+  { to: '/investigations', labelKey: 'navSimple.investigations', exact: true },
+  { to: '/investigations/risk', labelKey: 'shell.riskAssessment' },
+  { to: '/investigations/website-intel', labelKey: 'invSimple.tabs.website' },
+]
 
 type Tab = 'records' | 'collection'
 const PAGE_SIZE = 25
@@ -162,6 +169,7 @@ export function ConnectedWebsiteIntelPage() {
         title={t('v3.websiteIntel.title')}
         description={t('v3.websiteIntel.description')}
       />
+      <SectionTabs items={INV_TABS} />
 
       <div className="row" role="tablist" aria-label={t('v3.websiteIntel.title')} style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
         <Button role="tab" aria-selected={tab === 'records'} tone={tab === 'records' ? 'primary' : 'outline'} onClick={() => setTab('records')}>
