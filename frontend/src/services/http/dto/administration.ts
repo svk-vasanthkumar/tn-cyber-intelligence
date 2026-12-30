@@ -39,6 +39,47 @@ export function validateOfficer(value: unknown) {
   return { username: string(username), role: role as OfficerRole }
 }
 
+export function validateOfficerSummary(value: unknown) {
+  const row = record(value)
+  const username = string(row.username)
+  const role = row.role
+  if (
+    !officerUsernamePattern.test(username) ||
+    !SUPPORTED_BACKEND_ROLES.includes(role as OfficerRole) ||
+    typeof row.active !== 'boolean'
+  ) {
+    return invalidAdministrationResponse()
+  }
+  const activeSessions =
+    row.active_sessions === undefined ? 0 : count(row.active_sessions)
+  return {
+    username,
+    role: role as OfficerRole,
+    active: row.active,
+    activeSessions,
+  }
+}
+
+export function validateOfficerList(value: unknown) {
+  const row = record(value)
+  if (!Array.isArray(row.items)) return invalidAdministrationResponse()
+  return {
+    total: count(row.total),
+    activeAdmins: count(row.active_admins),
+    items: row.items.map(validateOfficerSummary),
+  }
+}
+
+export function validatePasswordResetResult(value: unknown) {
+  const row = record(value)
+  const username = string(row.username)
+  if (!officerUsernamePattern.test(username)) return invalidAdministrationResponse()
+  return {
+    username,
+    sessionsRevoked: count(row.sessions_revoked),
+  }
+}
+
 export function validateAuditPage(value: unknown) {
   if (!Array.isArray(value)) return invalidAdministrationResponse()
   return value.map((item: unknown) => {
