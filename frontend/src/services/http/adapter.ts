@@ -250,6 +250,7 @@ export interface ApiComplaintsService {
   list(params?: {
     skip?: number
     limit?: number
+    q?: string
     signal?: AbortSignal
   }): Promise<ApiComplaintPage>
   get(id: number, signal?: AbortSignal): Promise<ApiComplaint>
@@ -487,12 +488,16 @@ export function createApiComplaintsService(
 ): ApiComplaintsService {
   const client = createApiClient(config, tokenProvider)
   return {
-    async list({ skip = 0, limit = 25, signal } = {}): Promise<ApiComplaintPage> {
+    async list({ skip = 0, limit = 25, q, signal } = {}): Promise<ApiComplaintPage> {
       const safeSkip = Math.max(0, Math.floor(skip))
       const safeLimit = Math.min(100, Math.max(1, Math.floor(limit)))
       try {
         const raw = await client.get<unknown>('/complaints/', {
-          query: { skip: safeSkip, limit: safeLimit },
+          query: {
+            skip: safeSkip,
+            limit: safeLimit,
+            q: q?.trim() || undefined,
+          },
           signal,
         })
         const dto = validateBackendComplaintListDto(raw)
