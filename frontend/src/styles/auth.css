@@ -8,7 +8,7 @@
   flex: 1;
 }
 .auth-main > .card {
-  border-top: 3px solid var(--maroon);
+  border-top: 3px solid var(--primary);
 }
 .auth-main .shell-panel {
   padding: var(--s6);
